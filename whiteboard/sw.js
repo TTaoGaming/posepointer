@@ -4,7 +4,7 @@ const workerDir = new URL('./', self.location.href);
 if (BASE.href !== workerDir.href) throw new Error('Unexpected PosePointer scope');
 const OWN = 'posepointer-static-v1::' + encodeURIComponent(BASE.href) + '::';
 const LIST_DIGEST = '1520a6ac41c95e2fec6e45b1416a4e0bbe5d95a4246f7101acca96cec81952a9';
-const CACHE = OWN + 'f8e1a23d713cef138fce4e07b6ad19e0371e2db7510f3f5761ff30b06405b4c4';
+const CACHE = OWN + '0c2ea354e45e22c1c04679b5384885bbd61954c0748b5702c43efaadb4fb1fd9';
 const OLD_HOST = 'f322ff65af1af1d51d1fbc0cf3fe7b6386f40443b914bfc6fa77c00ac391f9f8';
 const alias=new URL("index.html",BASE);
 const start = new URL('host.html', BASE);
@@ -44,14 +44,46 @@ async function inventoryFromCache() {
   }
   return memo;
 }
+// Retry only the install-time fetch and body read. Permanent HTTP failures,
+// integrity checks and cache writes never retry. Keep the active cache intact.
+async function installRead(url, expected) {
+  const delays = [250, 750];
+  for (let attempt = 0; ; attempt++) {
+    let response, bytes;
+    try {
+      response = await request(url, AbortSignal.timeout(30000));
+      if (response.status === 200 && !response.redirected &&
+          response.url === url.href && response.type !== 'opaque') {
+        bytes = await response.clone().arrayBuffer();
+      }
+    } catch (error) {
+      if (attempt >= delays.length ||
+          !['TypeError', 'AbortError', 'TimeoutError', 'NetworkError'].includes(error.name)) throw error;
+      await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+      continue;
+    }
+    if (bytes !== undefined) {
+      if (await digest(bytes) !== expected) throw new Error('Static digest differs');
+      return response;
+    }
+    const s = response.status;
+    if (attempt >= delays.length || (s !== 429 && (s < 500 || s > 599)))
+      throw new Error('Static response unavailable');
+    const hint = response.headers.get('Retry-After');
+    const wait = hint && (/^[0-9]+$/.test(hint) ? Number(hint) * 1000 : Date.parse(hint) - Date.now());
+    if (wait > 2000) throw new Error('Retry deferred by server');
+    const delay = Math.max(delays[attempt], wait || 0);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+}
 async function prepare() {
-  const current = await read(inventory, LIST_DIGEST);
+  const current = await installRead(inventory, LIST_DIGEST);
   const map = parse(await current.clone().text());
   const c = await caches.open(CACHE);
   try {
     const pending = [...map.entries()];
     while (pending.length) {
-      const settled = await Promise.allSettled(pending.splice(0,6).map(async ([address,h]) => c.put(address, await read(new URL(address),h))));
+      const settled = await Promise.allSettled(pending.splice(0,4).map(async ([address,h]) => c.put(address, await installRead(new URL(address),h))));
       if (settled.some(v => v.status === 'rejected')) throw new Error('Incomplete offline preparation');
     }
     // Commit last: this is itself an allowlisted successful static GET.
