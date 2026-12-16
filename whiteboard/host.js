@@ -512,7 +512,7 @@ function skinInputs({ cursors: cursors2, size }) {
     const a = joints[1].position, b = joints[12].position;
     return [{
       hand: { handedness: c.meshSide ?? c.handedness, joints, handSize: Math.hypot(b.x - a.x, b.y - a.y) },
-      inactive:c.dwellOff===true, color: c.dwellOff?"#909090":p5ColorFor(shownSide),
+      inactive:!c.armed||c.dwellOff===true, color: !c.armed||c.dwellOff?"#909090":p5ColorFor(shownSide),
       state,
       size,
       space: "world-pixels"
@@ -1404,7 +1404,44 @@ function wireframe(T, canvas) {
     }
   };
 }
+// Only the actor's current observation advances these rings. The display clock
+// can redraw the same fraction but never confirms a gesture.
+function drawHandTimer(draw,label,c,w,h){
+ const t=c?.holdTimer,a=c?.landmarks?.[0],b=c?.landmarks?.[9]
+ if(!t||!a||!b||c.ignored||c.inCrop===false){
+   label.setVisible(false);return
+ }
+ const x=Math.max(23,Math.min(w-23,(a.x+b.x)*w*.5))
+ const y=Math.max(23,Math.min(h-23,(a.y+b.y)*h*.5+28))
+ const on=t.action==="on",ink=on?0x64e8cd:0xffc668,navy=0x102438
+ draw.fillStyle(navy,.96);draw.fillCircle(x,y,21)
+ draw.lineStyle(3,ink,.26);draw.strokeCircle(x,y,18)
+ if(!t.confirmed){
+   const from=-Math.PI/2+2*Math.PI*t.progress
+   draw.lineStyle(3.5,ink,1);draw.beginPath()
+   draw.arc(x,y,18,from,Math.PI*1.5,false);draw.strokePath()
+ }else{
+   draw.fillStyle(ink,1);draw.fillCircle(x,y,17)
+ }
+ const color=t.confirmed?navy:ink
+ draw.lineStyle(2,color,1);draw.beginPath()
+ if(t.confirmed){
+   draw.moveTo(x-5,y-7);draw.lineTo(x-1,y-3);draw.lineTo(x+5,y-10)
+ }else{
+   const d=on?-1:1,cy=y-7
+   draw.moveTo(x,cy-4*d);draw.lineTo(x,cy+4*d)
+   draw.moveTo(x-4,cy);draw.lineTo(x,cy+4*d);draw.lineTo(x+4,cy)
+ }
+ draw.strokePath()
+ label.setVisible(true).setPosition(x,y+6)
+ const key=t.action+(t.confirmed?"-done":"")
+ if(label.timerState!==key){
+   label.timerState=key;label.setText(on?"ON":"OFF").setColor(t.confirmed?"#102438":"#FFFFFF")
+ }
+}
+
 function cursorView(P, parent2, shape) {
+  const timers=[];
   let graphics;
   let pending = false, frames = 0;
   const labels = [];
@@ -1514,14 +1551,6 @@ function cursorView(P, parent2, shape) {
         }
         const armProgress = cursor2.armProgress ?? 0;
         const progress2 = Math.floor((cursor2.disarmHolding ? cursor2.disarmProgress ?? 0 : armProgress) * 100);
-        if (cursor2.disarmHolding || armProgress > 0) {
-          draw.fillStyle(1319208, 1);
-          draw.fillRect(px2.x - 19, px2.y + 19, 38, 9);
-          draw.lineStyle(2, 16760650, 1);
-          draw.strokeRect(px2.x - 19, px2.y + 19, 38, 9);
-          draw.fillStyle(16760650, 1);
-          draw.fillRect(px2.x - 17, px2.y + 21, 34 * progress2 / 100, 5);
-        }
         const detail = cursor2.disarmHolding ? `
 Disarming ${progress2}%` : armProgress > 0 ? `
 Arming ${progress2}%` : preview ? `
@@ -1534,6 +1563,10 @@ ${preview}` : "";
           Math.max(3, Math.min(top, innerHeight - label.height - 3))
         );
       });
+      while(timers.length<cursors2.length)timers.push(addLabel().setOrigin(.5,.5).setStyle({
+        fontFamily:"system-ui,sans-serif",fontStyle:"bold",fontSize:"11px",strokeThickness:0
+      }));
+      timers.forEach((label,i)=>drawHandTimer(draw,label,cursors2[i],innerWidth,innerHeight));
       pending = cursors2.length > 0;
     },
     dispose() {
@@ -7920,11 +7953,13 @@ function pinchProvider({ close, open }) {
 
 var roles = ["arm", "commit", "lift", "disarm"];
 var timeLeft = (lease, t, grace) => lease && t - lease.seen <= grace ? Math.max(0, Math.min(lease.until, lease.commitBy) - t) : 0;
-function updateBucket(previous, { fillMs, drainMs }, t, matching) {
-  if (!previous) return { level: 0, t, matching };
-  const dt = Math.max(0, t - previous.t);
-  const change = matching ? previous.matching ? dt : 0 : -dt * fillMs / drainMs;
-  return { level: Math.max(0, Math.min(fillMs, previous.level + change)), t: Math.max(t, previous.t), matching };
+function updateBucket(previous,{fillMs},t,matching){
+  // Only arm and disarm use these timed buckets. Start over on interrupted
+  // gestures or missing samples. No wall clock, leases or touch state changed.
+  const dt=previous?t-previous.t:0;
+  const level=matching&&previous?.matching&&dt>0&&dt<=150?
+    Math.min(fillMs,previous.level+dt):0;
+  return {level,t,matching};
 }
 var roleEvents = { arm: "ARM", commit: "COMMIT", lift: "LIFT", disarm: "DISARM" };
 function selectEarlyExit(table, candidates, facing) {
@@ -8072,7 +8107,7 @@ function createRoleMachine(config) {
         for (const role of roles) {
           if (config.timing && (role === "arm" || role === "disarm")) {
             const timing = config.timing[role];
-            const bucket = updateBucket(context.buckets[role], timing, t, reading.raw[role]);
+            const bucket = updateBucket(context.buckets[role], timing, t, reading.raw[role] && (role!=="arm" || !event.outsideStart));
             buckets[role] = bucket;
             held[role] = bucket.matching && bucket.level >= timing.fillMs;
             continue;
@@ -8672,8 +8707,12 @@ function createRoleCoordinator(config) {
       const { context } = snapshot2;
       const armed = snapshot2.hasTag("slot"), edge = context.edge;
       if (screen && screenLease && edge?.type === "pointerdown") screenLease = { ...screenLease, commitBy: Infinity };
+      const role=armed?"disarm":"arm", bucket=context.buckets[role];
+      const holdTimer=config.timing && bucket?.matching && !snapshot2.matches("ignored") &&
+        !context.shared && (armed||!context.armBlocked) && bucket.level<config.timing[role].fillMs ?
+        {action:armed?"off":"on",progress:bucket.level/config.timing[role].fillMs,confirmed:false}:undefined;
       decisions.set(id, {
-        armed,
+        holdTimer,armed,
         down: snapshot2.hasTag("touching"),
         ignored: snapshot2.matches("ignored"),
         armProgress: !armed && !snapshot2.matches("ignored") ? (context.buckets.arm?.level ?? 0) / (config.timing?.arm.fillMs ?? 1) : 0,
@@ -12731,6 +12770,7 @@ function createRoleContacts({
         ready: last?.ready ?? false,
         // Dwell is available on first use. An explicit disarm persists only
         // for this tracked identity, including short observation gaps.
+        holdAck:last&&!last.absent&&!last.suspect&&dt>=0&&dt<=150?last.holdAck:undefined,
         dwellOff: last?.dwellOff ?? false,
         readyUntil: last?.readyUntil,
         velocity,
@@ -12834,6 +12874,12 @@ function createRoleContacts({
       const { pointerId, seat } = contact.cursor;
       const last = continuity.get(id);
       const readyCue = decision.armedByGesture && !last.ready;
+      if(decision.disarmedByGesture||decision.armedByGesture)
+        last.holdAck={action:state.armed?"on":"off",until:t+400};
+      else if(decision.holdTimer||decision.ignored||inCrop===false||state.pressed||
+           t>=last.holdAck?.until||(last.holdAck&&state.armed!==(last.holdAck.action==="on")))last.holdAck=undefined;
+      const holdTimer=decision.holdTimer??(last.holdAck?
+        {action:last.holdAck.action,progress:1,confirmed:true}:undefined);
       if (decision.disarmedByGesture) last.dwellOff = true;
       else if (decision.armedByGesture && state.armed) last.dwellOff = false;
       if (state.armed) {
@@ -12862,7 +12908,7 @@ function createRoleContacts({
         gesture,
         reading: decision.reading,
         ignored: decision.ignored,
-        armProgress: decision.armProgress,
+        holdTimer,armProgress: decision.armProgress,
         disarmHolding: decision.disarmHolding,
         disarmProgress: decision.disarmProgress,
         disarmedByGesture: decision.disarmedByGesture,
@@ -12888,7 +12934,7 @@ function createRoleContacts({
         const { hand: _hand, motionHand:_render,activeBracket:_segment, reading: _reading, gesture: _gesture, ...last } = contact.cursor;
         cursors2.set(id, {
           ...last,
-          armProgress: 0,
+          holdTimer:undefined,armProgress: 0,
           disarmHolding: false,
           disarmProgress: 0,
           disarmedByGesture: false,
@@ -18565,8 +18611,16 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       lastAt = performance.now();
       stalled = false;
       const hasHands = next.cursors.some((c) => c.landmarks);
-      if (needsOpenAfterStall && next.cursors.some(c => c.landmarks && c.armedByGesture && c.armed)) {
+      if (next.cursors.some(c => c.landmarks && c.armedByGesture && c.armed)) {
         needsOpenAfterStall = false;
+        // The HUD refreshes more slowly than the activation badge.
+        // Clear only this obsolete cue in the same turn as the real activation.
+        for (const id of ["fab-note","fab-status"]) {
+          const cue = document.getElementById(id);
+          if (cue?.textContent !== "Open your hand to resume") continue;
+          cue.textContent = "";
+          if (id === "fab-note") cue.hidden = true;
+        }
       }
       status = config.clip && hasHands && scheme2.interaction.curl?.measure === "bend-world" && !frame4.worldLandmarks?.some(Boolean) ? "This replay has image landmarks. Select straightness-image in the touch preset to interpret it." : config.clip && hasHands && scheme2.interaction.weights?.curl === 0 && !frame4.gestures ? "This replay carries landmarks only. Select Geometry to interpret it." : cursors2.length ? "" : `Show up to ${handLimit} hands to the camera.`;
       if(!mediaJob||mediaJob.draw&&mediaJob.type!=="heart")watchdog.feed();
@@ -18961,7 +19015,7 @@ const q10Probe = q10CreateProbe(routeQuery,window);
 var dwell = menuDwell(lab, () => shellLook.dwellMs, !!q10Probe, {
   busy: () => delivery.hasContact?.() || paused,
   accepts: c => shellLook.dwell === true && c.armed && c.sideConfirmed && !c.dwellOff && !c.early &&
-    c.gesture?.name !== "Closed_Fist" &&
+    c.gesture?.name !== "Closed_Fist" && !c.disarmHolding && !c.blend?.disarm?.shape &&
     (c.dwellPose === "palm" || c.dwellPose === "point") &&
     Array.isArray(shellLook.dwellGestures) && shellLook.dwellGestures.includes(c.dwellPose)
 });
