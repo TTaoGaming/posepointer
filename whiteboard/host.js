@@ -7802,9 +7802,10 @@ function createLearn(tuning={}){
  return {observe,limits,reset}
 }
 
-var profileChoices={"cursor":{"horizonMs":33,"mode":"smooth","smoothMaxPx":18},"enabled":true,"maxRaise":0.0,"offOpacity":0.45,"profiles":{"Balanced":50,"Responsive":75,"Steady":25},"selected":"Balanced","session":{"biomechanics":false,"enabled":true,"fast":true,"horizonMs":33,"timing":true},"zone":{"size":0.8,"x":0.5,"y":0.5}};
+var profileChoices={"cursor":{"horizonMs":33,"smoothMaxPx":18},"enabled":true,"maxRaise":0.0,"offOpacity":0.45,"profiles":{"Balanced":{"leadMs":50,"cursor":"smooth","fast":true,"detail":"Recommended \u00b7 smooth hover"},"Steady":{"leadMs":25,"cursor":"locked","fast":false,"detail":"Follows fingertip \u00b7 deliberate presses"},"Responsive":{"leadMs":50,"cursor":"predictive","fast":true,"detail":"Earlier cursor preview \u00b7 may overshoot"}},"selected":"Balanced","session":{"biomechanics":false,"enabled":true,"fast":true,"horizonMs":33,"timing":true},"zone":{"size":0.8,"x":0.5,"y":0.5}};
 var activeAnticipation=profileChoices.selected;
-function anticipationProfile(){return profileChoices.profiles[activeAnticipation]}
+function controlPreset(){return profileChoices.profiles[activeAnticipation]}
+function anticipationProfile(){return controlPreset().leadMs}
 function effectiveGestureLead(){return typeof cfg!=="undefined"&&cfg?Math.min(75,cfg.gestureLeadMs):anticipationProfile()}
 // One session, at most two confirmed hands. All numeric coordinates are normalized.
 // Two three-link virtual finger chains. Model response is used for preview braking only.
@@ -8037,7 +8038,7 @@ function curlProvider(config, readThumb = false) {
          !fist&&!victoryFlash&&curlSignal.continuous&&Number.isFinite(from.creditMs)){
         learnedMs=Math.max(0,Math.min(effectiveGestureLead(),Math.round(effectiveGestureLead()*from.creditMs/75)));
         from.appliedMs=learnedMs;
-        from.fast=profileChoices.session.fast&&activeAnticipation!=="Steady"&&from.angularReady&&
+        from.fast=profileChoices.session.fast&&controlPreset().fast&&from.angularReady&&
           from.closing&&from.aligned&&from.completion>=.85&&from.expected>=.95&&effectiveGestureLead()>0;
       }
     }
@@ -8609,6 +8610,12 @@ function configure(c, { num: num2, oneOf: oneOf2 }) {
   if (!Object.values(result.weights).some((value) => value > 0)) throw new Error("interaction requires a positive shape-provider weight");
   num2(result.pinch.close, 0, 1, "pinch.close");
   num2(result.pinch.open, result.pinch.close, 1, "pinch.open");
+  // Stock timing follows the selected profile in the current camera session.
+  // Only the already validated stock grammar uses these live values.
+  if(early.liveProfile===true)Object.defineProperties(early,{
+    enabled:{enumerable:true,get:()=>effectiveGestureLead()>0},
+    leadMs:{enumerable:true,get:()=>effectiveGestureLead()}
+  });
   return { aim: "landmark", rayLandmark: c.anchor?.type === "landmark" ? c.anchor.landmark ?? 8 : 8, gestureRoles: result };
 }
 var roleDecision = /* @__PURE__ */ Symbol("role decision");
@@ -16543,7 +16550,7 @@ function extremeClear(target, w, h, b, boxes, gap, axis2, low) {
 var clip2 = (n) => Math.max(0, Math.min(1, n));
 var px = (n) => String(n) + "px";
 var current;
-let hoverMode=profileChoices.cursor.mode;
+let hoverMode=controlPreset().cursor;
 let zoneHands=true, zoneEditing=false;
 function zoneKey(q){return [q.size,q.x,q.y].join(":")}
 function setZoneHands(value){
@@ -16957,8 +16964,9 @@ function installShell(look, ops) {
   let carrying;
   const sizes = layout_default.pillControls.panel;
   panel.style.setProperty("--menu-target", px(layout_default.pillControls.targetPx));
-  const snapshot2 = () => ({ prefs: { ...look }, manual, cfg: { ...ops.read() }, places: { ...remembered }, priority });
+  const snapshot2 = () => ({ control:{profile:p1Prefs.profile,earlyRecognition:p1Prefs.earlyRecognition,cursorOverride:p1Prefs.cursorOverride},prefs: { ...look }, manual, cfg: { ...ops.read() }, places: { ...remembered }, priority });
   const defaults3 = snapshot2();
+  defaults3.control={profile:profileChoices.selected,earlyRecognition:true,cursorOverride:undefined};
   defaults3.places = {};
   defaults3.manual = false;
   defaults3.priority = "pill";
@@ -16968,6 +16976,11 @@ function installShell(look, ops) {
   let undo;
   function restore(group, saved, trusted) {
     const all = group === "Menu", p = saved.prefs, before = ops.read(), cfg2 = { ...before };
+    if(all){
+      Object.assign(p1Prefs,saved.control);
+      applyControlProfile();
+      cfg2.gestureLeadMs=cfg.gestureLeadMs;
+    }
     if (all || group === "Dwell time") look.dwellMs = p.dwellMs;
     if (all || group === "Move toolbar") {
       manual = saved.manual;
@@ -17413,25 +17426,28 @@ function installShell(look, ops) {
         note("Anatomy by BodyParts3D, DBCLS, CC BY 4.0");
         break;
       case "Controls": {
+        for(const [name,preset] of Object.entries(profileChoices.profiles)){
+          change(name,preset.detail,name===activeAnticipation,()=>{
+            p1Prefs.profile=name;applyControlProfile();
+          },"gauge");
+        }
+        change("Early recognition",p1Prefs.earlyRecognition?"On":"Off",p1Prefs.earlyRecognition,()=>{
+          p1Prefs.earlyRecognition=!p1Prefs.earlyRecognition;applyControlProfile();
+        },"gauge");
         open("Dwell", "Dwell time", "gauge");
-        for(const mode of ["Steady","Balanced","Responsive"]){
-          button(mode,()=>{
-            activeAnticipation=mode;cfg.gestureLeadMs=cfg.gestureLeadMs?anticipationProfile():0;
-            document.documentElement.dataset.anticipation=mode;
-            render2(next,mode);
-          },mode===activeAnticipation,profileChoices.profiles[mode]+" ms","gauge")
-        }
-        note((ops.read().gestureLeadMs>0?activeAnticipation+" selected. ":"Early recognition off. ")+(profileChoices.enabled&&ops.read().adaptCurl?"Each hand learns separately during tracking.":"Personalization disabled."));
-        const p3Early = bindings.schemes[ops.read().scheme]?.interaction.curl?.early;
-        if (p3Early) {
-          const enabled = ops.read().gestureLeadMs > 0;
-          button("Early recognition", (trusted) => {
-            const settings = { ...ops.read(), gestureLeadMs: enabled ? 0 : anticipationProfile() };
-            undo = void 0;
-            render2("");
-            ops.apply(settings, trusted, "early-recognition");
-          }, enabled, enabled ? "On" : "Off", "gauge");
-        }
+        button("Reset profile",()=>{
+          undo=void 0;
+          p1Prefs.profile=profileChoices.selected;
+          p1Prefs.earlyRecognition=true;
+          delete p1Prefs.cursorOverride;
+          applyControlProfile();
+          render2(next,"Reset profile");
+        },undefined,undefined,"rotate-left");
+        const early=ops.read().gestureLeadMs;
+        note(activeAnticipation+" · "+cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (manual override in View)":"")+
+          (early?" · "+early+" ms Point lookahead.":" · early recognition off.")+
+          (early&&ops.read().adaptCurl?" Each hand learns during this session.":"")+
+          " Reset restores Balanced, automatic cursor and early recognition.");
         break;
       }
 case "View": {
@@ -17445,9 +17461,11 @@ case "View": {
           },view===id,undefined,"eye");
         }
         open("Tracking","Tracking","gauge");
-        change("Cursor lead",hoverMode==="locked"?"Locked":hoverMode==="smooth"?"Smooth":"Predictive",hoverMode!=="locked",()=>{
-           hoverMode=hoverMode==="locked"?"predictive":hoverMode==="predictive"?"smooth":"locked";
-           document.documentElement.dataset.cursorLead=hoverMode;
+        change("Cursor lead",p1Prefs.cursorOverride?cursorName(hoverMode):"Auto · "+cursorName(hoverMode),!!p1Prefs.cursorOverride,()=>{
+          const nextMode=cursorModes[cursorModes.indexOf(p1Prefs.cursorOverride)+1];
+          if(nextMode)p1Prefs.cursorOverride=nextMode;
+          else delete p1Prefs.cursorOverride;
+          applyControlProfile();
         },"gauge");
         for(const [id,title] of [[true,"Cursor + hand"],[false,"Cursor only"]]){
           button(title,()=>{
@@ -19162,20 +19180,37 @@ async function p7ChangeAppearance(prefs, forceVisual=false) {
 }
 var p1SettingsKey = "posepointer.038.settings.v1";
 var p1Opacity = [10,20,30,40,50,60,70,80,90,100];
-var p1Prefs = { wristLabels: true, skip_tutorial_on_device: shellLook.skip_tutorial_on_device === true, picture: 100 };
+const cursorModes=["locked","predictive","smooth"];
+const cursorName=mode=>mode[0].toUpperCase()+mode.slice(1);
+const validProfile=mode=>typeof mode==="string"&&Object.hasOwn(profileChoices.profiles,mode);
+function applyControlProfile(save=true){
+  activeAnticipation=p1Prefs.profile;
+  hoverMode=p1Prefs.cursorOverride??controlPreset().cursor;
+  cfg.gestureLeadMs=p1Prefs.earlyRecognition?anticipationProfile():0;
+  Object.assign(document.documentElement.dataset,{
+    anticipation:activeAnticipation,cursorLead:hoverMode,
+    gestureLeadMs:String(cfg.gestureLeadMs),cursorOverride:p1Prefs.cursorOverride??"auto"
+  });
+  if(save)saveP1Prefs();
+}
+var p1Prefs = { profile:profileChoices.selected,earlyRecognition:cfg.gestureLeadMs>0,wristLabels: true, skip_tutorial_on_device: shellLook.skip_tutorial_on_device === true, picture: 100 };
 try {
   const saved = JSON.parse(localStorage.getItem(p1SettingsKey) || "{}");
+  if(validProfile(saved.profile))p1Prefs.profile=saved.profile;
+  if(cursorModes.includes(saved.cursorOverride))p1Prefs.cursorOverride=saved.cursorOverride;
+  if(typeof saved.earlyRecognition==="boolean")p1Prefs.earlyRecognition=saved.earlyRecognition;
   if (typeof saved.wristLabels === "boolean") p1Prefs.wristLabels=saved.wristLabels;
   if (typeof saved.skip_tutorial_on_device === "boolean") p1Prefs.skip_tutorial_on_device = saved.skip_tutorial_on_device;
   if (Object.hasOwn(saved, "picture")) {
     if (p1Opacity.includes(saved.picture)) p1Prefs.picture = saved.picture;
     else reportFallback("Mirror strength: invalid stored value; default kept.");
   }
-} catch { reportFallback("Mirror strength: settings unavailable."); }
+} catch { reportFallback("Device settings unavailable."); }
+applyControlProfile(false);
 document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
 function saveP1Prefs() {
   try { localStorage.setItem(p1SettingsKey, JSON.stringify(p1Prefs)); }
-  catch { reportFallback("Mirror strength: settings unavailable."); }
+  catch { reportFallback("Device settings unavailable."); }
 }
 if (cfg.touch) {
   cfg.view = ["pip","none"].includes(shellLook.cameraView)?shellLook.cameraView:"mirror";
@@ -19529,7 +19564,7 @@ function scheme() {
     ...curl,
     jointAngleCue: stock && cfg.jointAngleCue !== false,
     ...curl.early && { early: {
-      ...curl.early,
+      ...curl.early, liveProfile:stock,
       enabled: cfg.gestureLeadMs > 0,
       ...cfg.gestureLeadMs > 0 && { leadMs: cfg.gestureLeadMs }
     } },
