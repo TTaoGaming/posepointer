@@ -1406,7 +1406,7 @@ function wireframe(T, canvas) {
 }
 // Only the actor's current observation advances these rings. The display clock
 // can redraw the same fraction but never confirms a gesture.
-function drawHandTimer(draw,label,c,w,h){
+function drawCompactTimer(draw,label,c,w,h){
  const t=c?.holdTimer,a=c?.landmarks?.[0],b=c?.landmarks?.[9]
  if(!t||!a||!b||c.ignored||c.inCrop===false){
    label.setVisible(false);return
@@ -1440,7 +1440,168 @@ function drawHandTimer(draw,label,c,w,h){
  }
 }
 
+// Render-only, in viewport CSS pixels. Read the actor's decision once per hand.
+function createWristLayout(cursors,w,h,pillRect,previous){
+ const plan=new Map(), obstacles=[], tips=[], nodes=[]
+ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+ const finite=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)
+ const pixel=p=>({x:p.x*w,y:p.y*h})
+ const inside=(p,r,g)=>p.x>r.x-g&&p.x<r.x+r.width+g&&p.y>r.y-g&&p.y<r.y+r.height+g
+ const clash=(a,b)=>a.x<b.x+b.width+7&&b.x<a.x+a.width+7&&a.y<b.y+b.height+7&&b.y<a.y+a.height+7
+ if(pillRect?.width>0&&pillRect.height>0)obstacles.push({x:pillRect.left??pillRect.x,y:pillRect.top??pillRect.y,width:pillRect.width,height:pillRect.height})
+ if(w<96||h<54)return plan
+ const safeBottom=w<=600&&h>=350?76:8
+ const hands=[]
+ for(const c of cursors){
+  if(c?.ignored||c?.inCrop===false||!finite(c?.landmarks?.[0]))continue
+  const hand=pixel(c.landmarks[0])
+  // The wrist can leave the camera zone before an observed fingertip does.
+  const wrist={x:clamp(hand.x,0,w),y:clamp(hand.y,0,h)}
+  const t=c.holdTimer,on=t?.action==='on'
+  const mode=t?(t.confirmed?'confirmed':'hold'):c.state==='down'?'press':c.armed?'ready':'off'
+  const text=t?(t.confirmed?(on?'On':'Off'):(on?'Hold to turn on':'Hold to turn off')):mode==='ready'?'Ready':mode==='press'?'Pressing':'Off'
+  const width=t&&!t.confirmed?146:mode==='ready'?88:mode==='press'?104:70
+  const color=t?(on?0x00836d:0xaf5b00):mode==='press'?0x176ad2:mode==='off'?0x647587:0x00836d
+  const anchor=finite(c.landmarks[9])?pixel(c.landmarks[9]):null
+  const side=wrist.x<w/2?-1:1
+  const below=!anchor||hand.y>=anchor.y?1:-1
+  hands.push({id:c.pointerId,wrist,below,side,mode,text,width,height:34,color,t,on})
+  for(let i=0;i<c.landmarks.length;i++){
+   const p=c.landmarks[i]
+   if(!finite(p))continue
+   nodes.push(pixel(p))
+   if(i===8)tips.push(pixel(p))
+   const j=i%4===1?0:i-1
+   if(i&&finite(c.landmarks[j]))nodes.push(pixel({x:(c.landmarks[j].x+p.x)*.5,y:(c.landmarks[j].y+p.y)*.5}))
+  }
+  if(finite(c.visualPoint))tips.push(pixel(c.visualPoint))
+ }
+ // Reserve actual cursor targets, then prefer a short gap beyond the wrist.
+ hands.sort((a,b)=>Number(!!b.t)-Number(!!a.t)||a.id-b.id)
+ for(const m of hands){
+  const {wrist:p,side:u,below:v,height:H}=m
+  let W=m.width
+  if(w<W+16){
+   if(!m.t)continue
+   m.text=m.on?'On':'Off';W=70
+  }
+  const dx=W/2+14,dy=H/2+18
+  const old=previous?.get(m.id)
+  const keep=old&&old.text===m.text&&Math.hypot(old.wrist.x-p.x,old.wrist.y-p.y)<50
+  const follow=keep?{x:old.x+old.width/2+p.x-old.wrist.x,y:old.y+old.height/2+p.y-old.wrist.y}:null
+  let best=Infinity,box
+  function tryBox(x,y,priority){
+   const r={x:Math.round(clamp(x-W/2,8,w-W-8)),y:Math.round(clamp(y-H/2,8,h-H-safeBottom)),width:W,height:H}
+   if(obstacles.some(o=>clash(r,o))||tips.some(t=>inside(t,r,18))||inside(p,r,8))return
+   const shift=Math.hypot(r.x+W/2-p.x,r.y+H/2-p.y)
+   let score=priority+shift*.25
+   if(follow)score+=Math.min(150,1.15*Math.hypot(r.x+W/2-follow.x,r.y+H/2-follow.y))
+   if(score>=best)return
+   for(const n of nodes)if(inside(n,r,5))score+=inside(n,r,1)?1000:32
+   if(score<best){box=r;best=score}
+  }
+  if(follow){
+   tryBox(follow.x,follow.y,4)
+   tryBox(old.x+old.width/2,old.y+old.height/2,14)
+  }
+  tryBox(p.x,p.y+v*dy,0)
+  for(const sign of [u,-u]){
+   tryBox(p.x+sign*W*.44,p.y+v*dy,9)
+   tryBox(p.x+sign*dx,p.y,12)
+   tryBox(p.x+sign*dx,p.y+v*dy,16)
+   tryBox(p.x+sign*dx,p.y-v*dy,28)
+  }
+  if(best>=1000){
+   for(const k of [1,-1,2,-2,3,-3,4,-4]){
+    for(const j of [0,u,-u])tryBox(p.x+j*dx,p.y+k*(H+8),35+Math.abs(k))
+   }
+  }
+  if(!box||best>=1000){
+   // Search the two free lanes flanking a docked pill before covering a palm.
+   for(const r of obstacles)for(const sign of [1,-1]){
+    tryBox(p.x,r.y+r.height/2+sign*(r.height/2+H/2+9),46)
+    tryBox(r.x+r.width/2+sign*(r.width/2+W/2+9),p.y,48)
+   }
+  }
+  if(best>=1000){
+   for(const x of [W/2+8,w-W/2-8,p.x-W,p.x+W]) for(const dy of [0,-44,-88,44,88,-132,132])tryBox(x,p.y+dy,50)
+  }
+  if((!box||best>=1000)&&m.t&&W>100){
+   const wide=box,prior=best
+   W=70
+   for(const x of [p.x,p.x-55,p.x+55,43,w-43])for(const d of [0,-42,42,-84,84,-126,126])tryBox(x,p.y+d,64)
+   if(box&&box.width===70)m.text=m.on?'On':'Off'
+   else {box=wide;best=prior;W=m.width}
+  }
+  if(!box&&m.t){
+   m.text=m.on?'On':'Off';W=70
+   for(let y=8+H/2;y<=h-H/2-8;y+=H+8)
+    for(const x of [p.x,p.x-55,p.x+55,8+W/2,w-W/2-8])tryBox(x,y,64)
+  }
+  if(box){obstacles.push(box);plan.set(m.id,{...m,...box})}
+ }
+ return plan
+}
+function drawHandTimer(draw,label,c,w,h,layout){
+ const m=c&&layout?.get(c.pointerId)
+ if(!m){label.setVisible(false);return}
+ const {x,y,width:W,height:H,mode,text,color,t,on}=m
+ const X=x+18,Y=y+H/2
+ const capsule=(x,y,w,h,fill,a)=>{draw.fillStyle(fill,a);draw.fillRoundedRect(x,y,w,h,h/2)}
+ const ring=(r,width,ink,a=1)=>{draw.lineStyle(width,ink,a);draw.strokeCircle(X,Y,r)}
+ const dot=(r,ink,a=1)=>{draw.fillStyle(ink,a);draw.fillCircle(X,Y,r)}
+ const line=(points,ink,width)=>{draw.lineStyle(width,ink,1);draw.beginPath();draw.moveTo(X+points[0],Y+points[1]);for(let i=2;i<points.length;i+=2)draw.lineTo(X+points[i],Y+points[i+1]);draw.strokePath()}
+ capsule(x-2,y+1,W+4,H+4,0x132b48,.055)
+ capsule(x-1,y+1,W+2,H+2,0x132b48,.10)
+ capsule(x,y,W,H,0xf3f8ff,.94)
+ draw.lineStyle(1,0x172b40,.21);draw.strokeRoundedRect(x+.5,y+.5,W-1,H-1,(H-1)/2)
+ draw.lineStyle(1,0xffffff,.96);draw.strokeRoundedRect(x+1.5,y+1.5,W-3,H-3,(H-3)/2)
+ if(mode==='hold'){
+  ring(10,2.8,color,.18)
+  const progress=Math.max(0,Math.min(1,t.progress))
+  if(progress<1){draw.lineStyle(2.8,color,1);draw.beginPath();draw.arc(X,Y,10,-Math.PI/2+2*Math.PI*progress,Math.PI*1.5,false);draw.strokePath()}
+  const d=on?-1:1
+  line([0,-4*d,0,4*d],color,1.8);line([-4,0,0,4*d,4,0],color,1.8)
+ }else if(mode==='confirmed'){
+  dot(9,color);line([-4,0,-1,3,5,-3],0xffffff,2.1)
+ }else if(mode==='press'){
+  dot(10,color,.14);dot(6,color);dot(2.5,0xffffff)
+ }else if(mode==='ready'){
+  dot(10,color,.1);ring(6.5,2,color);dot(2.2,color)
+ }else{
+  ring(7,1.8,color);line([-4.8,4.8,4.8,-4.8],color,1.8)
+ }
+ if(!label.wristStyled){
+  label.setOrigin(.5,.5).setStyle({fontFamily:'system-ui, sans-serif',fontStyle:'bold',fontSize:'13px',strokeThickness:0})
+  label.setColor('#172b40')
+  label.wristStyled=true
+ }
+ if(label.wristText!==text){label.setText(text);label.wristText=text}
+ label.setPosition(x+(W+22)*.5,Y).setVisible(true)
+}
+
+let refreshWristLabels;
 function cursorView(P, parent2, shape) {
+  let timerGraphics, lastHands=[], priorLayout=null;
+  function paintTimers(cursors2){
+    if(!timerGraphics || !usable())return;
+    const draw=timerGraphics;
+    draw.clear();
+    const chips=zoneHands && p1Prefs?.wristLabels!==false;
+    const layout=chips && cursors2.length?createWristLayout(cursors2,innerWidth,innerHeight,document.getElementById("pill")?.getBoundingClientRect(),priorLayout):null;
+    priorLayout=layout;
+    timers.forEach((label,i)=>{
+      if(!cursors2[i])return label.setVisible(false);
+      if(chips && layout?.has(cursors2[i].pointerId))return drawHandTimer(draw,label,cursors2[i],innerWidth,innerHeight,layout);
+      if(label.wristStyled){
+        label.wristStyled=false;label.wristText=null;label.timerState=null;
+        label.setStyle({fontFamily:"system-ui,sans-serif",fontStyle:"bold",fontSize:"11px",strokeThickness:0});
+      }
+      drawCompactTimer(draw,label,cursors2[i],innerWidth,innerHeight);
+    });
+  }
+  const refresh=()=>paintTimers(lastHands);
+  refreshWristLabels=refresh;
   const timers=[];
   let graphics;
   let pending = false, frames = 0;
@@ -1462,6 +1623,7 @@ function cursorView(P, parent2, shape) {
     scene: {
       create() {
         graphics = this.add.graphics();
+        timerGraphics = this.add.graphics();
         addLabel = () => this.add.text(0, 0, "", {
           fontFamily: "system-ui",
           fontSize: "18px",
@@ -1505,6 +1667,7 @@ function cursorView(P, parent2, shape) {
       game.scale.resize(width, height);
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
+      priorLayout=null;
       trails.clear();
     },
     draw(cursors2, pixel) {
@@ -1566,10 +1729,13 @@ ${preview}` : "";
       while(timers.length<cursors2.length)timers.push(addLabel().setOrigin(.5,.5).setStyle({
         fontFamily:"system-ui,sans-serif",fontStyle:"bold",fontSize:"11px",strokeThickness:0
       }));
-      timers.forEach((label,i)=>drawHandTimer(draw,label,cursors2[i],innerWidth,innerHeight));
+      lastHands=cursors2;
+      paintTimers(lastHands);
       pending = cursors2.length > 0;
     },
     dispose() {
+      if(refreshWristLabels===refresh)refreshWristLabels=undefined;
+      lastHands=[];priorLayout=null;
       game.destroy(true);
     }
   };
@@ -16351,6 +16517,7 @@ function zoneKey(q){return [q.size,q.x,q.y].join(":")}
 function setZoneHands(value){
   zoneHands=value;
   document.documentElement.dataset.handLayer=value?"shown":"cursor";
+  refreshWristLabels?.();
 }
 function zoneCut(){
   // End against the old projection before accepting a different mapping.
@@ -17176,6 +17343,12 @@ function installShell(look, ops) {
       case "Menu":
         open("Controls","Controls","gauge");
         open("View","View","eye");
+        change("Wrist labels",p1Prefs.wristLabels?"On":"Off",p1Prefs.wristLabels,()=>{
+          p1Prefs.wristLabels=!p1Prefs.wristLabels;
+          document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
+          saveP1Prefs();
+          refreshWristLabels?.();
+        },"eye");
         if(document.fullscreenEnabled && typeof document.documentElement.requestFullscreen==="function" && typeof document.exitFullscreen==="function"){
           const control=button(document.fullscreenElement===document.documentElement?"Exit full screen":"Full screen",async trusted=>{
             if(!trusted||!control.isConnected)return;
@@ -18957,15 +19130,17 @@ async function p7ChangeAppearance(prefs, forceVisual=false) {
 }
 var p1SettingsKey = "posepointer.038.settings.v1";
 var p1Opacity = [10,20,30,40,50,60,70,80,90,100];
-var p1Prefs = { skip_tutorial_on_device: shellLook.skip_tutorial_on_device === true, picture: 100 };
+var p1Prefs = { wristLabels: true, skip_tutorial_on_device: shellLook.skip_tutorial_on_device === true, picture: 100 };
 try {
   const saved = JSON.parse(localStorage.getItem(p1SettingsKey) || "{}");
+  if (typeof saved.wristLabels === "boolean") p1Prefs.wristLabels=saved.wristLabels;
   if (typeof saved.skip_tutorial_on_device === "boolean") p1Prefs.skip_tutorial_on_device = saved.skip_tutorial_on_device;
   if (Object.hasOwn(saved, "picture")) {
     if (p1Opacity.includes(saved.picture)) p1Prefs.picture = saved.picture;
     else reportFallback("Mirror strength: invalid stored value; default kept.");
   }
 } catch { reportFallback("Mirror strength: settings unavailable."); }
+document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
 function saveP1Prefs() {
   try { localStorage.setItem(p1SettingsKey, JSON.stringify(p1Prefs)); }
   catch { reportFallback("Mirror strength: settings unavailable."); }
