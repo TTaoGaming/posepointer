@@ -14793,7 +14793,7 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
     const x = event.x * Math.max(1, innerWidth - 1), y = event.y * Math.max(1, innerHeight - 1);
     const over = document.elementFromPoint(x, y);
     // Stock point drives the board, not shell controls or stock-toolbar activation.
-    if (stockTouch() && !held && (over !== iframe2 || dwell.ownsPoint(id) ||
+    if (stockTouch() && !held && (manualBusy() || over !== iframe2 || dwell.ownsPoint(id) ||
         stockDwellExclusion(over, iframe2, x, y))) return null;
     const output = held?.output ?? (chrome.contains(over) ? host : over === iframe2 ? tester : null);
     if (!output || !held && (event.type === "pointerup" || event.type === "pointercancel")) return null;
@@ -14987,21 +14987,96 @@ function q10CreateProbe(query, page) {
   });
 }
 
+// Presentation only. Reuse the same Web Awesome controls, input handlers and names.
+function decorateMenu(panel) {
+  menuFeedback();
+  const page=panel.dataset.page;
+  const grid=panel.querySelector(".grid");
+  const get=name=>Array.from(grid.querySelectorAll("wa-button")).find(b=>b.dataset.do===name);
+  const submenus={
+    Menu:["Controls","View","Appearance","Apps","Help"], Controls:["Dwell"],
+    View:["Tracking","Move preview","Mirror strength","Move toolbar"],
+    Apps:["Drawing","Switch apps"], Appearance:["Hands","Finishes"],
+    Help:["About","Trailer"], Hands:["Left color","First color","Right color","Second color","Skin"],
+    "Left color":["Custom color"],"Right color":["Custom color"]
+  };
+  panel.dataset.polished="";
+  if(page==="Menu"){
+    for(const name of ["Controls","View","Appearance","Apps","Help","Full screen","Exit full screen","Wrist labels","Mute","Unmute","Camera off","Tap to turn on","Play"]){
+      const b=get(name);
+      if(b)grid.append(b);
+    }
+  }
+  for(const name of submenus[page]||[])get(name)?.setAttribute("data-next","");
+  const glyphs={"Wrist labels":"closed-captioning","Full screen":"expand","Exit full screen":"compress",
+    "Tracking":"filter","Window":"picture-in-picture","Hidden":"eye-slash","Cursor only":"circle",
+    "Cursor + hand":"user","Balanced":"gauge","Steady":"thumbtack","Responsive":"forward",
+    "Early recognition":"forward-step","Dwell":"clock","Unmute":"volume","Mute":"volume-xmark"};
+  for(const [name,key] of Object.entries(glyphs)){
+    if(isPillIcon("system",key))get(name)?.querySelector("wa-icon")?.setAttribute("name",key);
+  }
+  const camera=get("Camera off")||get("Tap to turn on");
+  if(camera){
+    const symbol=camera.querySelector("wa-icon");
+    symbol.setAttribute("library","phosphor");
+    symbol.setAttribute("name",camera.dataset.do==="Camera off"?"video-camera-slash-fill":"video-camera-fill");
+  }
+  for(const b of panel.querySelectorAll("wa-button")){
+    if(b.id==="device-full"||b.dataset.do==="Tap to turn on"){
+      b.dataset.tapOnly="";
+      if(b.id==="device-full"){
+        const label=document.createElement("small");
+        label.textContent="Tap only";
+        b.querySelector("span").append(label);
+      }
+    }
+    if(b.dataset.do==="Back")b.title="Back";
+  }
+  if(page==="Controls"){
+    for(const name of Object.keys(profileChoices.profiles))get(name)?.setAttribute("data-profile","");
+  }
+}
+let menuFeedbackTarget;
+function menuFeedback({target,remaining,duration,active}={}){
+  const b=target?.closest?.("#menu, #panel wa-button");
+  const next=b?.isConnected && !b.closest("[hidden],[disabled],[inert],[aria-disabled=true]")?b:null;
+  if(menuFeedbackTarget && menuFeedbackTarget!==next){
+    menuFeedbackTarget.removeAttribute("data-hand");
+    menuFeedbackTarget.style.removeProperty("--hold-progress");
+    const head=menuFeedbackTarget.closest("#panel")?.querySelector("header");
+    head?.removeAttribute("data-cue");
+    head?.querySelector("#heading")?.removeAttribute("data-mirror");
+  }
+  menuFeedbackTarget=next;
+  if(!next)return;
+  const hold=active && !next.hasAttribute("data-tap-only") && Number.isFinite(duration) && duration>0 && Number.isFinite(remaining);
+  const state=hold?"hold":"over";
+  if(next.dataset.hand!==state)next.dataset.hand=state;
+  const h=next.closest("#panel")?.querySelector("header");
+  const cue=next.hasAttribute("data-tap-only")?"Tap only":next.dataset.do;
+  if(h && cue && h.dataset.cue!==cue){
+    h.dataset.cue=cue;
+    h.querySelector("#heading").dataset.mirror=cue;
+  }
+  if(hold)next.style.setProperty("--hold-progress",Math.min(1,Math.max(0,1-remaining/duration)).toFixed(3));
+  else next.style.removeProperty("--hold-progress");
+}
+
 function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected, box, halfway, inspectFrame }) {
   const pending = new Map();
   const occupied = new Set();
   const firedAt = new Map();
   const ticked = new Set();
-  let last, recent = [], completedThisFrame;
-  function clear() { pending.clear(); ticked.clear(); last = undefined; }
-  function lock(target) {
+  let last, recent = [], completedThisFrame, reservations=[];
+  function clear() { pending.clear(); ticked.clear(); last = undefined; menuFeedback(); }
+  function lock(target,manual=false) {
     if (!target) return;
-    occupied.add(target);
+    if(!manual)occupied.add(target);
     const rect = box(target);
     for (const point of recent) {
       const { x,y } = point;
       if (point.target !== target && !(rect && inside(rect,x,y))) continue;
-      firedAt.set(point.id,{target,seen:now(),left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
+      firedAt.set(point.id,{target,manual,shell:manual,prior:point.pose,seen:now(),left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
         top:rect?.top ?? y-slop,bottom:rect?.bottom ?? y+slop});
       pending.delete(point.id);
     }
@@ -15012,6 +15087,18 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     last = t;
     const targets = points.map(p => ({...p, target: hit(p.x,p.y)}));
     recent = targets;
+    if(!blocked && reservations.length){
+      for(const before of reservations){
+        if(t-before.seen>=1000)continue;
+        const target=hit(before.x,before.y);
+        if(!target || target.ownerDocument!==document)continue;
+        const r=box(target);if(!r)continue;
+        const {left,top,right,bottom}=r;
+        firedAt.set(before.id,{target,manual:true,shell:true,prior:before.pose,seen:t,left,top,right,bottom});
+        pending.delete(before.id);
+      }
+      reservations=[];
+    }
     if (inspectFrame) completedThisFrame = undefined;
     for (const [id, guard] of firedAt) {
       const p = targets.find(q => q.id === id);
@@ -15026,6 +15113,13 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         continue;
       }
       if (p) guard.seen=t;
+      if(p && guard.manual && !blocked){
+        if(p.off)guard.prior=null;
+        if(p.eligible && ((p.press && guard.prior!=="point") || p.pose==="palm" && guard.prior!=="palm")){
+          firedAt.delete(id);occupied.delete(guard.target);pending.delete(id);
+          continue;
+        }
+      }
       if (!p || !(p.target === guard.target ||
           p.x >= guard.left && p.x < guard.right && p.y >= guard.top && p.y < guard.bottom)) firedAt.delete(id);
     }
@@ -15059,6 +15153,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         for (const other of targets) if (other.target === p.target) firedAt.set(other.id,guard);
         pending.delete(p.id);
         if (inspectFrame) completedThisFrame = p;
+        if(shellButton)menuFeedback({target:p.target,owner:p.id,remaining:0,duration:ms,active:true});
         activate(p.target,shellButton?p.id:undefined,p.point);
         break; // One accepted hold per frame; rendering may replace or move controls.
       }
@@ -15070,7 +15165,11 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
   }
   return {
     update, clear, lock,
-    reset() { clear(); recent = []; occupied.clear(); firedAt.clear(); completedThisFrame = undefined; },
+    handoff(){
+      // Resolve the old hand position against the next layout, after the tap.
+      reservations=recent.filter(p=>p.eligible).map(({x,y,id,pose})=>({x,y,id,pose,seen:now()}));
+    },
+    reset() { clear(); recent = []; reservations=[]; occupied.clear(); firedAt.clear(); completedThisFrame = undefined; },
     ...(inspectFrame && {
       inspect(id) {
         const point = recent.find(row=>row.id===id);
@@ -15243,6 +15342,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
         });
       }
     }),
+    handoff(){stock.handoff()},
     ownsPoint(id) { return owned.has(id); },
     update(cursors2, blocked, pointing, edges=[]) {
       for(const id of owned){
@@ -15256,7 +15356,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
         const points = cursors2.filter(c => (c.landmarks || c.a29Observed) && !c.ignored &&
           Number.isFinite(c.point?.x) && Number.isFinite(c.point?.y)).map(c => ({
           id:c.pointerId, x:c.point.x*Math.max(1,innerWidth-1), y:c.point.y*Math.max(1,innerHeight-1),
-          point:c.dwellPose==="point",owned:owned.has(c.pointerId),
+          pose:c.dwellPose,off:c.disarmedByGesture,point:c.dwellPose==="point",owned:owned.has(c.pointerId),
           engaged:c.state==="down" || !!c.early,
           press:!owned.has(c.pointerId) && c.dwellPose==="point" && c.state==="down" && edges.some(e=>e.pointerId===c.pointerId && e.type==="pointerdown"),
           eligible: c.inCrop !== false && !c.disarmHolding && c.state !== "cancelled" &&
@@ -15264,7 +15364,18 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
         }));
         const activity = controls ? controls.busy() :
           cursors2.some(c => c.state === "down" || c.early === "commit" || c.early === "lift");
-        stock.update(points, blocked || activity || document.hidden);
+        const suppressed=blocked || activity || document.hidden;
+        stock.update(points,suppressed);
+        let feedback;
+        if(!suppressed)for(const p of points){
+          if(!p.eligible)continue;
+          const target=document.elementFromPoint(p.x,p.y)?.closest("#menu, #panel wa-button");
+          if(!target)continue;
+          const progress=stock.progress(p.id),duration=readHold();
+          if(!feedback||progress!==null)feedback={target,duration,owner:p.id,active:progress!==null,remaining:duration*(1-(progress??0))};
+          if(progress!==null)break;
+        }
+        menuFeedback(feedback);
         return points.find(p => p.eligible) ?? null;
       }
       if (hauling) {
@@ -15366,7 +15477,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
     },
     clear,
     manual(target) {
-      if (cfg.inputProfile === "stock") stock.lock(target);
+      if (cfg.inputProfile === "stock") stock.lock(target,true);
       else if (current2 === target) {
         fired = hostBox(target);
         clear();
@@ -16346,7 +16457,7 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
   for (const [key, n] of Object.entries(variables)) pill.style.setProperty("--pill-" + key, String(n) + "px");
   function invoke(id, trusted, audible = "tool", owner) {
     const action = actions.get(id);
-    if (!ready() || action.face().disabled || !(action.immediate?.() || ops.idle(owner))) return;
+    if (!ready() || action.face().disabled || !(action.immediate?.() || ops.idle(owner,trusted))) return;
     if (id === "camera" && !ops.cameraOn() && !trusted) return;
     if (!trusted) pill.removeAttribute("data-keyboard");
     if (id !== "menu") closePanel();
@@ -17227,7 +17338,7 @@ function installShell(look, ops) {
       const minRows=Math.min(safeHeight,Math.max(sizes.minHeightPx,184));
       const limit=Math.min(safeHeight,beside?safeHeight:Math.max(minRows,above,below));
       panel.toggleAttribute("data-tight", limit < sizes.tightHeightPx);
-      panel.style.width = px(Math.max(sizes.minWidthPx, Math.min(sizes.maxWidthPx, beside ? space : innerWidth - 2 * a.x)));
+      panel.style.width = px(Math.max(sizes.minWidthPx, Math.min(Math.max(sizes.maxWidthPx,432), beside ? space : innerWidth - 2 * a.x)));
       panel.style.setProperty("--panel-h", px(limit));
       refreshScroll?.();
       const pw = panel.offsetWidth / 2, ph = panel.offsetHeight / 2;
@@ -17261,7 +17372,7 @@ function installShell(look, ops) {
     const control=panel.querySelector("#device-full");
     if(!control)return;
     const active=document.fullscreenElement===document.documentElement;
-    control.p7Label(active?"Exit full screen":"Full screen","monitor-fill");
+    control.p7Label(active?"Exit full screen":"Full screen",active?"compress":"expand");
     control.setAttribute("aria-pressed",String(active));
     place();
   }
@@ -17322,7 +17433,7 @@ function installShell(look, ops) {
         if (!a30Primary(e, b) && !(cfg.inputProfile === "legacy" && e.button === 0)) return;
         const owner = a30DwellTargets.get(b), audible = a30DwellTargets.has(b) ? "dwell" : "tool";
         queueMicrotask(() => {
-          if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ops.idle(owner)) {
+          if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ops.idle(owner,e.isTrusted)) {
             if (!e.isTrusted && label === "Tap to turn on") return;
             ops.accepted(() => action(e.isTrusted), feedback ? audible : null);
           }
@@ -17444,10 +17555,7 @@ function installShell(look, ops) {
           render2(next,"Reset profile");
         },undefined,undefined,"rotate-left");
         const early=ops.read().gestureLeadMs;
-        note(activeAnticipation+" · "+cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (manual override in View)":"")+
-          (early?" · "+early+" ms Point lookahead.":" · early recognition off.")+
-          (early&&ops.read().adaptCurl?" Each hand learns during this session.":"")+
-          " Reset restores Balanced, automatic cursor and early recognition.");
+        note(cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (set in View)":"")+(early?" · "+early+" ms lookahead":" · Early recognition off"));
         break;
       }
 case "View": {
@@ -17683,7 +17791,7 @@ const area=document.createElement("div"),selection=document.createElement("i");
         change("Mirror",look.mirror==="mirror"?"Mirror":"Direct",look.mirror==="mirror",()=>{
           zoneCut();look.mirror=look.mirror==="mirror"?"direct":"mirror";
         });
-        note("Drag the box for both hands. Above 100%, the camera shrinks. Open a palm inside to draw.");
+        note("Drag the box for both hands. Above 100%, the camera shrinks. Open your palm inside to activate. Point to draw.");
         break;
       }
 
@@ -17792,6 +17900,7 @@ const area=document.createElement("div"),selection=document.createElement("i");
     if (group === "Apps" && ops.read().tester !== defaults3.cfg.tester) {
       note("Reset everything switches apps. Save your work first. Undo restores settings only.");
     }
+    decorateMenu(panel);
     panel.scrollTop = 0;
     place();
     const focusTargets=Array.from(panel.querySelectorAll("wa-button:not([disabled])"));
@@ -19293,10 +19402,10 @@ var shell = installShell(shellLook, {
   apply: apply2,
   clear: dwell.clear,
   accepted: q1Accepted,
-  idle: owner => !busy && !rotating && (running || cameraStopped) && intro.hidden && !appContacts.size &&
+  idle: (owner,manual=false) => !busy && !rotating && (running || cameraStopped) && intro.hidden && !appContacts.size &&
     (owner===undefined || (running && !paused && !document.hidden && !delivery.hasContact?.())) &&
-    !touchSession?.cursors.some(c => c.early==="commit" || c.early==="lift" ||
-      (c.state==="down" && !(owner!==undefined && c.pointerId===owner && c.dwellPose==="point"))),
+    (manual && !delivery.hasContact?.() || !touchSession?.cursors.some(c => c.early==="commit" || c.early==="lift" ||
+      (c.state==="down" && !(owner!==undefined && c.pointerId===owner && c.dwellPose==="point")))),
   obstacles: () => stockControlBoxes(iframe, cfg.tester),
   avoid: (point4, width, height, bounds, normal) => placeClearOfApp(
     iframe,
@@ -19440,21 +19549,108 @@ function loadTester() {
   iframe.title = receiver.label;
   if (iframe.src !== url.href) {
     bindReceiver(null);
-    appContacts.clear();
-    delete lab.dataset.appContact;
+    receiverInputs?.abort();clearNative();
     iframe.src = url.href;
   }
 }
-var appContacts = /* @__PURE__ */ new Set();
-function endAppContact(event) {
-  if (event.isTrusted && appContacts.delete(event.pointerId) && !appContacts.size) delete lab.dataset.appContact;
-}
-window.addEventListener("pointerup", endAppContact, true);
-window.addEventListener("pointercancel", endAppContact, true);
-window.addEventListener("blur", () => {
-  appContacts.clear();
+// Trusted physical contacts arbitrate new gesture starts only. Do not steal a
+// captured stroke, impose a timeout on a stationary finger, or synthesize taps.
+const appContacts=new Map(), shellContacts=new Map();
+const manualBusy=()=>!!(appContacts.size || shellContacts.size);
+let receiverInputs,nativeGeneration=0;
+function clearNative(){
+  nativeGeneration++;
+  appContacts.clear();shellContacts.clear();
   delete lab.dataset.appContact;
-});
+  dwell.clear();
+}
+function watchNative(doc,contacts){
+  const inBoard=contacts===appContacts;
+  const win=doc.defaultView;
+  const lifetime=new AbortController();
+  const listen=(target,name,fn,capture=true)=>target.addEventListener(name,fn,{capture,passive:true,signal:lifetime.signal});
+  const sync=()=>{
+    if(appContacts.size)lab.dataset.appContact="";
+    else delete lab.dataset.appContact;
+  };
+  const pencil=()=>cfg.tester==="excalidraw" && !!doc.querySelector('input[data-testid="toolbar-freedraw"]:checked');
+  // Pointerup normally reaches stock through the window bubble phase.
+  // If the edge was swallowed en route, touchend or explicit capture loss
+  // can prove release. Keep at most one fallback per solo Pencil stroke.
+  let awaiting;
+  function settle(id,item){
+    if(!item.canvas?.isConnected || !pencil() || doc!==receiverDocument ||
+       manualBusy() || delivery.hasContact?.() || lifetime.signal.aborted)return;
+    // Close only an existing physical Pencil mark, even a single-point mark.
+    // No canvas edits, synthetic movement or button dispatch.
+    win.dispatchEvent(new win.PointerEvent("pointerup",{pointerId:id,pointerType:item.kind,
+      isPrimary:true,clientX:item.x,clientY:item.y,button:0,buttons:0,pressure:0}));
+  }
+  function fallback(id){
+    if(!awaiting || id!==undefined && awaiting.id!==id)return;
+    const prior=awaiting;awaiting=undefined;
+    if(prior.generation===nativeGeneration)settle(prior.id,prior.item);
+  }
+  function end(id,e){
+    const item=contacts.get(id);if(!item)return;
+    contacts.delete(id);sync();
+    if(!manualBusy())dwell.handoff();
+    if(!item.canvas)return;
+    if(e.type==="pointerup" && e.currentTarget===win){
+      awaiting={id,item,generation:nativeGeneration};
+      const held=awaiting;
+      // A missing secondary signal cannot be treated as proof of a click.
+      win.setTimeout(()=>{if(awaiting===held)awaiting=undefined},500);
+    }else settle(id,item);
+  }
+  listen(win,"pointerup",e=>{
+    if(e.isTrusted && awaiting?.id===e.pointerId)awaiting=undefined;
+  },false);
+  listen(win,"pointerdown",e=>{
+    if(!e.isTrusted || (!inBoard&&!e.composedPath().includes(lab)))return;
+    awaiting=undefined;
+    const solo=!manualBusy() && !delivery.hasContact?.();
+    if(!solo)for(const item of appContacts.values())item.canvas=null;
+    const canvas=inBoard&&solo&&e.isPrimary&&e.button===0&&e.pointerType==="touch"&&
+      e.target?.matches?.("canvas.excalidraw__canvas.interactive")&&pencil()?e.target:null;
+    contacts.set(e.pointerId,{kind:e.pointerType,x:e.clientX,y:e.clientY,canvas,end});
+    sync();dwell.clear();
+  });
+  function release(e){
+    if(!e.isTrusted)return;
+    for(const set of [appContacts,shellContacts]){
+      const item=set.get(e.pointerId);
+      if(!item||item.kind!==e.pointerType)continue;
+      item.end(e.pointerId,e)
+    }
+  }
+  listen(win,"pointerup",release);
+  listen(win,"pointercancel",release);
+  for(const type of ["pointermove","pointerover","lostpointercapture"])listen(win,type,e=>{
+    if(!e.isTrusted)return;
+    if(e.buttons===0){release(e);if(type==="lostpointercapture")fallback(e.pointerId);return}
+    const item=contacts.get(e.pointerId);
+    if(type==="pointermove"&&item?.canvas&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+      item.x=e.clientX;item.y=e.clientY;
+    }
+  });
+  for(const type of ["touchend","touchcancel"])listen(win,type,e=>{
+    if(!e.isTrusted||e.touches.length)return;
+    for(const [id,item] of contacts)if(item.kind==="touch")end(id,e);
+    fallback();
+  });
+  listen(win,"mouseup",e=>{
+    if(e.isTrusted&&e.buttons===0)for(const [id,item] of contacts)if(item.kind==="mouse")end(id,e);
+  });
+  listen(win,"blur",e=>{
+    if(e.target===win&&!document.hasFocus())clearNative();
+  },false);
+  listen(doc,"visibilitychange",()=>{if(doc.hidden)clearNative()});
+  listen(win,"pagehide",clearNative);
+  return lifetime;
+}
+watchNative(document,shellContacts);
+
 function matchesTesterDocument(loaded, requested) {
   const actual = new URL(loaded);
   if (actual.origin !== location.origin || !requested) return false;
@@ -19477,8 +19673,7 @@ function scheduleDock() {
 iframe.addEventListener("load", () => {
   stockLayout?.disconnect();
   stockSize?.disconnect();
-  appContacts.clear();
-  delete lab.dataset.appContact;
+  receiverInputs?.abort();clearNative();
   const doc = iframe.contentDocument;
   const receiver = testers.get(cfg.tester);
   if (!doc || !receiver || !cfg.touch || !matchesTesterDocument(doc.URL, new URL(receiver.url, base).href) || typeof doc.defaultView?.TouchEvent !== "function") {
@@ -19487,13 +19682,7 @@ iframe.addEventListener("load", () => {
   }
   bindReceiver(doc);
   refreshDock();
-  doc.addEventListener("pointerdown", (event) => {
-    if (!event.isTrusted) return;
-    appContacts.add(event.pointerId);
-    lab.dataset.appContact = "";
-  }, true);
-  doc.addEventListener("pointerup", endAppContact, true);
-  doc.addEventListener("pointercancel", endAppContact, true);
+  receiverInputs=watchNative(doc,appContacts);
   stockSize = new ResizeObserver(scheduleDock);
   const observed = /* @__PURE__ */ new Set();
   const watchBoxes = () => {
@@ -20351,7 +20540,7 @@ function stop2(reason) {
   rotating = busy = resumingCamera = cameraFree = false;
   audio.stop();
   menu.close();
-  dwell.dispose();
+  clearNative();dwell.dispose();
   touchSession?.stop(reason);
   touchSession = null;
   delivery.release();
@@ -20500,7 +20689,7 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
           if (cfg.inputProfile === "legacy") p1ObserveCues(cursors2);
           const directControls = cfg.inputProfile !== "stock" && (menu.manualOpen || !sheet.hidden && directSettings);
           const pointing = (cursor3) => (cursor3.fingertip === undefined && cursor3.gesture?.name === "Pointing_Up") || (cursor3.blend?.commit.shape ?? 0) >= 0.5;
-          const blocked = !running || directControls || !!appContacts.size || dock.hasAttribute("data-dragging");
+          const blocked = !running || directControls || manualBusy() || dock.hasAttribute("data-dragging");
           if (intro.hidden) {
             menu.hover(dwell.update(cursors2, blocked, pointing, edges));
           } else {

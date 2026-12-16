@@ -426,3 +426,151 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #touch-picture[data-camera-ready="true"][data-view="pip"] {
   opacity: var(--mirror-strength, 1); z-index: 2147483644; border-radius: 12px;
 }
+
+/* Keep the panel geometry, active receiver and Web Awesome hit areas in one place. */
+#lab #panel[data-polished] {
+  --pm-ink:#162940; --pm-sub:#44586d; --pm-tile:#fff; --pm-bg:#f1f5fa;
+  --pm-line:#cfdae5; --pm-blue:#095ec7; --pm-glyph:#346593; --pm-muted:#e5ebf3;
+  --pm-pad:12px; --pm-gap:8px; --pm-unit:56px;
+  container-type:inline-size; box-sizing:border-box;
+  color:var(--pm-ink); background:var(--pm-bg);
+  padding:var(--pm-pad); border:1px solid #ffffffb8; border-radius:25px;
+  box-shadow:0 18px 56px #0b223838,0 2px 8px #0b22381c;
+  font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  overflow-x:hidden; overscroll-behavior:contain; scroll-padding-block:65px 9px;
+}
+#lab #panel[data-polished].ink{
+  --pm-ink:#f3f7ff; --pm-sub:#cddbed; --pm-tile:#24364d; --pm-bg:#132134;
+  --pm-line:#465c73; --pm-glyph:#9ed1ff; --pm-muted:#2d4159; border-color:#64768a;
+}
+#lab #panel[data-polished][data-tight]{--pm-unit:46px; --pm-pad:7px; --pm-gap:6px}
+#lab #panel[data-polished] header{
+  display:flex; align-items:center; flex-wrap:nowrap; gap:6px; margin:0;
+  position:sticky; top:calc(-1 * var(--pm-pad)); padding:5px 0 10px;
+  background:var(--pm-bg); z-index:4; border:0; backdrop-filter:none;
+}
+#lab #panel[data-polished] header #heading{
+  flex:1; margin:0 0 0 5px; color:var(--pm-ink); position:relative;
+  font-family:inherit; font-size:21px; line-height:1.13;
+  font-weight:700; letter-spacing:-.45px; text-align:left; min-width:0;
+}
+#lab #panel[data-polished] header[data-cue] #heading{display:flex; align-items:center; gap:8px}
+#lab #panel[data-polished] header[data-cue] #heading::after{
+  content:attr(data-mirror) / ""; color:#085447; font-size:13px; line-height:1.2; letter-spacing:0;
+  padding:5px 7px;background:#c7f6ea; border-radius:8px; min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none
+}
+#lab #panel[data-polished] .grid{
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch;
+  gap:var(--pm-gap); padding:0; margin:0;
+}
+#lab #panel[data-polished] .grid:empty{display:none}
+#lab #panel[data-polished] .grid.reset-actions{margin-top:12px}
+#lab #panel[data-polished] .grid>wa-button:last-child:nth-child(odd),
+#lab #panel[data-polished] .grid>wa-button[data-profile],
+#lab #panel[data-polished] .grid>wa-button[data-do="Early recognition"],
+#lab #panel[data-polished] .grid>wa-button[data-do="Skip tutorial on this device"]{grid-column:1/-1}
+#lab #panel[data-polished] wa-button{
+  min-width:0;min-height:44px;display:flex;align-items:stretch;position:relative;
+  border-radius:15px; font:inherit; line-height:1.2; box-sizing:border-box; color:inherit;
+}
+#lab #panel[data-polished] wa-button[hidden]{display:none}
+#lab #panel[data-polished] wa-button::part(base),
+#lab #panel[data-polished] .grid wa-button::part(base) {
+  width:100%; height:auto; flex:auto; display:flex; align-items:center; justify-content:flex-start;
+  gap:9px; border:1px solid var(--pm-line); box-sizing:border-box;background:var(--pm-tile);
+  color:var(--pm-ink); border-radius:inherit; font:inherit; padding:9px 12px;min-width:0;
+  min-height:var(--pm-unit); box-shadow:0 1px 2px #16354808;
+  text-align:left; white-space:normal; overflow:visible;
+}
+#lab #panel[data-polished] wa-button::part(label){display:block;flex:1;min-width:0; padding:0; text-align:left; white-space:normal}
+#lab #panel[data-polished] wa-button::part(start){margin:0}
+#lab #panel[data-polished] wa-icon[slot=start]{flex:none; margin:0;font-size:17px}
+#lab #panel[data-polished] .grid wa-button:not(.p7-swatch) wa-icon{color:var(--pm-glyph)}
+#lab #panel[data-polished] wa-button>span{display:block;min-width:0;text-align:left;line-height:1.2}
+#lab #panel[data-polished] wa-button b{display:block;color:inherit;font-family:inherit;font-size:15px;line-height:1.17;font-weight:600;letter-spacing:-.15px;overflow-wrap:normal}
+#lab #panel[data-polished] wa-button small{display:block;margin:2px 0 0;color:var(--pm-sub);font-size:12.5px;line-height:1.2;font-weight:500}
+#lab #panel[data-polished] header wa-button{flex:none;border-radius:14px}
+#lab #panel[data-polished] header wa-button::part(base){background:var(--pm-muted);border:none;min-height:44px;min-width:44px;justify-content:center;padding:0 11px;gap:4px}
+#lab #panel[data-polished] header wa-button[data-do=Back]{order:-1}
+#lab #panel[data-polished] header wa-button[data-do=Close]::part(base){background:var(--pm-blue);color:#fff;padding-inline:16px}
+#lab #panel[data-polished] header wa-button[data-do=Close] wa-icon{display:none}
+#lab #panel[data-polished] header wa-button:not([data-do=Close])::part(label){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#lab #panel[data-polished] .grid wa-button[data-next]>span::after,
+#lab #panel[data-polished] .grid wa-button[aria-pressed=true]>span::after{
+  content:""; position:absolute; right:14px;top:50%; width:6px;height:6px; transform:translateY(-50%) rotate(-45deg);
+  border:solid var(--pm-sub); border-width:0 2px 2px 0;pointer-events:none
+}
+#lab #panel[data-polished] .grid wa-button:is([data-next],[aria-pressed=true])::part(base){padding-right:30px}
+#lab #panel[data-polished] .grid wa-button[aria-pressed=true]::part(base){background:#344860;color:white;border-color:#344860;box-shadow:none}
+#lab #panel[data-polished] .grid wa-button[aria-pressed=true]>span::after{
+  transform:translateY(-60%) rotate(45deg); border-color:white; width:6px;height:12px; border-width:0 2.5px 2.5px 0
+}
+#lab #panel[data-polished] .grid wa-button[aria-pressed=true]:not(.p7-swatch) wa-icon,
+#lab #panel[data-polished] .grid wa-button[aria-pressed=true] small{color:#edf5ff}
+#lab #panel[data-polished] .grid wa-button:is([data-do="Wrist labels"],[data-do="Early recognition"])>span{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+#lab #panel[data-polished] .grid wa-button:is([data-do="Wrist labels"],[data-do="Early recognition"]) small{margin-top:0}
+#lab #panel[data-polished] .note{
+  margin:10px 4px 1px; padding:0; font:500 13px/1.38 system-ui,sans-serif;
+  color:var(--pm-sub);text-align:left;overflow-wrap:normal
+}
+#lab #panel[data-polished][data-page=Menu] .note{text-align:center;font-size:11.5px}
+#lab #panel[data-polished] .grid wa-button:not([disabled]):is(:hover,[data-hand])::part(base),
+#lab #panel[data-polished] header wa-button:not([disabled]):is(:hover,[data-hand])::part(base),
+#lab #dock #pill #menu[data-hand]::part(base){
+  background:#d2faef; color:#07463d; border-color:#00735e; box-shadow:inset 0 0 0 2px #00735e
+}
+#lab #panel[data-polished] .grid wa-button:not([disabled]):is(:hover,[data-hand]) small,
+#lab #panel[data-polished] .grid wa-button:not([disabled]):not(.p7-swatch):is(:hover,[data-hand]) wa-icon{color:#175d53}
+#lab #panel[data-polished] .grid wa-button:not([disabled]):is(:hover,[data-hand])>span::after{border-color:#075e4e}
+#lab #panel[data-polished] wa-button:focus-within::part(base){outline:3px solid #116ce0;outline-offset:-1px}
+#lab #panel[data-polished] wa-button[data-hand=hold]::before,
+#lab #dock #pill #menu[data-hand=hold]::before{
+  content:""; pointer-events:none;position:absolute;z-index:2;left:10px;right:10px;bottom:4px;
+  height:4px; border-radius:5px;background:#006a59;transform-origin:left;
+  transform:scaleX(var(--hold-progress,0))
+}
+#lab #dock #pill #menu[data-hand]{position:relative}
+#lab #panel[data-polished] wa-button:active:not([disabled])::part(base){filter:brightness(.91)}
+@container (max-width:359px) {
+  #lab #panel[data-polished] header #heading{font-size:18px}
+  #lab #panel[data-polished] .grid wa-button::part(base){padding-inline:9px;gap:7px}
+  #lab #panel[data-polished] .grid wa-button:is([data-next],[aria-pressed=true])::part(base){padding-right:24px}
+  #lab #panel[data-polished] wa-button b{font-size:14px}
+  #lab #panel[data-polished] .grid wa-button>span::after{right:10px}
+  #lab #panel[data-polished] .grid wa-button wa-icon[slot=start]{font-size:15px}
+}
+@container (max-width:309px){
+  #lab #panel[data-polished] .grid wa-button::part(base){padding-inline:7px;gap:5px}
+  #lab #panel[data-polished] .grid wa-button b{font-size:13px}
+  #lab #panel[data-polished] .grid wa-button:is([data-next],[aria-pressed=true])::part(base){padding-right:22px}
+  #lab #panel[data-polished] header #heading{font-size:16px}
+  #lab #panel[data-polished] header wa-button[data-do=Close]::part(base){padding-inline:10px}
+}
+@media(hover:none){
+  #lab #panel[data-polished] .grid wa-button:not([disabled]):hover:not([data-hand]):not([aria-pressed=true])::part(base){background:var(--pm-tile);color:var(--pm-ink);border-color:var(--pm-line);box-shadow:none}
+  #lab #panel[data-polished] .grid wa-button:not([disabled]):hover:not([data-hand])[aria-pressed=true]::part(base){background:#344860;color:#fff;border-color:#344860;box-shadow:none}
+  #lab #panel[data-polished] .grid wa-button:hover:not([data-hand])[aria-pressed=true]>span::after{border-color:#fff}
+  #lab #panel[data-polished] .grid wa-button:hover:not([data-hand])[aria-pressed=true] small,
+  #lab #panel[data-polished] .grid wa-button:hover:not([data-hand])[aria-pressed=true]:not(.p7-swatch) wa-icon{color:#edf5ff}
+}
+@container (max-width:250px){
+  #lab #panel[data-polished] .grid{grid-template-columns:minmax(0,1fr)}
+  #lab #panel[data-polished] header{flex-wrap:wrap}
+  #lab #panel[data-polished] header #heading{flex-basis:100%;order:-2}
+}
+#lab #panel[data-polished] wa-button::part(base){transition:none}
+#lab #panel[data-page=Tracking] wa-button[data-do="Top left"]{--spatial:"↖"}
+#lab #panel[data-page=Tracking] wa-button[data-do="Top right"]{--spatial:"↗"}
+#lab #panel[data-page=Tracking] wa-button[data-do="Bottom left"]{--spatial:"↙"}
+#lab #panel[data-page=Tracking] wa-button[data-do="Bottom right"]{--spatial:"↘"}
+#lab #panel[data-page=Tracking] wa-button[data-do="Center"]{--spatial:"⊙"}
+#lab #panel[data-page=Tracking] wa-button[data-do="Full area"]{--spatial:"□"}
+#lab #panel[data-page=Tracking] wa-button[style*="spatial"] wa-icon,
+#lab #panel[data-page=Tracking] wa-button wa-icon[name="grip-lines"]{display:none}
+#lab #panel[data-page=Tracking] wa-button:has(wa-icon[name="grip-lines"])>span{
+  display:flex;align-items:center;gap:8px
+}
+#lab #panel[data-page=Tracking] wa-button:has(wa-icon[name="grip-lines"])>span::before{
+  content:var(--spatial) / "";font:600 19px/1 "Segoe UI Symbol",system-ui;flex:none
+}
