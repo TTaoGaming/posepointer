@@ -1436,7 +1436,7 @@ function drawCompactTimer(draw,label,c,w,h){
  label.setVisible(true).setPosition(x,y+6)
  const key=t.action+(t.confirmed?"-done":"")
  if(label.timerState!==key){
-   label.timerState=key;label.setText(on?"ON":"OFF").setColor(t.confirmed?"#102438":"#FFFFFF")
+   label.timerState=key;label.setText(t.confirmed?(on?"ON":"OFF"):"HOLD").setColor(t.confirmed?"#102438":"#FFFFFF")
  }
 }
 
@@ -1483,7 +1483,7 @@ function createWristLayout(cursors,w,h,pillRect,previous){
   let W=m.width
   if(w<W+16){
    if(!m.t)continue
-   m.text=m.on?'On':'Off';W=70
+   m.text=m.mode==='hold'?'Hold':m.on?'On':'Off';W=70
   }
   const dx=W/2+14,dy=H/2+18
   const old=previous?.get(m.id)
@@ -1530,11 +1530,11 @@ function createWristLayout(cursors,w,h,pillRect,previous){
    const wide=box,prior=best
    W=70
    for(const x of [p.x,p.x-55,p.x+55,43,w-43])for(const d of [0,-42,42,-84,84,-126,126])tryBox(x,p.y+d,64)
-   if(box&&box.width===70)m.text=m.on?'On':'Off'
+   if(box&&box.width===70)m.text=m.mode==='hold'?'Hold':m.on?'On':'Off'
    else {box=wide;best=prior;W=m.width}
   }
   if(!box&&m.t){
-   m.text=m.on?'On':'Off';W=70
+   m.text=m.mode==='hold'?'Hold':m.on?'On':'Off';W=70
    for(let y=8+H/2;y<=h-H/2-8;y+=H+8)
     for(const x of [p.x,p.x-55,p.x+55,8+W/2,w-W/2-8])tryBox(x,y,64)
   }
@@ -8074,6 +8074,7 @@ function curlProvider(config, readThumb = false) {
     const thumb = readThumb && fist && [1, 2, 3, 4].every((i) => validPoint(image[i])) ? thumbDirection(image, aspect2) : null;
     const liftScore=undefined;
     return {
+      closureSupport:!useWorld && index<=.96 && others.filter(n=>n<=imageLimits.curled).length>=2,
       scores: thumb ? { ...scores, [`thumbs-${thumb}`]: 1 } : scores,
       curl: value,
       from,learnedMs,personalReady:measured.ready,downLimit,
@@ -8120,13 +8121,17 @@ function pinchProvider({ close, open }) {
 
 var roles = ["arm", "commit", "lift", "disarm"];
 var timeLeft = (lease, t, grace) => lease && t - lease.seen <= grace ? Math.max(0, Math.min(lease.until, lease.commitBy) - t) : 0;
-function updateBucket(previous,{fillMs},t,matching){
-  // Only arm and disarm use these timed buckets. Start over on interrupted
-  // gestures or missing samples. No wall clock, leases or touch state changed.
+function updateBucket(previous,{fillMs},t,matching,uncertain=false){
+  // Missing or doubtful samples may pause a hold. Neither the gap nor the
+  // first matching observation on return adds any time to that hold.
   const dt=previous?t-previous.t:0;
-  const level=matching&&previous?.matching&&dt>0&&dt<=150?
-    Math.min(fillMs,previous.level+dt):0;
-  return {level,t,matching};
+  const retain=previous?.lastMatch!==undefined && dt>0 && t-previous.lastMatch<=150;
+  if(!matching){
+    if(uncertain && retain)return {...previous,t,matching:false,paused:true};
+    return {level:0,t,matching:false};
+  }
+  const level=retain?previous.level+(previous.matching?dt:0):0;
+  return {level:Math.min(level,fillMs),t,matching:true,lastMatch:t};
 }
 var roleEvents = { arm: "ARM", commit: "COMMIT", lift: "LIFT", disarm: "DISARM" };
 function selectEarlyExit(table, candidates, facing) {
@@ -8251,7 +8256,7 @@ function createRoleMachine(config) {
       commitReleased: ({ context }) => !!context.reading && !context.reading.raw.commit,
       disarm: ({ context }) => canDisarm(context),
       disarmScreenFromIdle: ({ context }) => config.lease.enabled && config.lease.scope === "screen" && canDisarm(context) && !sharedShape(context),
-      geometryCancel: ({ context }) => config.cancel.enabled && !!context.reading?.fist,
+      geometryCancel: ({ context }) => context.reading?.stopInk || (config.cancel.enabled && !!context.reading?.fist),
       screenAdmission: ({ context }) => !context.armBlocked,
       contactExpired: ({ context, event }) => {
         assertEvent(event, "HAND_LOST");
@@ -8274,7 +8279,9 @@ function createRoleMachine(config) {
         for (const role of roles) {
           if (config.timing && (role === "arm" || role === "disarm")) {
             const timing = config.timing[role];
-            const bucket = updateBucket(context.buckets[role], timing, t, reading.raw[role] && (role!=="arm" || !event.outsideStart));
+            const allowed=role!=="arm" || !event.outsideStart;
+            const bucket = updateBucket(context.buckets[role],timing,t,allowed&&reading.raw[role],
+              allowed && reading.uncertainHold);
             buckets[role] = bucket;
             held[role] = bucket.matching && bucket.level >= timing.fillMs;
             continue;
@@ -8432,8 +8439,8 @@ function createRoleMachine(config) {
         assertEvent(event, "HAND_LOST");
         const timing = config.timing;
         const buckets = timing ? {
-          arm: updateBucket(context.buckets.arm, timing.arm, context.t, false),
-          disarm: updateBucket(context.buckets.disarm, timing.disarm, context.t, false)
+          arm: updateBucket(context.buckets.arm, timing.arm, context.t, false,true),
+          disarm: updateBucket(context.buckets.disarm, timing.disarm, context.t, false,true)
         } : {};
         return { reading: void 0, holds: {}, buckets, progress: 0, pending: void 0, early: void 0 };
       }),
@@ -8724,11 +8731,27 @@ function handReader(config) {
       readings[role] = { shape: score, blend, threshold: hold.score, holdMs:Math.max(0,holdMs-credit) };
       raw[role] = blend > 0 && blend >= hold.score && (role !== "arm" || facing);
     }
+    // Require a measured curl even when the SDK reports a closed hand.
+    // An outlying outer finger need not veto the remaining three.
+    let uncertainHold=false;
+    const stockHold=config.timing && config.disarm==="four-curled" && config.commit==="point";
+    if(stockHold){
+      const sdkFist=(detector.fist??0)>=.6;
+      const closed=raw.disarm || shape.scores.fist===1 || (sdkFist && shape.closureSupport);
+      if(closed && !raw.commit && !raw.arm && !raw.lift){
+        raw.disarm=true;
+        readings.disarm={...readings.disarm,shape:1,blend:1};
+      }
+      if(sdkFist){raw.commit=false;raw.arm=false}
+      uncertainHold=!raw.arm&&!raw.disarm&&!raw.commit&&!raw.lift &&
+        !(detector.point>=.55||detector.open>=.55||detector.victory>=.55);
+    }
     const word = Object.entries({ ...detector, ...shape.scores, ...pinches }).filter(([, value]) => value >= 0.75).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "\u2013";
     return {
       readings,
       raw,
       facing,
+      uncertainHold,stopInk:!!stockHold&&(raw.disarm||detector.fist>=.6),
       nativeOpen: detector.open ?? 0,
       nativePoint: detector.point ?? 0,
       word,
@@ -8881,7 +8904,7 @@ function createRoleCoordinator(config) {
       const armed = snapshot2.hasTag("slot"), edge = context.edge;
       if (screen && screenLease && edge?.type === "pointerdown") screenLease = { ...screenLease, commitBy: Infinity };
       const role=armed?"disarm":"arm", bucket=context.buckets[role];
-      const holdTimer=config.timing && bucket?.matching && !snapshot2.matches("ignored") &&
+      const holdTimer=config.timing && (bucket?.matching||bucket?.paused) && !snapshot2.matches("ignored") &&
         !context.shared && (armed||!context.armBlocked) && bucket.level<config.timing[role].fillMs ?
         {action:armed?"off":"on",progress:bucket.level/config.timing[role].fillMs,confirmed:false}:undefined;
       decisions.set(id, {
@@ -12836,7 +12859,7 @@ function createRoleContacts({
         handedness: cursor2.handedness,
         state: "cancelled"
       };
-      notices.set(id, { cursor: cancelled2, until: t + 420 });
+      if(event.reason!=="fist-geometry")notices.set(id, { cursor: cancelled2, until: t + 420 });
     }
     function retire(id, reason, preserve = false, awaitReturn = false) {
       const contact = contacts.get(id);
@@ -12943,7 +12966,7 @@ function createRoleContacts({
         ready: last?.ready ?? false,
         // Dwell is available on first use. An explicit disarm persists only
         // for this tracked identity, including short observation gaps.
-        holdAck:last&&!last.absent&&!last.suspect&&dt>=0&&dt<=150?last.holdAck:undefined,
+        holdAck:last&&!last.suspect&&dt>=0&&dt<=150?last.holdAck:undefined,
         dwellOff: last?.dwellOff ?? false,
         readyUntil: last?.readyUntil,
         velocity,
@@ -14021,7 +14044,7 @@ var bindings_default = {
       },
       balanced: {
         label: "Balanced",
-        arm: { fillMs: 100, drainMs: 180 },
+        arm: { fillMs: 300, drainMs: 180 },
         disarm: { fillMs: 600, drainMs: 750 },
         predictionStatus: "proposed",
         leadMs: 100,
@@ -18301,6 +18324,12 @@ function p5RecordSides(rows) {
     p5Side.set(c.pointerId,c.sessionSide);
 }
 function p2DwellCursor(draw, pos, cue, color, pointerId) {
+  if(cue==="Disarmed"){
+    const r=tokens_default.widths.cursorRadius;
+    draw.lineStyle(4,0xffffff,.55);draw.strokeCircle(pos.x,pos.y,r);
+    draw.lineStyle(2,0x657585,.84);draw.strokeCircle(pos.x,pos.y,r);
+    return;
+  }
   if (diagnosticsOpen && dwell.stockProgress(pointerId) === null) return halo_default.draw(draw, pos, cue, color, pointerId);
   const { x, y } = pos;
   const { colors, widths, cursor } = tokens_default;
