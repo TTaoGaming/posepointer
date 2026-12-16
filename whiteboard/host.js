@@ -17118,7 +17118,7 @@ function installShell(look, ops) {
       const toggle=button(entry.paused?"Play trailer":"Pause trailer",()=>{
         const current=gmMounts.get(box);
         if(!current)return;
-        current.paused=!current.paused;current.frame.contentWindow?.gmPause?.(current.paused);
+        current.paused=!current.paused;current.show(current.paused);
         toggle.p7Label(current.paused?"Play trailer":"Pause trailer",current.paused?"play":"pause");
       },undefined,undefined,"play");
       releaseTrailer=()=>gmClear(box);place()
@@ -17217,7 +17217,7 @@ case "View": {
         break;
       case "About":
         note("PosePointer Whiteboard · Public beta");
-        note("Anatomy by BodyParts3D, DBCLS, CC BY 4.0. The example uses an animated ivory hand. No camera footage is included.");
+        note("Anatomy by BodyParts3D, DBCLS, CC BY 4.0. The two-hand heart example animates recorded motion. No camera footage is included.");
         break;
       case "Help":
         p13TutorialFigure("help");
@@ -19294,14 +19294,50 @@ function gmClearExit(){
 }
 
 const gmMounts=new Map()
-function gmClear(box){box.replaceChildren();gmMounts.delete(box)}
+function gmClear(box){
+ gmMounts.get(box)?.stop()
+ box.replaceChildren();gmMounts.delete(box)
+}
 function gmMount(box,kind,paused){
+ gmClear(box)
  const image=document.createElement('img')
- image.alt='Open palm, then point to draw'
+ const poster='./ui/heart.png', loop='./ui/heart.gif'
+ image.alt='Two ivory hands trace a heart together, then move apart to zoom.'
+ image.width=576;image.height=370
+ image.decoding='async';image.fetchPriority='low'
  image.style.cssText='display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0'
- const set=still=>image.src='./ui/practice/point.'+(still?'png':'webp')
- const entry={paused,frame:{contentWindow:{gmPause:set}}}
- gmMounts.set(box,entry);box.replaceChildren(image);set(paused);return entry
+ const opening=kind==='opening',hud=opening?element('hud'):null
+ let failed=false, observer
+ function show(still){
+   if(document.hidden||hud?.hidden){
+     image.removeAttribute('src')
+     box.style.removeProperty('background-image')
+     return
+   }
+   const src=still||failed?poster:loop
+   if(image.getAttribute('src')===src)return
+   box.style.setProperty('background-image','url("'+poster+'")','important')
+   image.src=src
+ }
+ function sync(){show(entry.paused)}
+ const entry={paused,show,stop(){
+   observer?.disconnect()
+   document.removeEventListener('visibilitychange',sync)
+   image.onerror=null;image.removeAttribute('src')
+   box.style.removeProperty('background-image')
+ }}
+ image.onerror=()=>{
+   if(image.getAttribute('src')!==loop)return
+   failed=true;entry.paused=true;show(true)
+   if(opening)element('preview-motion').hidden=true
+ }
+ gmMounts.set(box,entry);box.replaceChildren(image)
+ if(opening){
+   observer=new MutationObserver(sync)
+   observer.observe(hud,{attributes:true,attributeFilter:['hidden']})
+ }
+ document.addEventListener('visibilitychange',sync)
+ sync();return entry
 }
 function createEasyLesson(){
  const steps=["palm","point","lift","fist","reopen","done"]
@@ -19488,7 +19524,7 @@ function gmShowStart(){
      toggle.textContent=entry.paused?"▶":"Ⅱ"
      toggle.setAttribute("aria-label",entry.paused?"Play example":"Pause example")
    }
-   toggle.onclick=()=>{entry.paused=!entry.paused;entry.frame.contentWindow.gmPause(entry.paused);renderToggle()}
+   toggle.onclick=()=>{entry.paused=!entry.paused;entry.show(entry.paused);renderToggle()}
    renderToggle()
  }
  reduce.addEventListener("change",show);show()

@@ -385,7 +385,12 @@
       width:44px;height:44px;border:0;border-radius:15px;color:#174878;background:transparent;
       cursor:pointer;font:700 15px/1 system-ui,sans-serif;pointer-events:auto;
     }
-    #lab #hud #preview-motion:hover { background:#eaf2ff }
+    #lab #hud #preview-motion:not([hidden]) { color:#fff; background:radial-gradient(circle,#263955 44%,transparent 47%); z-index:1 }
+    #lab #hud #preview-motion:hover { background:radial-gradient(circle,#006da8 44%,transparent 47%) }
+    #lab #hud #preview-motion:focus-visible { outline:2px solid white; outline-offset:-4px }
+    #lab #hud .anatomy { aspect-ratio:576/370 }
+    #lab #hud #tutorial-v2:not([hidden]), #lab #panel .gm-cover { background-position:center; background-repeat:no-repeat; background-size:contain }
+    #lab #panel .gm-cover { aspect-ratio:576/370; margin-inline:0 }
     #lab #hud #preview-motion[hidden] { display:none!important }
     /* Keep the credit available to assistive technology here and visible in Menu and About. */
     #lab #anatomy-live:not([hidden]) {
@@ -545,10 +550,10 @@ html[data-zone-edit] #app{pointer-events:none!important}
     <section id="hud" aria-label="Start hand control">
       <div class="anatomy">
         <span id="opening-status" role="status" hidden></span>
-        <div id="tutorial-v2" role="img" aria-label="Ivory hand showing how to point"></div>
-        <button id="preview-motion" type="button" aria-label="Pause example" hidden>Ⅱ</button>
+        <div id="tutorial-v2" role="img" aria-label="Two ivory hands trace a heart together, then move apart to zoom."></div>
+        <button id="preview-motion" aria-controls="tutorial-v2" type="button" aria-label="Pause example" hidden>Ⅱ</button>
       </div>
-      <small class="anatomy-credit">Hand example · BodyParts3D, DBCLS, CC BY 4.0</small>
+      <small class="anatomy-credit">Bones · BodyParts3D, DBCLS, CC BY 4.0</small>
       <h1 id="start-title">Draw with your hands</h1>
       <header class="p2-actions">
         <wa-button id="start" variant="brand" type="button" aria-describedby="start-note"><wa-icon slot="start" name="play" library="system" aria-hidden="true"></wa-icon><span id="start-label">Start camera</span></wa-button>
