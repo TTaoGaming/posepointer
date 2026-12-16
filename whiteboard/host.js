@@ -14786,7 +14786,7 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
     const x = event.x * Math.max(1, innerWidth - 1), y = event.y * Math.max(1, innerHeight - 1);
     const over = document.elementFromPoint(x, y);
     // Stock point drives the board, not shell controls or stock-toolbar activation.
-    if (stockTouch() && !held && (over !== iframe2 ||
+    if (stockTouch() && !held && (over !== iframe2 || dwell.ownsPoint(id) ||
         stockDwellExclusion(over, iframe2, x, y))) return null;
     const output = held?.output ?? (chrome.contains(over) ? host : over === iframe2 ? tester : null);
     if (!output || !held && (event.type === "pointerup" || event.type === "pointercancel")) return null;
@@ -14899,12 +14899,12 @@ var inside = (box, x, y) => x >= box.left && x < box.right && y >= box.top && y 
 var dwellHolds = [250, 500, 650];
 var menuTimeouts = [1500, 3e3, 5e3];
 // A23: stock UI dwell is a control activation only, evaluated on fresh frames.
-const a30DwellTargets = new WeakSet();
+const a30DwellTargets = new WeakMap();
 let a38DispatchingDwell = false;
 const a38Inactive = "[hidden],[inert],[disabled],:disabled,[aria-disabled='true']";
-function a38ActivateDwell(target) {
+function a38ActivateDwell(target, owner) {
   if (!target.isConnected || target.closest(a38Inactive) || typeof target.click !== "function") return false;
-  a30DwellTargets.add(target);
+  a30DwellTargets.set(target,owner);
   try {
     if (target.ownerDocument === document) target.dispatchEvent(new CustomEvent("ml3-dwell", { bubbles:true }));
     target.click(); // Same control/action as ordinary physical activation.
@@ -14994,7 +14994,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     for (const point of recent) {
       const { x,y } = point;
       if (point.target !== target && !(rect && inside(rect,x,y))) continue;
-      firedAt.set(point.id,{target,left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
+      firedAt.set(point.id,{target,seen:now(),left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
         top:rect?.top ?? y-slop,bottom:rect?.bottom ?? y+slop});
       pending.delete(point.id);
     }
@@ -15008,6 +15008,17 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     if (inspectFrame) completedThisFrame = undefined;
     for (const [id, guard] of firedAt) {
       const p = targets.find(q => q.id === id);
+      // A missed observation does not mean the hand left a replaced button.
+      if(!p && t-guard.seen<1000){
+        const replacement=targets.find(q=>inside(guard,q.x,q.y));
+        if(replacement && guard.shell){
+          firedAt.delete(id);
+          firedAt.set(replacement.id,guard);
+          pending.delete(replacement.id);
+        }
+        continue;
+      }
+      if (p) guard.seen=t;
       if (!p || !(p.target === guard.target ||
           p.x >= guard.left && p.x < guard.right && p.y >= guard.top && p.y < guard.bottom)) firedAt.delete(id);
     }
@@ -15020,21 +15031,28 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         pending.delete(p.id);
         continue;
       }
+      const shellButton = p.target.ownerDocument===document && p.target.matches("#menu, #panel wa-button[data-dwell], #grip, #mini");
+      // A real measured down over the shell was excluded from the board.
+      // Moving onto a button with an already-held Point still takes a full dwell.
+      const press = shellButton && p.press;
+      if((p.owned && !shellButton) || (shellButton && targets.some(q=>q.id!==p.id && q.engaged))){
+        pending.delete(p.id); continue;
+      }
       let state = pending.get(p.id);
-      if (!state || state.target !== p.target || state.ms !== ms || Math.hypot(p.x-state.x,p.y-state.y) > slop) {
+      if (!state || state.target !== p.target || state.ms !== ms || (!shellButton && Math.hypot(p.x-state.x,p.y-state.y) > slop)) {
         state = {target:p.target,x:p.x,y:p.y,ms,started:t,fraction:0};
         pending.set(p.id,state);
       }
-      state.fraction = Math.min(1,(t-state.started)/ms);
+      state.fraction = press ? 1 : Math.min(1,(t-state.started)/ms);
       if (state.fraction >= 1) {
         occupied.add(p.target);
         const rect = box(p.target);
-        const guard = {target:p.target,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
+        const guard = {target:p.target,shell:shellButton,seen:t,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
           top:rect?.top ?? p.y-slop,bottom:rect?.bottom ?? p.y+slop};
         for (const other of targets) if (other.target === p.target) firedAt.set(other.id,guard);
         pending.delete(p.id);
         if (inspectFrame) completedThisFrame = p;
-        activate(p.target);
+        activate(p.target,shellButton?p.id:undefined,p.point);
         break; // One accepted hold per frame; rendering may replace or move controls.
       }
       if (state.fraction >= .5 && !ticked.has(p.target)) {
@@ -15097,12 +15115,16 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
     const b=innerBox(target,box);
     return new DOMRect(frameBox.left+b.left*sx,frameBox.top+b.top*sy,b.width*sx,b.height*sy);
   }
+  // A Point accepted by the shell owns this pose through lift, even if the
+  // edit panel closes and board recognition resumes before the next sample.
+  const owned = new Set();
   const stock = stockDwellClock({
     hit: targetAt, readHold, now: () => performance.now(), slop: tolerance,
     stall: () => bindings.safety.stallMs,
     connected: target => target.isConnected, box: hostBox, halfway, inspectFrame,
-    activate(target) {
-      if (a38ActivateDwell(target) && target.ownerDocument !== document) a38Play("dwell");
+    activate(target,owner,point) {
+      if(point && owner!==undefined)owned.add(owner);
+      if (a38ActivateDwell(target,owner) && target.ownerDocument !== document) a38Play("dwell");
     }
   });
   function attach(next) {
@@ -15214,13 +15236,22 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
         });
       }
     }),
-    update(cursors2, blocked, pointing) {
+    ownsPoint(id) { return owned.has(id); },
+    update(cursors2, blocked, pointing, edges=[]) {
+      for(const id of owned){
+        const c=cursors2.find(c=>c.pointerId===id);
+        if(!c || c.disarmedByGesture || c.state==="cancelled" ||
+           (c.landmarks && !c.ignored && c.dwellPose==="palm" && c.state==="open"))owned.delete(id);
+      }
       if (cfg.inputProfile === "stock") {
         // Dwell is control-only. A Point over an excluded button owns no
         // board contact. A captured drawing stroke must never activate UI.
         const points = cursors2.filter(c => (c.landmarks || c.a29Observed) && !c.ignored &&
           Number.isFinite(c.point?.x) && Number.isFinite(c.point?.y)).map(c => ({
           id:c.pointerId, x:c.point.x*Math.max(1,innerWidth-1), y:c.point.y*Math.max(1,innerHeight-1),
+          point:c.dwellPose==="point",owned:owned.has(c.pointerId),
+          engaged:c.state==="down" || !!c.early,
+          press:!owned.has(c.pointerId) && c.dwellPose==="point" && c.state==="down" && edges.some(e=>e.pointerId===c.pointerId && e.type==="pointerdown"),
           eligible: c.inCrop !== false && !c.disarmHolding && c.state !== "cancelled" &&
             (controls ? controls.accepts(c) : c.armed && !pointing(c))
         }));
@@ -15335,6 +15366,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       }
     },
     dispose() {
+      owned.clear();
       stock.reset();
       if (hauling) toolbar?.finishCarry("loss");
       hauling = void 0;
@@ -16305,9 +16337,9 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
     "status-width": geometry.statusWidthPx
   };
   for (const [key, n] of Object.entries(variables)) pill.style.setProperty("--pill-" + key, String(n) + "px");
-  function invoke(id, trusted, audible = "tool") {
+  function invoke(id, trusted, audible = "tool", owner) {
     const action = actions.get(id);
-    if (!ready() || action.face().disabled || !(action.immediate?.() || ops.idle())) return;
+    if (!ready() || action.face().disabled || !(action.immediate?.() || ops.idle(owner))) return;
     if (id === "camera" && !ops.cameraOn() && !trusted) return;
     if (!trusted) pill.removeAttribute("data-keyboard");
     if (id !== "menu") closePanel();
@@ -16328,9 +16360,9 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
     b.append(icon, document.createElement("span"));
     b.addEventListener("click", (event) => {
       if ((!a30Primary(event,b) && !(cfg.inputProfile === "legacy" && event.button === 0)) || b.hidden || b.hasAttribute("disabled")) return;
-      const audible = a30DwellTargets.has(b) ? "dwell" : "tool";
+      const owner = a30DwellTargets.get(b), audible = a30DwellTargets.has(b) ? "dwell" : "tool";
       queueMicrotask(() => {
-        if (!b.hidden) invoke(id, event.isTrusted, audible);
+        if (!b.hidden) invoke(id, event.isTrusted, audible, owner);
       });
     });
     buttons2.set(id, b);
@@ -17275,9 +17307,9 @@ function installShell(look, ops) {
       b.append(icon,content);
       b.addEventListener("click", (e) => {
         if (!a30Primary(e, b) && !(cfg.inputProfile === "legacy" && e.button === 0)) return;
-        const audible = a30DwellTargets.has(b) ? "dwell" : "tool";
+        const owner = a30DwellTargets.get(b), audible = a30DwellTargets.has(b) ? "dwell" : "tool";
         queueMicrotask(() => {
-          if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ops.idle()) {
+          if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ops.idle(owner)) {
             if (!e.isTrusted && label === "Tap to turn on") return;
             ops.accepted(() => action(e.isTrusted), feedback ? audible : null);
           }
@@ -17761,22 +17793,22 @@ const area=document.createElement("div"),selection=document.createElement("i");
       }
     });
   }
-  const toggle = (target, audible = "tool") => {
+  const toggle = (target, audible = "tool", owner) => {
     if (!live || drag) return;
     queueMicrotask(() => {
-      if (live && !drag && ops.idle()) ops.accepted(() => render2(target), audible);
+      if (live && !drag && ops.idle(owner)) ops.accepted(() => render2(target), audible);
     });
   };
   shade.addEventListener("click", () => toggle(""));
   mini.addEventListener("click", (e) => {
     if (!a30Primary(e,mini) || mini.hidden) return;
     const held = a30DwellTargets.has(mini);
-    if (!suppressMini || held || !e.detail) toggle("Move preview", held ? "dwell" : "tool");
+    if (!suppressMini || held || !e.detail) toggle("Move preview", held ? "dwell" : "tool",a30DwellTargets.get(mini));
   });
   grip.addEventListener("click", (e) => {
     if (!a30Primary(e, grip) && cfg.inputProfile !== "legacy") return;
     const dwell = a30DwellTargets.has(grip);
-    if (!suppressGrip || dwell || !e.detail) toggle("Move toolbar", dwell ? "dwell" : "tool");
+    if (!suppressGrip || dwell || !e.detail) toggle("Move toolbar", dwell ? "dwell" : "tool",a30DwellTargets.get(grip));
   });
   grip.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -18778,7 +18810,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       if(!mediaJob)scheduleEarlyExpiry(frame4.t);
       lastFrameT = frame4.t;
       if(gmActive)gmActive.update(cursors2,frame4.t);
-      if (observeDwellFrames) onCursors(cursors2,frame4);
+      if (observeDwellFrames) onCursors(cursors2,frame4,next.events);
       else onCursors(cursors2);
       drawOnly(frame4.t, size, profiles.project(frame4,cursors2,mapping.aspect), mapping, preview);
       lastAt = performance.now();
@@ -19226,7 +19258,10 @@ var shell = installShell(shellLook, {
   apply: apply2,
   clear: dwell.clear,
   accepted: q1Accepted,
-  idle: () => !busy && !rotating && (running || cameraStopped) && intro.hidden && !appContacts.size && !touchSession?.cursors.some((c) => c.state === "down" || c.early === "commit" || c.early === "lift"),
+  idle: owner => !busy && !rotating && (running || cameraStopped) && intro.hidden && !appContacts.size &&
+    (owner===undefined || (running && !paused && !document.hidden && !delivery.hasContact?.())) &&
+    !touchSession?.cursors.some(c => c.early==="commit" || c.early==="lift" ||
+      (c.state==="down" && !(owner!==undefined && c.pointerId===owner && c.dwellPose==="point"))),
   obstacles: () => stockControlBoxes(iframe, cfg.tester),
   avoid: (point4, width, height, bounds, normal) => placeClearOfApp(
     iframe,
@@ -20406,7 +20441,7 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
         },
         observe: cameraStatus.observe,
         observeDwellFrames:true,
-        onCursors(cursors2, sourceFrame) {
+        onCursors(cursors2, sourceFrame, edges) {
           if(mediaJob||gmRun?.live)return;
           if(cfg.inputProfile==="stock"&&!intro.hidden){
             guidedObserve(cursors2,sourceFrame);
@@ -20432,7 +20467,7 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
           const pointing = (cursor3) => (cursor3.fingertip === undefined && cursor3.gesture?.name === "Pointing_Up") || (cursor3.blend?.commit.shape ?? 0) >= 0.5;
           const blocked = !running || directControls || !!appContacts.size || dock.hasAttribute("data-dragging");
           if (intro.hidden) {
-            menu.hover(dwell.update(cursors2, blocked, pointing));
+            menu.hover(dwell.update(cursors2, blocked, pointing, edges));
           } else {
             if (cfg.inputProfile === "stock") dwell.update(cursors2, blocked, pointing);
             else if (cursors2.some((c) => c.state === "down" || c.early || pointing(c))) dwell.clear();
