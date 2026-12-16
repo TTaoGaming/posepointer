@@ -1450,7 +1450,7 @@ function createWristLayout(cursors,w,h,pillRect,previous){
  const clash=(a,b)=>a.x<b.x+b.width+7&&b.x<a.x+a.width+7&&a.y<b.y+b.height+7&&b.y<a.y+a.height+7
  if(pillRect?.width>0&&pillRect.height>0)obstacles.push({x:pillRect.left??pillRect.x,y:pillRect.top??pillRect.y,width:pillRect.width,height:pillRect.height})
  if(w<96||h<54)return plan
- const safeBottom=w<=600&&h>=350?76:8
+ const safeBottom=w<=600&&h>=350?76:w>600&&h>=480?60:8
  const hands=[]
  for(const c of cursors){
   if(c?.ignored||c?.inCrop===false||!finite(c?.landmarks?.[0]))continue
