@@ -1,0 +1,518 @@
+{
+  "cursorFingertips": [
+    "index"
+  ],
+  "kind": "pose-menu-study",
+  "version": 3,
+  "opening": "animated",
+  "palette": "B",
+  "mirror": "mirror",
+  "pip": "hide",
+  "pipX": 1,
+  "pipY": 0,
+  "cursor": "quiet",
+  "ring": "drain",
+  "menu": "glass",
+  "toolbar": "glass",
+  "paper": "plain",
+  "apps": [
+    "primary",
+    "alternate"
+  ],
+  "layout": "A",
+  "dock": "bottom",
+  "dockX": 0.5,
+  "dockY": 1,
+  "app": "primary",
+  "dwell": true,
+  "dwellMs": 650,
+  "dwellDurationsMs": {
+    "fast": 450,
+    "normal": 650,
+    "slow": 900
+  },
+  "mapping": "stretch",
+  "reach": "room",
+  "cue": "silent",
+  "maxGapPx": 18,
+  "pill": {
+    "default": "menu",
+    "layouts": {
+      "menu": [
+        "menu"
+      ],
+      "two": [
+        "interactions",
+        "menu"
+      ],
+      "three": [
+        "interactions",
+        "audio",
+        "menu"
+      ],
+      "four": [
+        "interactions",
+        "mirror",
+        "audio",
+        "menu"
+      ],
+      "four-rotate": [
+        "interactions",
+        "rotate",
+        "audio",
+        "menu"
+      ],
+      "five-camera": [
+        "interactions",
+        "camera",
+        "mirror",
+        "audio",
+        "menu"
+      ],
+      "six": [
+        "interactions",
+        "camera",
+        "mirror",
+        "rotate",
+        "audio",
+        "menu"
+      ],
+      "three-camera": [
+        "interactions",
+        "camera",
+        "menu"
+      ],
+      "four-camera": [
+        "interactions",
+        "camera",
+        "audio",
+        "menu"
+      ]
+    },
+    "iconSet": "phosphor",
+    "iconSets": {
+      "phosphor": {
+        "icons": {
+          "grip": "dots-six-vertical-fill",
+          "interactions": "pause-fill",
+          "camera": "video-camera-fill",
+          "mirror": "picture-in-picture-fill",
+          "rotate": "arrow-clockwise-fill",
+          "audio": "speaker-slash-fill",
+          "menu": "list-fill"
+        },
+        "iconsAlt": {
+          "interactions": "play-fill",
+          "camera": "video-camera-slash-fill",
+          "mirror": [
+            "monitor-fill",
+            "picture-in-picture-fill",
+            "eye-slash-fill"
+          ],
+          "audio": "speaker-high-fill"
+        },
+        "iconDefaults": {
+          "grip": "dots-six-vertical-fill",
+          "interactions": [
+            "pause-fill",
+            "play-fill"
+          ],
+          "camera": [
+            "video-camera-fill",
+            "video-camera-slash-fill"
+          ],
+          "mirror": [
+            "monitor-fill",
+            "picture-in-picture-fill",
+            "eye-slash-fill"
+          ],
+          "rotate": "arrow-clockwise-fill",
+          "audio": [
+            "speaker-slash-fill",
+            "speaker-high-fill"
+          ],
+          "menu": "list-fill"
+        }
+      },
+      "system": {
+        "icons": {
+          "grip": "grip-lines",
+          "interactions": "pause",
+          "camera": "file-video",
+          "mirror": "picture-in-picture",
+          "rotate": "rotate-right",
+          "audio": "volume-xmark",
+          "menu": "bars"
+        },
+        "iconsAlt": {
+          "interactions": "play",
+          "camera": "eye-slash",
+          "mirror": [
+            "eye",
+            "picture-in-picture",
+            "eye-slash"
+          ],
+          "audio": "volume"
+        },
+        "iconDefaults": {
+          "grip": "grip-lines",
+          "interactions": [
+            "pause",
+            "play"
+          ],
+          "camera": [
+            "file-video",
+            "eye-slash"
+          ],
+          "mirror": [
+            "eye",
+            "picture-in-picture",
+            "eye-slash"
+          ],
+          "rotate": "rotate-right",
+          "audio": [
+            "volume-xmark",
+            "volume"
+          ],
+          "menu": "bars"
+        }
+      }
+    }
+  },
+  "dwellLabels": {
+    "fast": "Fast",
+    "normal": "Normal",
+    "slow": "Slow"
+  },
+  "placement": {
+    "orientation": "nearest-edge",
+    "gapAt1280": 8,
+    "pill": {
+      "x": 0.5,
+      "y": 1
+    },
+    "preview": {
+      "x": 1,
+      "y": 0
+    }
+  },
+  "theme014": {
+    "v001": "#142128",
+    "v002": "#20323b",
+    "v003": "#f4faf7",
+    "v004": "#b5c9c7",
+    "v005": "#55706f",
+    "v006": "#8af1bd",
+    "v007": "#ffd38f",
+    "v008": "#a4efd0",
+    "v009": "#102c24",
+    "v010": "#0d1418",
+    "v011": "white",
+    "v012": ".1",
+    "v013": "#e5edf2",
+    "v014": "2px",
+    "v015": "#32efc4",
+    "v016": "#f4a8ff",
+    "v017": "#ffbf4a",
+    "v018": "#ff7272",
+    "v019": ".24",
+    "v020": "#0d14183d",
+    "v021": ".8",
+    "v022": "4px",
+    "v023": "18px",
+    "v024": "#0006",
+    "v025": "rgba(255, 255, 255, .64)",
+    "v026": "rgba(255, 255, 255, .82)",
+    "v027": "rgba(255, 255, 255, .78)",
+    "v028": "rgba(15, 23, 42, .10)",
+    "v029": "10px",
+    "v030": "34px",
+    "v031": "rgba(15, 23, 42, .18)",
+    "v032": "1px",
+    "v033": "3px",
+    "v034": "#1d1d1f",
+    "v035": "#6e6e73",
+    "v036": "#0a7cff",
+    "v037": "rgba(10, 124, 255, .12)",
+    "v038": "rgba(255, 255, 255, .72)",
+    "v039": "#b25000",
+    "v040": "#fff",
+    "v041": "180%",
+    "v042": "#000",
+    "v043": "rgba(255, 255, 255, .55)",
+    "v044": "rgba(245, 247, 250, .55)",
+    "v045": "#f8fcff",
+    "v046": "#e7eff6",
+    "v047": "#fffffffb",
+    "v048": "#ffffffca",
+    "v049": "#152639",
+    "v050": "30px",
+    "v051": "86px",
+    "v052": "#27496221",
+    "v053": "16px",
+    "v054": "#1f4e7510",
+    "v055": "#111b27",
+    "v056": "#134f9e",
+    "v057": "#0c468e",
+    "v058": "#164683",
+    "v059": "#e9f1fc",
+    "v060": "#8b2529",
+    "v061": "#deb8b9",
+    "v062": ".55",
+    "v063": "#445b70",
+    "v064": "#126659",
+    "v065": "#bcd9d5",
+    "v066": "#a6bed2",
+    "v067": "#e7eff65c",
+    "v068": "58px",
+    "v069": "#14263d29",
+    "v070": "#14263d18",
+    "v071": "#fffffff9",
+    "v072": "#f8fcffef",
+    "v073": "#30495a",
+    "v074": "#152333",
+    "v075": "#354c60",
+    "v076": "#1056b3",
+    "v077": "#ffffffed",
+    "v078": "#f8fcfffa",
+    "v079": "#132b43",
+    "v080": "22px",
+    "v081": "68px",
+    "v082": "#0b25464d",
+    "v083": "#0b213454",
+    "v084": "#40566b",
+    "v085": "#10244513",
+    "v086": "#e6eff8",
+    "v087": "#183752",
+    "v088": "#006c73",
+    "v089": "#536072",
+    "v090": "#862d27",
+    "v091": "#105a4b",
+    "v092": "1.5px",
+    "v093": "#17283a",
+    "v094": "#ddecfc",
+    "v095": "#edf1f5",
+    "v096": "#aab9ca",
+    "v097": "#132438",
+    "v098": "#e0f3ef",
+    "v099": "#a02f2a",
+    "v100": "#1455a9",
+    "v101": "#b7ddff",
+    "v102": "#334b5c",
+    "v103": "#141d25",
+    "v104": "#161e28",
+    "v105": "#253541",
+    "v106": "#1352ad",
+    "v107": "#dceaff",
+    "v108": "#174894",
+    "v109": "#e3ecff",
+    "v110": "rgba(251,253,255,.96)",
+    "v111": "#dcf6ee",
+    "v112": "#d6e7fd",
+    "v113": "#f3f7fb",
+    "v114": "#fafdffed",
+    "v115": "24px",
+    "v116": "90px",
+    "v117": "#2446671b",
+    "v118": "9px",
+    "v119": "#2446670d",
+    "v120": "#53677a",
+    "v121": "#f1f6f9",
+    "v122": "#475869",
+    "v123": "#556676",
+    "v124": "#1f3247",
+    "v125": ".9",
+    "v126": "#46607d35",
+    "v127": ".5",
+    "v128": "#192c40",
+    "v129": "#e6f4faee",
+    "v130": "#f7fbffec",
+    "v131": "#233d591a",
+    "v132": "#203d541b",
+    "v133": "#182b3be6",
+    "v134": "#141d25a8",
+    "v135": "#1056b343",
+    "v136": "black",
+    "v137": "#12362e",
+    "v138": "14px",
+    "v139": "#152f4821",
+    "v140": "#25354130",
+    "v141": "#050913",
+    "v142": "#394f62",
+    "v143": "#fffffff7",
+    "v144": "#f5faffeb",
+    "v145": "#acc3d269",
+    "v146": "7px",
+    "v147": "#16384e1f",
+    "v148": "#fff5ef",
+    "v149": "#812819",
+    "v150": "20px",
+    "v151": "#36241e26",
+    "v152": ".15",
+    "v153": "#526579",
+    "v154": "#e6ebf0",
+    "v155": "#cdd7e0",
+    "v156": "#172c441a",
+    "v157": "#e6ecf1",
+    "v158": "#f5f7f8",
+    "v159": "#e1e9ef",
+    "v160": "#2877d3",
+    "v161": "#fbfcfdfc",
+    "v162": "#e9eef3",
+    "v163": "#114d98",
+    "v164": "#11294420",
+    "v165": "#18385914",
+    "v166": "#8194a754",
+    "v167": "#8b9bab",
+    "v168": "#0003",
+    "v169": "#1428401f",
+    "v170": "6px",
+    "v171": "#14284008",
+    "v172": "#172d4212",
+    "v173": "#43597426",
+    "v174": "32px",
+    "v175": "#17304c21",
+    "v176": "8px",
+    "v177": "#162d4510",
+    "v178": "25px",
+    "v179": "135%",
+    "v180": "rgba(250,252,254,.94)",
+    "v181": "#62768c",
+    "v182": "#fff3",
+    "v183": "#eef9ff",
+    "v184": "#a3cdef",
+    "v185": "#174779",
+    "v186": "#102b4d14",
+    "v187": "#1724390e",
+    "v188": "#fffdf4",
+    "v189": "#ffdec9",
+    "v190": "#172e45f7",
+    "v191": "#f4f7fa",
+    "v192": "#cedaeb",
+    "v193": "#39516a",
+    "v194": "#ffffff35",
+    "v195": "#27465e",
+    "v196": "#425368",
+    "v197": "#cfe0f3",
+    "v198": "15px",
+    "v199": "#25334420",
+    "v200": "5px",
+    "v201": "#1119229c",
+    "v202": "#11192240",
+    "v203": "#111922",
+    "v204": "#163a35",
+    "v205": "#204e45",
+    "v206": "ButtonText",
+    "v207": "Highlight",
+    "v208": "#354856",
+    "v209": "#18293c",
+    "v210": "#8395a9",
+    "brandOnLoud": "white",
+    "v211": "#10233336",
+    "v212": "#ffffffaf",
+    "v213": "#d1efea",
+    "v214": "#d2ddf5",
+    "v215": "#f1f6fa",
+    "v216": "#ffffffde",
+    "v217": "#172939",
+    "v218": "#ffffffb8",
+    "v219": "140%",
+    "v220": "35px",
+    "v221": "#16468312",
+    "v222": "#1646830f",
+    "v223": "#e8f0f7",
+    "v224": "#405368",
+    "v225": "#f8faffed",
+    "v226": "#e6effb",
+    "v227": "#174889",
+    "v228": "#155ebc",
+    "v229": "#28517f",
+    "v230": "#162638",
+    "v231": "#526273",
+    "v232": "#c6dcef",
+    "headerBlur": "var(--wa-space-s)",
+    "gripSurface": "var(--wa-color-neutral-fill-normal)"
+  },
+  "opening_mode": "still",
+  "skip_tutorial_on_device": false,
+  "handAccents": {
+    "enabled": true,
+    "Left": "#D6373F",
+    "Right": "#0072B2"
+  },
+  "handAppearance": {
+    "defaultSkin": "bones-ivory",
+    "wireframe": "openxr",
+    "skins": [
+      {
+        "label": "Ivory bones",
+        "scene": "bones-ivory"
+      },
+      {
+        "label": "Ribbon",
+        "scene": "ribbon"
+      },
+      {
+        "label": "Rosetta serpent",
+        "scene": "pack-serpent"
+      }
+    ],
+    "coarse": 16,
+    "fine": 1,
+    "swatches": [
+      {
+        "label": "Crimson",
+        "color": "#D6373F"
+      },
+      {
+        "label": "Ocean blue",
+        "color": "#0072B2"
+      },
+      {
+        "label": "Forest",
+        "color": "#008169"
+      },
+      {
+        "label": "Orchid",
+        "color": "#8D5CAA"
+      },
+      {
+        "label": "Amber",
+        "color": "#B77206"
+      },
+      {
+        "label": "Slate",
+        "color": "#596B82"
+      }
+    ]
+  },
+  "edgeReachDefaultPct": 0,
+  "dwellGestures": [
+    "palm",
+    "point"
+  ],
+  "displayClock": "sync",
+  "sessionHand": {
+    "enabled": true,
+    "windowMs": 750,
+    "initialFrames": 4,
+    "returnFrames": 3
+  },
+  "cursorColors": "order",
+  "guidedPractice": {
+    "enabled": true,
+    "holdMs": 500,
+    "dwellMs": 650,
+    "menu": true
+  },
+  "easyPractice": {
+    "enabled": true
+  },
+  "cameraView": "mirror",
+  "showHand": true,
+  "activeZone": {
+    "size": 1,
+    "x": 0.5,
+    "y": 0.5
+  }
+}

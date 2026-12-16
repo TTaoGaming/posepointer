@@ -1,0 +1,12 @@
+[
+  {
+    "id": "touch",
+    "label": "Multitouch tracker",
+    "url": "apps/touch/tracker/multi-touch-tracker-pointer-hud.html"
+  },
+  {
+    "id": "excalidraw",
+    "label": "Excalidraw",
+    "url": "apps/excalidraw/index.html"
+  }
+]
