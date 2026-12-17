@@ -13096,7 +13096,7 @@ function createRoleContacts({
       if (!usesFrameGrace && last.absent && t - last.t > handLostMs){
         const keep=elapsed>0 && elapsed<handLostMs && !invalid.size &&
           strokeCandidate(id,last,projection,t,allowCommit) &&
-          (!next ? !hands.length : hands.length===1 && strokeMatch(last,next.input,projection,t,false));
+          (!next ? !hands.length : (hands.length===1 || hands.length===2 && matched.size===2 && [...matched].every(([key,row])=>{if(key===id)return true;const peer=continuity.get(key);return peer?.sideConfirmed && !peer.suspect && !peer.absent && peer.lastLabel===peer.side && Math.hypot(row.palm.x-peer.palm.x,row.palm.y-peer.palm.y)<=Math.max(row.palm.size,peer.palm.size) && row.input.handedness===peer.side && peer.side!==last.side && !coordinator.isDown(key)})) && strokeMatch(last,next.input,projection,t,false));
         if(!keep)retire(id,"lost",!handLease,true);
       }
       else if (next && last.absent && handLease && usesFrameGrace && !coordinator.isDown(id)) {
