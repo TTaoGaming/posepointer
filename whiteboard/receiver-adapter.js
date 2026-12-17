@@ -38,6 +38,21 @@ var practiceUndo = 'button[data-testid="button-undo"]:not([disabled],[aria-disab
 
 const stockToolGroup = ".App-toolbar,.zoom-actions,.undo-redo-buttons";
 const stockTool = 'button:enabled:not([aria-disabled="true"]),label.ToolIcon';
+// Resolve one semantic control, including hits on its nested swatch or SVG.
+// The selected-element actions row also contains Delete and Hyperlink, so
+// never authorize a whole panel or every button in a buttonList.
+function propertyControl(point) {
+  const control=point?.closest('button,label');
+  if (!control || control.closest('a,form,[contenteditable=true],[inert],[hidden],[disabled],:disabled,[aria-hidden=true],[aria-disabled=true],[data-tap-only]')) return null;
+  const button=point.closest('button:enabled');
+  if (button?.matches('.color-picker__button') &&
+      button.closest('.selected-shape-actions,.color-picker-container,.color-picker-content--default')) return button;
+  if (!point.closest('.selected-shape-actions .buttonList')) return null;
+  if (button) return button.matches('[data-testid="fill-hachure"],[data-testid="fill-cross-hatch"],[data-testid="fill-solid"]') ? button : null;
+  const label=point.closest('label');
+  const radio=label?.querySelector(':scope > input[type=radio]:enabled:not([aria-disabled=true])');
+  return radio && label.control===radio ? label : null;
+}
 export const receiverTargets = practiceUndo + "," + stockTool;
 function boardHit(hit,iframe,x,y) {
   if (hit !== iframe || iframe.inert) return null;
@@ -62,6 +77,8 @@ export function targetFor(hit,iframe,cfg,intro,x,y) {
     );
     if (!intro.hidden && cfg.inputProfile !== "stock") return point?.closest(practiceUndo) ?? null;
     if (cfg.inputProfile === "stock") {
+      const property=propertyControl(point);
+      if(property)return property;
       const tool = point?.closest(stockTool);
       if (tool && !tool.closest('[hidden],[inert],[aria-disabled="true"]') &&
           !tool.closest('a,[contenteditable="true"]')) {

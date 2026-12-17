@@ -14917,6 +14917,7 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
       const edge = endings.get(id);
       if (!edge && !releaseAll) continue;
       contacts.delete(id);
+      dwell.boardEnd(id);
       const { output, sample } = contact;
       const events = edge?.type === "pointerup"
         ? output.dispatch({ ...sample, type:"pointerup", reason:edge.reason })
@@ -14965,10 +14966,13 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
     const x = event.x * Math.max(1, innerWidth - 1), y = event.y * Math.max(1, innerHeight - 1);
     const over = document.elementFromPoint(x, y);
     // Stock point drives the board, not shell controls or stock-toolbar activation.
-    if (stockTouch() && !held && (zoneEditing || manualBusy() || over !== iframe2 || dwell.ownsPoint(id,x,y) ||
-        stockDwellExclusion(over, iframe2, x, y))) return null;
+    if(stockTouch()&&!held&&!dwell.mayStartBoard(id,x,y,
+        !zoneEditing&&!manualBusy()&&over===iframe2&&!stockDwellExclusion(over,iframe2,x,y)))return null;
     const output = held?.output ?? (chrome.contains(over) ? host : over === iframe2 ? tester : null);
-    if (!output || !held && (event.type === "pointerup" || event.type === "pointercancel")) return null;
+    if (!output || !held && (event.type === "pointerup" || event.type === "pointercancel")) {
+      if(!held)dwell.boardEnd(id);
+      return null;
+    }
     const button = held?.button ?? (output === host && event.type === "pointerdown" ? over?.closest("button, wa-button") ?? null : null);
     const leftButton = !!held && (held.leftButton || !!button && !button.contains(over));
     const rect = iframe2.getBoundingClientRect();
@@ -14982,15 +14986,16 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
     if (touch && !held && output === tester && event.type === "pointerdown" && tapOnPoint()) {
       const events2 = output.tapOnDown(sample, isTapControl);
       if (events2) {
+        dwell.boardEnd(id);
         completedTaps.add(id);
         return { into: "tester", events: events2, sourceId:id, deliveredAt:performance.now() };
       }
     }
     const starting = event.type === "pointerdown";
-    if (event.type === "pointerup" || event.type === "pointercancel") contacts.delete(id);
+    if (event.type === "pointerup" || event.type === "pointercancel") {contacts.delete(id);dwell.boardEnd(id);}
     else if (held || starting) contacts.set(id, { output, sample, button, leftButton });
     const events = output === host && event.type === "pointerup" && (leftButton || touch && event.reason) ? output.cancel(sample) : (output === tester && move ? move : output.dispatch)(sample);
-    if (starting && !events.includes("pointerdown")) contacts.delete(id);
+    if (starting && !events.includes("pointerdown")) {contacts.delete(id);dwell.boardEnd(id);}
     return { into: output === host ? "settings" : "tester", events, sourceId:id, deliveredAt:event.type==="pointerdown"?performance.now():undefined };
   }
   function dispatchFrame(frame3, touch) {
@@ -15177,7 +15182,7 @@ function decorateMenu(panel) {
   };
   panel.dataset.polished="";
   if(page==="Menu"){
-    for(const name of ["Play","Tap to turn on","Camera & view","Controls","Help","More settings","Wrist labels","Full screen","Exit full screen","Appearance","Mute","Unmute","Apps"]){
+    for(const name of ["Play","Camera & view","Controls","Help","More settings","Wrist labels","Full screen","Exit full screen","Appearance","Mute","Unmute","Apps"]){
       const b=get(name);
       if(b)grid.append(b);
     }
@@ -15192,14 +15197,8 @@ function decorateMenu(panel) {
   }
   const qualityIcon=get("Camera quality")?.querySelector("wa-icon");
   if(qualityIcon){qualityIcon.setAttribute("library","phosphor");qualityIcon.setAttribute("name","video-camera-fill")}
-  const camera=get("Camera off")||get("Tap to turn on");
-  if(camera){
-    const symbol=camera.querySelector("wa-icon");
-    symbol.setAttribute("library","phosphor");
-    symbol.setAttribute("name",camera.dataset.do==="Camera off"?"video-camera-slash-fill":"video-camera-fill");
-  }
   for(const b of panel.querySelectorAll("wa-button")){
-    if(b.id==="device-full"||b.dataset.do==="Tap to turn on"){
+    if(b.id==="device-full"){
       b.dataset.tapOnly="";
       if(b.id==="device-full"){
         const label=document.createElement("small");
@@ -15240,11 +15239,12 @@ function menuFeedback({target,remaining,duration,active}={}){
 }
 
 function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected, box, halfway, inspectFrame }) {
-  const pending = new Map();
+  const hands = createControlInteractions();
   const occupied = new Set();
   const firedAt = new Map();
   const ticked = new Set();
   let last, recent = [], completedThisFrame, reservations=[];
+  let emptyAt, absent=false;
   // Retain the target only. A cursor never moves toward a button and
   // confirmation always requires the measured tip on that exact control.
   const grace=160;
@@ -15254,7 +15254,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       !state.target.closest?.("[hidden],[disabled],[inert],[aria-disabled=true],[data-tap-only]") &&
       (x===undefined || near(box(state.target),x,y));
   }
-  function clear() { pending.clear(); ticked.clear(); last = undefined; menuFeedback(); }
+  function clear() { hands.clear(); ticked.clear(); last = undefined; menuFeedback(); }
   function lock(target,manual=false) {
     if (!target) return;
     if(!manual)occupied.add(target);
@@ -15264,12 +15264,28 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       if (point.target !== target && !(rect && inside(rect,x,y))) continue;
       firedAt.set(point.id,{target,x,y,manual,shell:manual,prior:point.pose,seen:now(),left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
         top:rect?.top ?? y-slop,bottom:rect?.bottom ?? y+slop});
-      pending.delete(point.id);
+      hands.cancel(point.id);
     }
   }
-  function update(points, blocked) {
+  // Only a real change of option while tracking has observed no hands can
+  // release a prior receiver Point. Never infer a choice from a dropout.
+  function manualChoice(target){
+    if(!absent || now()-emptyAt>=stall() || !target || target.ownerDocument===document)return;
+    for(const guard of firedAt.values()){
+      const old=guard.target;
+      if(!guard.receiver || !guard.point || old.ownerDocument!==target.ownerDocument)continue;
+      const a=old.control,b=target.control;
+      const radios=a?.type==="radio" && b?.type==="radio" && a.name && a.name===b.name && a.form===b.form;
+      const siblings=old.parentElement && old.parentElement===target.parentElement &&
+        old.localName==="button" && target.localName==="button";
+      guard.changed=!!(old!==target && connected(old) && (radios||siblings));
+    }
+  }
+  function update(points, blocked, empty=points.length===0) {
     const t = now(), ms = readHold();
-    if (last !== undefined && (t <= last || t - last >= stall())) { pending.clear(); ticked.clear(); }
+    absent=empty && t>emptyAt && t-emptyAt<stall();
+    emptyAt=empty?t:undefined;
+    if (last !== undefined && (t <= last || t - last >= stall())) { hands.clear(); ticked.clear(); }
     last = t;
     const targets = points.map(p => ({...p, target: hit(p.x,p.y)}));
     recent = targets;
@@ -15277,11 +15293,11 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       for(const before of reservations){
         if(t-before.seen>=1000)continue;
         const target=hit(before.x,before.y);
-        if(!target || target.ownerDocument!==document)continue;
+        if(!target)continue;
         const r=box(target);if(!r)continue;
         const {left,top,right,bottom}=r;
-        firedAt.set(before.id,{target,x:before.x,y:before.y,manual:true,shell:true,prior:before.pose,seen:t,left,top,right,bottom});
-        pending.delete(before.id);
+        firedAt.set(before.id,{target,x:before.x,y:before.y,manual:true,shell:target.ownerDocument===document,receiver:target.ownerDocument!==document,prior:before.pose,seen:t,left,top,right,bottom});
+        hands.cancel(before.id);
       }
       reservations=[];
     }
@@ -15304,25 +15320,32 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         if(replacement && guard.shell){
           firedAt.delete(id);
           firedAt.set(replacement.id,guard);
-          pending.delete(replacement.id);
+          hands.cancel(replacement.id);
         }
         continue;
       }
       if (p) guard.seen=t;
+      if(guard.changed && p){
+        if(p.reject || p.engaged || p.point || blocked)guard.changed=false;
+        else if(p.eligible && p.pose==="palm" && p.target===guard.target){
+          firedAt.delete(id);occupied.delete(guard.target);hands.cancel(id);
+          continue;
+        }
+      }
       // An accepted control may be replaced under the same fingertip.
       // Only a measured release followed by a new confirmed Point can
       // shorten this guard. A continuing Point or Palm cannot repeat.
-      if(p && guard.shell && !blocked && p.eligible){
+      if(p && (guard.shell||guard.receiver) && !blocked && p.eligible){
         if(p.pose==="palm" && !p.engaged)guard.released=true;
         if(guard.released && p.press){
-          firedAt.delete(id);occupied.delete(guard.target);pending.delete(id);
+          firedAt.delete(id);occupied.delete(guard.target);hands.cancel(id);
           continue;
         }
       }
       if(p && guard.manual && !blocked){
         if(p.off)guard.prior=null;
         if(p.eligible && ((p.press && guard.prior!=="point") || p.pose==="palm" && guard.prior!=="palm")){
-          firedAt.delete(id);occupied.delete(guard.target);pending.delete(id);
+          firedAt.delete(id);occupied.delete(guard.target);hands.cancel(id);
           continue;
         }
       }
@@ -15334,10 +15357,11 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       if (!p || !(p.target === guard.target ||
           p.x >= guard.left && p.x < guard.right && p.y >= guard.top && p.y < guard.bottom)) firedAt.delete(id);
     }
+    hands.prune(firedAt);
     for (const old of occupied) if (!targets.some(p => p.target === old)) occupied.delete(old);
     for (const old of ticked) if (!targets.some(p => p.target === old && p.eligible)) ticked.delete(old);
-    if (blocked || !Number.isFinite(ms) || ms <= 0) { pending.clear(); ticked.clear(); return; }
-    for (const [id,state] of pending) {
+    if (blocked || !Number.isFinite(ms) || ms <= 0) { hands.clear(); ticked.clear(); return; }
+    for (const [id,state] of hands.entries()) {
       const p=targets.find(q=>q.id===id);
       // An excluded control (e.g. tap-only Full screen) is not an empty gap.
       // Drop both the dwell credit and any buffered Point when crossing one.
@@ -15346,68 +15370,62 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       if(crossed || !retains(state,t,p?.x,p?.y) || state.ms!==ms || occupied.has(state.target) ||
          firedAt.has(id) || (p && (p.reject || p.target && p.target!==state.target)) ||
          targets.some(q=>q.id!==id && q.engaged)) {
-        if(state.shell || !p?.eligible)pending.delete(id);
+        if(state.shell || !p?.eligible)hands.cancel(id);
         continue;
       }
       if(!p || !p.eligible || !p.target){
-        state.frozen=true;
-        // A measured Point just across the border can land on return.
-        // Never transfer this edge to a different control or through loss.
-        if(!p?.eligible || !p.point || !p.engaged)state.edge=false;
-        else if(p.press)state.edge=t;
+        hands.freeze(id,t,!!(p?.eligible&&p.point&&p.engaged),!!p?.press);
       }
     }
     for (const p of targets.sort((a,b) => a.id - b.id)) {
-      const retained=pending.get(p.id);
+      const retained=hands.current(p.id);
       if (retained?.frozen && (!p.eligible || !p.target))continue;
-      if (!p.eligible || !p.target || occupied.has(p.target) || firedAt.has(p.id) || !connected(p.target) || hit(p.x,p.y) !== p.target) {
-        pending.delete(p.id);
+      if (!p.eligible || p.reject || !p.target || occupied.has(p.target) || firedAt.has(p.id) || !connected(p.target) || hit(p.x,p.y) !== p.target) {
+        hands.cancel(p.id);
         continue;
       }
       const shellButton = p.target.ownerDocument===document && p.target.matches("#menu, #panel wa-button[data-dwell], #grip, #mini, #heart-coach button[data-dwell]");
-      // A real measured down over the shell was excluded from the board.
+      // Only targetFor-approved receiver controls can reach this point.
+      // They have no shell feedback, edge magnetism or buffered Point.
+      const receiverButton=p.target.ownerDocument!==document;
       // Moving onto a button with an already-held Point still takes a full dwell.
-      const press = shellButton && (p.press || (retained?.edge && p.point && p.engaged && !p.owned));
-      if((p.owned && !shellButton) || (shellButton && targets.some(q=>q.id!==p.id && q.engaged))){
-        pending.delete(p.id); continue;
+      const press = (receiverButton && p.press) || (shellButton && (p.press || (retained?.edge && p.point && p.engaged && !p.owned)));
+      if((p.owned && !shellButton) || ((shellButton || receiverButton) && targets.some(q=>q.id!==p.id && q.engaged))){
+        hands.cancel(p.id); continue;
       }
-      let state = pending.get(p.id);
-      if (!state || state.target !== p.target || state.ms !== ms || (!shellButton && Math.hypot(p.x-state.x,p.y-state.y) > slop)) {
-        state = {target:p.target,x:p.x,y:p.y,ms,started:t,fraction:0,shell:shellButton,seen:t};
-        pending.set(p.id,state);
-      }
-      if(state.frozen)state.started+=t-state.seen;
-      state.seen=t;state.frozen=false;state.edge=false;
-      state.fraction = press ? 1 : Math.min(1,(t-state.started)/ms);
-      if (state.fraction >= 1) {
+      const command=hands.hit(p.id,{type:"HIT",target:p.target,shell:shellButton,receiver:receiverButton,
+        t,ms,x:p.x,y:p.y,slop,eligible:p.eligible&&!p.reject,point:!!p.point,press:!!press});
+      if(command==="activate"){
         occupied.add(p.target);
         const rect = box(p.target);
-        const guard = {target:p.target,shell:shellButton,seen:t,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
+        const guard = {target:p.target,shell:shellButton,receiver:receiverButton,seen:t,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
           top:rect?.top ?? p.y-slop,bottom:rect?.bottom ?? p.y+slop};
-        for (const other of targets) if (other.target === p.target) firedAt.set(other.id,{...guard,x:other.x,y:other.y});
-        pending.delete(p.id);
+        for (const other of targets) if (other.target === p.target) firedAt.set(other.id,{...guard,x:other.x,y:other.y,point:other===p&&p.point});
+        hands.cancel(p.id);
         if (inspectFrame) completedThisFrame = p;
         if(shellButton)menuFeedback({target:p.target,owner:p.id,remaining:0,duration:ms,active:true});
         activate(p.target,shellButton?p.id:undefined,p.point);
         break; // One accepted hold per frame; rendering may replace or move controls.
       }
-      if (state.fraction >= .5 && !state.chimed && !ticked.has(p.target)) {
-        state.chimed=true;
+      if (command==="halfway" && !ticked.has(p.target)) {
         ticked.add(p.target);
         halfway(p.target);
       }
     }
   }
   return {
-    update, clear, lock,
+    update, clear, lock, manualChoice,
+    owners:hands.owners, owns:hands.owns, releasePoint:hands.lift,
+    mayStartBoard(id,x,y,eligible){return hands.board(id,eligible,this.reserved(id,x,y));},
+    boardEnd:hands.endBoard,
     reserved(id,x,y){
-      const state=pending.get(id);
+      const state=hands.current(id);
       if(state && retains(state,now(),x,y))return true;
       const guard=firedAt.get(id);
       return !!guard?.shell && near(guard,x,y);
     },
     highlight(){
-      for(const [owner,state] of pending){
+      for(const [owner,state] of hands.entries()){
         if(state.shell && !state.frozen && connected(state.target) && !occupied.has(state.target))
           return {target:state.target,owner,duration:state.ms,active:true,remaining:state.ms*(1-state.fraction)};
       }
@@ -15416,18 +15434,18 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       // Resolve the old hand position against the next layout, after the tap.
       reservations=recent.filter(p=>p.eligible).map(({x,y,id,pose})=>({x,y,id,pose,seen:now()}));
     },
-    reset() { clear(); recent = []; reservations=[]; occupied.clear(); firedAt.clear(); completedThisFrame = undefined; },
+    reset() { clear(); hands.reset(); recent = []; reservations=[]; emptyAt=undefined;absent=false;occupied.clear(); firedAt.clear(); completedThisFrame = undefined; },
     ...(inspectFrame && {
       inspect(id) {
         const point = recent.find(row=>row.id===id);
-        const state = pending.get(id);
+        const state = hands.current(id);
         const completed = !!point && point===completedThisFrame;
         const active = !!point && !!state && point.target===state.target && !occupied.has(state.target);
         return { target:point?.target ?? null, progress:completed ? 1 : active ? state.fraction : 0, completed, active };
       }
     }),
     progress(id) {
-      const state = pending.get(id);
+      const state = hands.current(id);
       return state && !state.frozen && !occupied.has(state.target) ? state.fraction : null;
     }
   };
@@ -15471,13 +15489,11 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
   }
   // A Point accepted by the shell owns this pose through lift, even if the
   // edit panel closes and board recognition resumes before the next sample.
-  const owned = new Set();
   const stock = stockDwellClock({
     hit: targetAt, readHold, now: () => performance.now(), slop: tolerance,
     stall: () => bindings.safety.stallMs,
     connected: target => target.isConnected, box: hostBox, halfway, inspectFrame,
     activate(target,owner,point) {
-      if(point && owner!==undefined)owned.add(owner);
       if (a38ActivateDwell(target,owner) && target.ownerDocument !== document) a38Play("dwell");
     }
   });
@@ -15591,12 +15607,14 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       }
     }),
     handoff(){stock.handoff()},
-    ownsPoint(id,x,y) { return owned.has(id) || stock.reserved(id,x,y); },
+    manualChoice:stock.manualChoice,
+    mayStartBoard:(id,x,y,eligible)=>stock.mayStartBoard(id,x,y,eligible),
+    boardEnd:stock.boardEnd,
     update(cursors2, blocked, pointing, edges=[]) {
-      for(const id of owned){
+      for(const id of stock.owners()){
         const c=cursors2.find(c=>c.pointerId===id);
         if(!c || c.disarmedByGesture || c.state==="cancelled" ||
-           (c.landmarks && !c.ignored && c.dwellPose==="palm" && c.state==="open"))owned.delete(id);
+           (c.landmarks && !c.ignored && c.dwellPose==="palm" && c.state==="open"))stock.releasePoint(id);
       }
       if (cfg.inputProfile === "stock") {
         // Dwell is control-only. A Point over an excluded button owns no
@@ -15606,16 +15624,16 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
           id:c.pointerId, x:c.point.x*Math.max(1,innerWidth-1), y:c.point.y*Math.max(1,innerHeight-1),
           reject:c.inCrop===false || c.disarmedByGesture || c.disarmHolding || c.gesture?.name==="Closed_Fist" ||
             c.blend?.disarm?.shape || c.state==="cancelled",
-          pose:c.dwellPose,off:c.disarmedByGesture,point:c.dwellPose==="point",owned:owned.has(c.pointerId),
+          pose:c.dwellPose,off:c.disarmedByGesture,point:c.dwellPose==="point",owned:stock.owns(c.pointerId),
           engaged:c.state==="down" || !!c.early,
-          press:!owned.has(c.pointerId) && c.dwellPose==="point" && c.state==="down" && edges.some(e=>e.pointerId===c.pointerId && e.type==="pointerdown"),
+          press:!stock.owns(c.pointerId) && c.dwellPose==="point" && c.state==="down" && edges.some(e=>e.pointerId===c.pointerId && e.type==="pointerdown"),
           eligible: c.inCrop !== false && !c.disarmHolding && c.state !== "cancelled" &&
             (controls ? controls.accepts(c) : c.armed && !pointing(c))
         }));
         const activity = controls ? controls.busy() :
           cursors2.some(c => c.state === "down" || c.early === "commit" || c.early === "lift");
         const suppressed=blocked || activity || document.hidden;
-        stock.update(points,suppressed);
+        stock.update(points,suppressed,!cursors2.some(c=>c.landmarks||c.a29Observed));
         let feedback=stock.highlight();
         if(!feedback && !suppressed)for(const p of points){
           if(!p.eligible)continue;
@@ -15734,7 +15752,6 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       }
     },
     dispose() {
-      owned.clear();
       stock.reset();
       if (hauling) toolbar?.finishCarry("loss");
       hauling = void 0;
@@ -16769,7 +16786,7 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
     }
     report();
     const line = ops.paused() ? ops.cameraOn() ? "Paused, camera on" : "Paused" : "";
-    const comeback = !ops.cameraOn() && !visible.includes("camera") ? "Tap Menu to turn on" : "";
+    const comeback = "";
     const summary = [line, comeback].filter(Boolean).join(". ");
     pill.toggleAttribute("data-paused", ops.paused());
     const cameraChanged = oldCamera !== ops.cameraOn();
@@ -17356,7 +17373,9 @@ function installShell(look, ops) {
   const panel = node("panel"), shade = node("shade"), mini = node("mini");
   const shield = node("carry-shield"), hint = node("carry-hint"), cancelCarry = node("carry-cancel");
   hint.style.setProperty("--menu-target", px(layout_default.pillControls.targetPx));
-  let page = "";
+  const navigation=createMenuNavigation();
+  let page=navigation.read().page;
+  panel.dataset.route=navigation.read().route;
   const p7Fine={Left:false,Right:false};
   let refreshScroll;
   panel.addEventListener("scroll", () => refreshScroll?.());
@@ -17471,10 +17490,10 @@ function installShell(look, ops) {
     pill,
     look,
     ops,
-    () => render2(page ? "" : "Menu"),
+    () => navigate(navigation.read().route==="closed"?"OPEN":"CLOSE"),
     () => live && !drag && !document.hidden,
     () => {
-      if (page) render2("");
+      if (page) navigate("CLOSE");
     }
   );
   const menu2 = bar.menu;
@@ -17508,7 +17527,7 @@ function installShell(look, ops) {
     return { left: value("left"), right: value("right"), top: value("top"), bottom: value("bottom") };
   };
   function reachableCamera(){
-    if(!ops.cameraOn() || !(aspect>0) || (look.mapping!=="fit" && look.activeZone.size<=1))return null;
+    if(!(aspect>0) || (look.mapping!=="fit" && look.activeZone.size<=1))return null;
     return cameraGeometry({width:innerWidth,height:innerHeight,imageWidth:aspect,imageHeight:1,
       zone:look.activeZone,fit:look.mapping==="fit",direct:look.mirror==="direct"}).visibleRect;
   }
@@ -17619,7 +17638,7 @@ function installShell(look, ops) {
       a = safeBounds(w, h);
     }
     const camera=reachableCamera();
-    dock2.toggleAttribute("data-camera-panel",Boolean(camera && page));
+    dock2.toggleAttribute("data-camera-panel",Boolean(page && page!=="Move toolbar"));
     const reach=reachableBounds(a,w,h,camera);
     const boxSize = touchPreview({ width: innerWidth, height: innerHeight });
     const pa = remembered.pill ?? defaultsPill, va = remembered.preview ?? defaultsPreview;
@@ -17679,32 +17698,17 @@ function installShell(look, ops) {
     shownPreview = { left: pv.x, top: pv.y, width: boxSize.width, height: boxSize.height, viewportWidth: innerWidth, viewportHeight: innerHeight };
     resumeAccess();
     if (page) {
-      const gap2 = sizes.gapPx;
-      const above = top - a.y - gap2, below = innerHeight - a.y - top - h - gap2;
-      const high = above >= below;
-      const space = Math.max(left, innerWidth - left - w) - margin - gap2;
-      const beside = vertical && space >= sizes.minWidthPx;
-      const safeHeight=Math.max(sizes.minHeightPx,innerHeight-2*a.y-2*margin);
-      const minRows=Math.min(safeHeight,Math.max(sizes.minHeightPx,184));
-      const limit=Math.min(safeHeight,beside?safeHeight:Math.max(minRows,above,below));
-      panel.toggleAttribute("data-tight", limit < sizes.tightHeightPx);
-      panel.style.width = px(Math.max(sizes.minWidthPx, Math.min(Math.max(sizes.maxWidthPx,432), beside ? space : innerWidth - 2 * a.x)));
-      // The pill is hidden while the panel is open. Use the entire visible
-      // camera rectangle for scrollable menus rather than placing them in bars.
-      if(camera){
-        const menuW=Math.min(innerWidth-2*margin,Math.max(sizes.minWidthPx,166,Math.min(432,camera.width-12)));
-        panel.style.width=px(menuW);
-        const menuH=Math.max(menuW<280?188:166,Math.min(innerHeight-2*margin,camera.height-12));
-        panel.toggleAttribute("data-tight",menuH<sizes.tightHeightPx);
-        panel.style.setProperty("--panel-h",px(menuH));
-      }else panel.style.setProperty("--panel-h", px(limit));
+      // Anchor a stable envelope to the chosen toolbar position, independent of content.
+      const mw=Math.min(innerWidth-2*margin,Math.max(166,Math.min(432,(camera?.width??innerWidth)-12)));
+      const mh=Math.min(innerHeight-2*margin,Math.max(mw<280?196:168,Math.min(512,(camera?.height??innerHeight)-12)));
+      const bounds=reachableBounds(safeBounds(mw,mh),mw,mh,camera);
+      const origin=fitTarget({x:targetP.x+w/2-mw/2,y:targetP.y+h/2-mh},bounds);
+      panel.style.width=px(mw);
+      panel.toggleAttribute("data-tight",mh<sizes.tightHeightPx);
+      panel.style.setProperty("--panel-h",px(mh));
+      panel.style.setProperty("--panel-x",px(origin.x+mw/2));
+      panel.style.setProperty("--panel-y",px(origin.y));
       refreshScroll?.();
-      const pw = panel.offsetWidth / 2, ph = panel.offsetHeight / 2;
-      const bounds=reachableBounds(safeBounds(2*pw,2*ph),2*pw,2*ph,camera);
-      const proposedX = camera ? Math.max(bounds.x,Math.min(bounds.x+bounds.w,left+w/2-pw))+pw : beside ? left > innerWidth / 2 ? left - gap2 - pw : left + w + gap2 + pw : left + w / 2;
-      const proposedY = camera ? Math.max(bounds.y,Math.min(bounds.y+bounds.h,top+h/2-ph))+ph : beside ? top + h / 2 : high ? top - gap2 - ph : top + h + gap2 + ph;
-      panel.style.setProperty("--panel-x", px(Math.max(pw + margin, Math.min(innerWidth - pw - margin, proposedX))));
-      panel.style.setProperty("--panel-y", px(Math.max(ph + margin, Math.min(innerHeight - ph - margin, proposedY))));
     }
     Object.assign(mini.style, { left: px(pv.x), top: px(pv.y), width: px(boxSize.width), height: px(boxSize.height) });
     mini.hidden = !previewVisible;
@@ -17716,18 +17720,15 @@ function installShell(look, ops) {
     pill.classList.toggle("ink", look.toolbar === "ink");
     panel.classList.toggle("ink", look.menu === "ink");
   }
-  function showCredits(){ render2("Credits & notices"); }
-  const p7Pages = {
-    "Camera quality":["View","Camera quality"],"More settings":["Menu","More settings"],"Menu layout":["More settings","Menu layout"],"Quality help":["Camera quality","Quality help"],
-    "Credits & notices":["More settings","Credits & notices"],
-    "Controls":["Menu","Controls"],"View":["Menu","Camera & view"],"Appearance":["Menu","Appearance"],
-    "Apps":["Menu","Apps"],"Help":["Menu","Help"],"About":["Help","About"],"Dwell time":["Controls","Dwell"],
-    "Move toolbar":["View","Move toolbar"],"Move preview":["View","Move preview"],"Tracking":["View","Tracking"],
-    "Mirror strength":["View","Mirror strength"],"Finishes":["Appearance","Finishes"],"Hands":["Appearance","Hands"],
-    "Hand skin":["Hands","Skin"],"Left color":["Hands","Left color"],"Right color":["Hands","Right color"],
-    "Custom left":["Left color","Custom color"],"Custom right":["Right color","Custom color"],
-    "Drawing":["Apps","Drawing"],"Switch apps":["Apps","Switch apps"],"Trailer":["Help","Trailer"]
-  };
+  function navigate(type,focus){
+    const previous=navigation.read();
+    const current=navigation.send({type});
+    if(current)render2(current,focus,type==="BACK"?previous.route:null);
+  }
+  function visit(route){
+    const current=navigation.go(route);
+    if(current)render2(current);
+  }
   const p7WireShown=()=> (touchSession?.handScene??cfg.scene)===p7Model?.wireframe;
   let releaseTrailer,releaseQuality;
   function syncFullscreen(){
@@ -17739,7 +17740,10 @@ function installShell(look, ops) {
     place();
   }
   document.addEventListener("fullscreenchange",syncFullscreen);
-  function render2(next, focus) {
+  let shownPhase;
+  const cameraPhase=()=>cameraControl.read();
+  function render2({route,page:next},focus,returnRoute) {
+    panel.dataset.route=route;
     releaseQuality?.();releaseQuality=undefined;
     releaseTrailer?.(); releaseTrailer=undefined;
     ops.clear();
@@ -17750,6 +17754,7 @@ function installShell(look, ops) {
     menu2.setAttribute("aria-expanded", String(!!page));
     panel.hidden = shade.hidden = !page;
     panel.dataset.page=page;
+    if(tabTicket)syncTabCamera(element("start-error").textContent,!!page||!sheet.hidden||diagnosticsOpen);
     document.body.classList.toggle("position-preview", page === "Move preview");
     refreshScroll = void 0;
     panel.replaceChildren();
@@ -17797,7 +17802,7 @@ function installShell(look, ops) {
         const owner = a30DwellTargets.get(b), audible = a30DwellTargets.has(b) ? "dwell" : "tool";
         queueMicrotask(() => {
           if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ((b.id==="menu-camera"&&e.isTrusted)||ops.idle(owner,e.isTrusted))) {
-            if (!e.isTrusted && label === "Tap to turn on") return;
+            if (!e.isTrusted && b.hasAttribute("data-tap-only")) return;
             ops.accepted(() => action(e.isTrusted,owner), feedback ? audible : null);
           }
         });
@@ -17844,13 +17849,13 @@ function installShell(look, ops) {
       return {strip,sync};
     }
 
-    const open = (label, dest, icon="gear") => button(label, () => render2(dest), void 0, void 0, icon);
-    if (page !== "Menu") {
-      const fromMore=page==="Appearance"&&p1Prefs.menuLayout==="Quick" || page==="Apps"&&p1Prefs.menuLayout!=="Advanced";
-      const [parent, ref] = fromMore?["More settings",page]:p7Pages[page] ?? ["Menu",""];
-      header.append(button("Back",()=>render2(parent,ref),void 0,void 0,"chevron-left"));
+    function link(label,dest,icon="gear",value){
+      const control=button(label,()=>visit(dest),undefined,value,icon);
+      control.dataset.routeTarget=dest;
+      return control;
     }
-    const close = open("Close", "", "xmark");
+    if(route!=="menu")header.append(button("Back",()=>navigate("BACK"),undefined,undefined,"chevron-left"));
+    const close=button("Close",()=>navigate("CLOSE"),undefined,undefined,"xmark");
     const more = button("Scroll", () => {
       const room = panel.clientHeight - header.offsetHeight;
       const step = Math.max(44,room-44);
@@ -17859,18 +17864,29 @@ function installShell(look, ops) {
     }, void 0, void 0, "arrow-down");
     more.hidden = true;
     header.prepend(title);
-    if(ops.cameraOn()){
-      const off=button("Camera off",trusted=>{
-        render2("");
-        if(trusted)ops.camera(true,true);
-        else bar.invoke("camera",false);
-      },undefined,undefined,"video-camera-slash-fill",false);
-      off.id="menu-camera";
-      off.setAttribute("aria-description","Tap or press Enter to stop. Hand gestures ask for confirmation.");
-      header.append(off);
-    }
+    shownPhase=cameraPhase();
+    const viewState=shownPhase;
+    const {on,failed,label,description,icon,name,phase,hand}=cameraControl.presentation(viewState);
+    const slot=button(label,trusted=>ops.camera(trusted,true,viewState),undefined,undefined,"eye",false);
+    slot.id="menu-camera";
+    slot.dataset.state=phase;
+    slot.setAttribute("aria-label",name);
+    slot.setAttribute("aria-description",description);
+    const symbol=slot.querySelector("wa-icon");
+    symbol.setAttribute("library","phosphor");
+    symbol.setAttribute("name",icon);
+    if(!hand){slot.removeAttribute("data-dwell");slot.dataset.tapOnly=""}
+    slot.title=description;
+    close.setAttribute("aria-label","Close menu");
+    header.append(slot);
     header.append(more, close);
     panel.append(header, grid);
+    if(failed){
+      const issue=document.createElement("p");
+      issue.id="camera-retry-note";issue.setAttribute("role","alert");
+      issue.textContent=/denied/i.test(error)?"Camera access denied. Allow camera access in site settings, then select Retry.":error+" Check the camera, then select Retry.";
+      grid.before(issue);
+    }
     refreshScroll = () => {
       const limit = panel.scrollHeight - panel.clientHeight;
       more.hidden = limit <= 1 || grid.inert;
@@ -17888,17 +17904,17 @@ function installShell(look, ops) {
     const change = (name, value, active, update, icon, feedback=true) => button(name, (trusted) => {
       undo = void 0;
       update(trusted);
-      render2(next, name);
+      navigate("REFRESH", name);
     }, active, value, icon, feedback);
     function audioChoice(){
       button(ops.read().cueSounds==="on"?"Mute":"Unmute",trusted=>{
         ops.audio(trusted);
-        render2(next);
+        navigate("REFRESH");
       },undefined,undefined,"volume-xmark",false);
     }
     function applyHands(label, value, forceVisual=false) {
       undo=void 0;
-      void p7ChangeAppearance(value,forceVisual).then(()=>{ if (page===next) render2(next,label); });
+      void p7ChangeAppearance(value,forceVisual).then(()=>{ if (page===next) navigate("REFRESH",label); });
     }
     function p13TutorialFigure(surface){
       const box=document.createElement("figure");box.className="gm-cover";box.id="tutorial-"+surface;
@@ -17916,9 +17932,9 @@ function installShell(look, ops) {
     }
     switch (page) {
       case "Menu": {
-        open("Controls","Controls","gauge");
-        open("Camera & view","View","eye");
-        open("More settings","More settings","gear");
+        link("Controls","controls","gauge");
+        link("Camera & view","view","eye");
+        link("More settings","more","gear");
         change("Wrist labels",p1Prefs.wristLabels?"On":"Off",p1Prefs.wristLabels,()=>{
           p1Prefs.wristLabels=!p1Prefs.wristLabels;
           document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
@@ -17939,20 +17955,12 @@ function installShell(look, ops) {
           control.id="device-full";
           control.removeAttribute("data-dwell");
         }
-        if(p1Prefs.menuLayout!=="Quick")open("Appearance","Appearance","palette");
-        if(p1Prefs.menuLayout==="Advanced")open("Apps","Apps","table-cells-large");
-        open("Help","Help","circle-question");
+        if(p1Prefs.menuLayout!=="Quick")link("Appearance","appearance","palette");
+        if(p1Prefs.menuLayout==="Advanced")link("Apps","apps","table-cells-large");
+        link("Help","help","circle-question");
         if(p1Prefs.menuLayout!=="Quick")audioChoice();
-        if(!ops.cameraOn()){
-          const restart=button("Tap to turn on", (trusted) => {
-          if(!trusted)return;
-          render2("");
-          bar.invoke("camera", trusted);
-          },void 0,void 0,"eye");
-          restart.removeAttribute("data-dwell");
-        }
         if (ops.paused()) button("Play", (trusted) => {
-          render2("");
+          navigate("CLOSE");
           bar.invoke("interactions", trusted);
         },void 0,void 0,"play");
         break;
@@ -17963,7 +17971,7 @@ function installShell(look, ops) {
             if(p1Prefs.menuLayout!==mode){
               p1Prefs.menuLayout=mode;saveP1Prefs();
             }
-            render2("Menu");
+            navigate("HOME");
           },mode===p1Prefs.menuLayout,detail,"gear");
           choice.dataset.profile="";
         }
@@ -17971,13 +17979,13 @@ function installShell(look, ops) {
         break;
       }
       case "More settings":{
-        button("Menu layout",()=>render2("Menu layout"),undefined,p1Prefs.menuLayout,"gear");
+        link("Menu layout","layout","gear",p1Prefs.menuLayout);
         if(p1Prefs.menuLayout==="Quick"){
-          open("Appearance","Appearance","palette");
+          link("Appearance","appearance","palette");
           audioChoice();
         }
-        if(p1Prefs.menuLayout!=="Advanced")open("Apps","Apps","table-cells-large");
-        const credits=button("Credits & notices",()=>showCredits(),undefined,undefined,"file");
+        if(p1Prefs.menuLayout!=="Advanced")link("Apps","apps","table-cells-large");
+        const credits=link("Credits & notices","credits","file");
         credits.id="menu-credits";
         credits.dataset.next="";
         break;
@@ -17991,14 +17999,14 @@ function installShell(look, ops) {
         change("Early recognition",p1Prefs.earlyRecognition?"On":"Off",p1Prefs.earlyRecognition,()=>{
           p1Prefs.earlyRecognition=!p1Prefs.earlyRecognition;applyControlProfile();
         },"gauge");
-        open("Dwell", "Dwell time", "gauge");
+        link("Dwell","dwell", "gauge");
         button("Reset profile",()=>{
           undo=void 0;
           p1Prefs.profile=profileChoices.selected;
           p1Prefs.earlyRecognition=true;
           delete p1Prefs.cursorOverride;
           applyControlProfile();
-          render2(next,"Reset profile");
+          navigate("REFRESH","Reset profile");
         },undefined,undefined,"rotate-left");
         const early=ops.read().gestureLeadMs;
         note(cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (set in Camera & view)":"")+(early?" · "+early+" ms lookahead":" · Early recognition off"));
@@ -18011,7 +18019,7 @@ case "View": {
             if(view===id)return;
             look.pip=id==="pip"?"show":"hide";
             ops.apply({...ops.read(),view:id},trusted);
-            render2(next,title);
+            navigate("REFRESH",title);
           },view===id,undefined,"eye");
         }
         const area=look.activeZone;
@@ -18027,18 +18035,22 @@ case "View": {
             look.activeZone={size,x:.5,y:.5};
             document.documentElement.dataset.activeZone=zoneKey(look.activeZone);
             undo=undefined;
-            render2(next,name);
+            navigate("REFRESH",name);
           },area.size===size&&centered,undefined,size===1?"expand":"compress");
           sizes.append(entry);
         }
         grid.prepend(sizes);
-        if(view==="mirror")sizes.before(open("Mirror strength","Mirror strength","eye"));
-        if(ops.cameraOn() && touchSession?.quality)sizes.before(open("Camera quality","Camera quality","video-camera"));
+        const strength=link("Mirror strength","strength","eye");
+        strength.toggleAttribute("disabled",view!=="mirror");
+        sizes.before(strength);
+        sizes.before(link("Camera quality","quality","video-camera"));
         const qualityButton=grid.querySelector('[data-do="Camera quality"]');
-        if(qualityButton)qualityButton.id="camera-quality";
+        qualityButton.id="camera-quality";
+        qualityButton.toggleAttribute("disabled",!on || !touchSession?.quality);
 
-        sizes.after(open("Tracking","Tracking","gauge"));
-        change("Cursor lead",p1Prefs.cursorOverride?cursorName(hoverMode):"Auto · "+cursorName(hoverMode),!!p1Prefs.cursorOverride,()=>{
+        const trackingChoice=link("Tracking","tracking","gauge");
+        sizes.after(trackingChoice);
+        const leadChoice=change("Cursor lead",p1Prefs.cursorOverride?cursorName(hoverMode):"Auto · "+cursorName(hoverMode),!!p1Prefs.cursorOverride,()=>{
           const nextMode=cursorModes[cursorModes.indexOf(p1Prefs.cursorOverride)+1];
           if(nextMode)p1Prefs.cursorOverride=nextMode;
           else delete p1Prefs.cursorOverride;
@@ -18046,20 +18058,22 @@ case "View": {
         },"gauge");
         for(const [id,title] of [[true,"Cursor + hand"],[false,"Cursor only"]]){
           button(title,()=>{
-            setZoneHands(id);render2(next,title);
+            setZoneHands(id);navigate("REFRESH",title);
           },zoneHands===id,undefined,"hand");
         }
-        if(view==="pip")open("Move preview","Move preview","grip-lines");
+        if(view==="pip")link("Move preview","preview","grip-lines");
 
-        open("Move toolbar","Move toolbar","grip-lines");
-        if(ops.cameraOn())button("Switch camera",(trusted,owner)=>{render2("");bar.invoke("rotate",trusted,"tool",owner);},undefined,undefined,"rotate-left");
-        note(view==="none"?"Picture hidden. Tracking stays on. Choose Camera off in Menu to stop.":view==="pip"?"Drag the camera window after closing the menu.":"Tracking sets one area for both hands.");
+        link("Move toolbar","toolbar","grip-lines");
+        const switcher=button("Switch camera",(trusted,owner)=>{navigate("CLOSE");bar.invoke("rotate",trusted,"tool",owner);},undefined,undefined,"rotate-left");
+        switcher.toggleAttribute("disabled",!on);
+        trackingChoice.after(leadChoice);
+        note(!on?"Start the camera to switch inputs or adjust quality.":view==="none"?"Picture hidden. Tracking stays on. Choose Stop camera in Menu to stop.":view==="pip"?"Drag the camera window after closing the menu.":"Tracking sets one area for both hands.");
         break;
       }
 
       case "Apps":
-        open("Drawing","Drawing","gear");
-        open("Switch apps","Switch apps","table-cells-large");
+        link("Drawing","drawing","gear");
+        link("Switch apps","switchApps","table-cells-large");
         break;
 case "Camera quality": {
         const quality=touchSession?.quality;
@@ -18070,7 +18084,7 @@ case "Camera quality": {
           entry.id="quality-"+key;
           choices.push([key,entry]);
         }
-        const help=open("Quality help","Quality help","circle-question");
+        const help=link("Quality help","qualityHelp","circle-question");
         help.id="quality-help";
         const info=document.createElement("div");
         info.className="quality-stats";
@@ -18136,18 +18150,18 @@ case "Camera quality": {
         for(const text of [
           "Hold your palm open to turn one hand on. Point to draw. Open to lift.",
           "Point at a button to select it, or hold still over it. Use touch for Tap only buttons.",
-          "Hold a fist to turn one hand off. Camera off stops both hands."
+          "Hold a fist to turn one hand off. Stop camera turns both hands off."
         ]){
           const line=document.createElement("p");line.textContent=text;help.append(line);
         }
         panel.insertBefore(help,grid);
         if(ops.cameraOn()&&touchSession&&!ops.paused())button("Replay tutorial",()=>{
-          render2("");
+          navigate("CLOSE");
           gmBegin(true,true);
         },undefined,undefined,"play");
         if(!tutorialSaved)note("Settings unavailable. This choice lasts only in this tab.");
-        open("About","About","circle-question");
-        open("Trailer","Trailer","play");
+        link("About","about","circle-question");
+        link("Trailer","trailer","play");
         change("Skip tutorial on this device", p1Prefs.skip_tutorial_on_device ? "On" : "Off", p1Prefs.skip_tutorial_on_device, () => {
           setTutorialSkip(!p1Prefs.skip_tutorial_on_device);
         },"check");
@@ -18158,15 +18172,15 @@ case "Camera quality": {
       case "Hands":
         if (!p7Appearance) {note("Hand appearance is unavailable. The current look was kept.");break;}
         const bySide=shellLook.cursorColors==="anatomical";
-        button("Cursor colors",()=>{shellLook.cursorColors=bySide?"order":"anatomical";render2("Hands","Cursor colors");},undefined,bySide?"Left / right":"First / second","palette");
-        open(bySide?"Left color":"First color","Left color","eyedropper");
-        open(bySide?"Right color":"Second color","Right color","eyedropper");
-        open("Skin","Hand skin","palette");
+        button("Cursor colors",()=>{shellLook.cursorColors=bySide?"order":"anatomical";navigate("REFRESH","Cursor colors");},undefined,bySide?"Left / right":"First / second","palette");
+        link(bySide?"Left color":"First color","left","eyedropper");
+        link(bySide?"Right color":"Second color","right","eyedropper");
+        link("Skin","skin","palette");
         button("Wireframe",()=>applyHands("Wireframe",{...p7Appearance,wireframe:!p7WireShown()},true),
           p7WireShown(),p7WireShown()?"On":"Off","grip-lines");
         if (touchSession?.profileControls) {
           const controls=touchSession.profileControls;
-          button("Session profiles",()=>{controls.toggle();render2("Hands","Session profiles");},
+          button("Session profiles",()=>{controls.toggle();navigate("REFRESH","Session profiles");},
             controls.enabled(),controls.enabled()?"On":"Off","grip-lines");
           note(controls.status());
         }
@@ -18184,8 +18198,8 @@ case "Camera quality": {
         if (!p7Appearance) break;
         const side=page==="Left color"?"Left":"Right";
         const color=p7Appearance.colors[side];
-        const custom=side==="Left"?"Custom left":"Custom right";
-        open("Custom color",custom,"eyedropper");
+        const custom=side==="Left"?"customLeft":"customRight";
+        link("Custom color",custom,"eyedropper");
         for (const swatch of p7Model.swatches) {
           const row=button(swatch.label,()=>colorChange(side,swatch.color,swatch.label),
             color===swatch.color.toUpperCase(),void 0,"circle");
@@ -18239,7 +18253,7 @@ case "Camera quality": {
           button(label, () => {
             undo = void 0;
             look.dwellMs = ms;
-            render2(next, label);
+            navigate("REFRESH", label);
           }, look.dwellMs === ms);
         }
         break;
@@ -18254,11 +18268,11 @@ case "Camera quality": {
               remembered.preview = side === "left" || side === "right" ? { ...pos, x: sides[side].x } : { ...pos, y: sides[side].y };
               priority = "preview";
               savePlacement();
-              render2(next, label);
+              navigate("REFRESH", label);
             } else {
               commitPill(sides[side]);
               orient(true);
-              render2("");
+              navigate("CLOSE");
             }
           }, page === "Move toolbar" ? look.dock === side : void 0);
         }
@@ -18368,11 +18382,11 @@ case "Mirror strength": {
       }
 
       case "Appearance":
-        open("Hands","Hands","palette");
+        link("Hands","hands","palette");
         change("Sound", ops.read().cueSounds === "on" ? "On" : "Off", ops.read().cueSounds === "on", (trusted) => {
           ops.audio(trusted);
         }, "volume-xmark", false);
-        open("Finishes", "Finishes", "palette");
+        link("Finishes","finishes", "palette");
         break;
       case "Finishes":
         for (const [field, label] of [["menu", "Menu finish"], ["toolbar", "Toolbar finish"]]) {
@@ -18400,7 +18414,7 @@ case "Mirror strength": {
           const row = button(label, trusted => {
             if (running || busy || profile === current) return;
             ops.apply({...ops.read(),inputProfile:profile},trusted);
-            render2(next,label);
+            navigate("REFRESH",label);
           },profile === current,void 0,"gear");
           row.disabled = running || busy;
         }
@@ -18412,7 +18426,7 @@ case "Mirror strength": {
           button(label, (trusted) => {
             undo = void 0;
             if (ops.read().tester !== id) ops.apply({ ...ops.read(), tester: id }, trusted);
-            render2("");
+            navigate("CLOSE");
           }, ops.read().tester === id);
         }
         note("Save before switching apps or resetting. Undo restores settings, not app content.");
@@ -18426,7 +18440,7 @@ case "Mirror strength": {
       let asking = false;
       const reset = button(label, () => {
         if (asking) {
-          render2(group, label);
+          navigate("REFRESH", label);
           return;
         }
         asking = true;
@@ -18451,7 +18465,7 @@ case "Mirror strength": {
           undo = void 0;
           restore(scope, prior.saved, trusted);
         } else return;
-        render2(group, asking ? "Undo" : label);
+        navigate("REFRESH", asking ? "Undo" : label);
       },void 0,void 0,"rotate-left");
       commit.toggleAttribute("disabled", undo?.group !== scope);
       pair.append(reset, commit);
@@ -18463,11 +18477,22 @@ case "Mirror strength": {
       note("Reset everything switches apps. Save your work first. Undo restores settings only.");
     }
     decorateMenu(panel);
+    if(page==="View"){
+      for(const [caption,labels] of [["Camera picture",["Full mirror","Window","Hidden"]],["Pointer",["Cursor + hand","Cursor only"]]]){
+        const choices=labels.map(label=>grid.querySelector('[data-do="'+label+'"]'));
+        if(!choices.every(Boolean))continue;
+        const group=document.createElement("div");
+        group.className="visual-choices grid";
+        group.setAttribute("role","group");group.setAttribute("aria-label",caption);
+        choices[0].before(group);
+        group.append(...choices);
+      }
+    }
     panel.scrollTop = 0;
     place();
     const focusTargets=Array.from(panel.querySelectorAll("wa-button:not([disabled])"));
     const opposite=focus?.endsWith(" less")?focus.replace(/ less$/," more"):focus?.endsWith(" more")?focus.replace(/ more$/," less"):null;
-    const target=focusTargets.find(b=>b.dataset.do===focus)??focusTargets.find(b=>b.dataset.do===opposite)??close;
+    const target=focus==="@camera"?slot:focusTargets.find(b=>returnRoute&&b.dataset.routeTarget===returnRoute)??focusTargets.find(b=>b.dataset.do===focus)??focusTargets.find(b=>b.dataset.do===opposite)??close;
     requestAnimationFrame(() => {
       if (target.isConnected && !target.closest("[hidden],[inert]")) {
         target.focus({ preventScroll: true });
@@ -18485,29 +18510,29 @@ case "Mirror strength": {
   const toggle = (target, audible = "tool", owner) => {
     if (!live || drag) return;
     queueMicrotask(() => {
-      if (live && !drag && ops.idle(owner)) ops.accepted(() => render2(target), audible);
+      if (live && !drag && ops.idle(owner)) ops.accepted(() => navigate(target), audible);
     });
   };
-  shade.addEventListener("click", () => toggle(""));
+  shade.addEventListener("click", () => toggle("CLOSE"));
   mini.addEventListener("click", (e) => {
     if (!a30Primary(e,mini) || mini.hidden) return;
     const held = a30DwellTargets.has(mini);
-    if (!suppressMini || held || !e.detail) toggle("Move preview", held ? "dwell" : "tool",a30DwellTargets.get(mini));
+    if (!suppressMini || held || !e.detail) toggle("PREVIEW", held ? "dwell" : "tool",a30DwellTargets.get(mini));
   });
   grip.addEventListener("click", (e) => {
     if (!a30Primary(e, grip) && cfg.inputProfile !== "legacy") return;
     const dwell = a30DwellTargets.has(grip);
-    if (!suppressGrip || dwell || !e.detail) toggle("Move toolbar", dwell ? "dwell" : "tool",a30DwellTargets.get(grip));
+    if (!suppressGrip || dwell || !e.detail) toggle("TOOLBAR", dwell ? "dwell" : "tool",a30DwellTargets.get(grip));
   });
   grip.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    if (!e.repeat && e.key === "Enter") toggle("Move toolbar");
+    if (!e.repeat && e.key === "Enter") toggle("TOOLBAR");
   });
   grip.addEventListener("keyup", (e) => {
     if (e.key === " ") {
       e.preventDefault();
-      toggle("Move toolbar");
+      toggle("TOOLBAR");
     }
   });
   function moveGrip(point4) {
@@ -18516,7 +18541,7 @@ case "Mirror strength": {
   function pickup(x, y) {
     if (!live || drag || document.hidden || !ops.idle() || !ops.cameraOn()) return false;
     const r = pill.getBoundingClientRect();
-    if (page) render2("");
+    if (page) navigate("CLOSE");
     const restore2 = [node("app"), pill, mini, ...Array.from(document.querySelectorAll("#lab > :not(#dock)"))].filter((el) => !el.inert);
     carrying = { manual, vertical, offset: { x: x - r.left, y: y - r.top }, restore: restore2 };
     drag = { target: grip, original: { ...look } };
@@ -18630,7 +18655,7 @@ case "Mirror strength": {
     e.preventDefault();
     if (carrying) finishCarry("cancel");
     else if (drag) interrupt();
-    else render2("");
+    else navigate("CLOSE");
   });
   mini.addEventListener("keydown", (e) => {
     if (!live || drag || !e.key.startsWith("Arrow")) return;
@@ -18647,7 +18672,7 @@ case "Mirror strength": {
     live = false;
     resume.hidden = notice2.hidden = true;
     interrupt();
-    render2("");
+    navigate("CLOSE");
     aspect = 0;
     shownPreview = void 0;
   }
@@ -18665,6 +18690,17 @@ case "Mirror strength": {
     place: () => place(true),
     update(visible) {
       const sizeChanged = bar.update();
+      if(visible&&page&&shownPhase!==cameraPhase()){
+        const y=panel.scrollTop;
+        const focus=panel.contains(document.activeElement)&&document.activeElement.id!=="menu-camera"?document.activeElement.dataset.do:null;
+        navigate("REFRESH",focus||"@camera");
+        // Preserve the subpage offset through custom-element updates and focus restoration.
+        const slot=panel.querySelector("#menu-camera");
+        const restore=()=>{if(slot?.isConnected){panel.scrollTop=shownPhase==="retry"?0:y;refreshScroll?.();}};
+        restore();
+        requestAnimationFrame(restore);
+        refreshScroll?.();
+      }
       if (visible === live) {
         if (sizeChanged) place();
         return;
@@ -19957,7 +19993,288 @@ function q1ReserveNative(event) {
 lab.addEventListener("pointerdown", q1ReserveNative, true);
 lab.addEventListener("click", q1ReserveNative, true);
 var paused = false;
-var cameraStopped = false;
+// Camera controls reuse the same bundled XState as the hand actors.
+// Only an accepted transition can issue a command. No permission prompts on entry.
+// BEGIN typed-menu
+"use strict";
+function menuCameraMetadata() {
+    const video = "video-camera-fill", idle = "video-camera-slash-fill";
+    return {
+        stopped: { label: "Start camera", description: "Camera off. Tap or press Enter to start.", icon: idle, name: "Start camera" },
+        pending: { label: "Cancel", description: "Camera starting. Tap or press Enter to cancel.", icon: idle, name: "Cancel camera start" },
+        active: { label: "Stop camera", description: "Camera on. Hand gestures ask for confirmation.", icon: video, name: "Stop camera" },
+        retry: { label: "Retry", description: "Camera off. Tap or press Enter to retry.", icon: idle, name: "Retry camera" }
+    };
+}
+// Slugs are machine identities. Captions remain compatible with the board's display code.
+const menuPages = {
+    closed: "", menu: "Menu", more: "More settings", layout: "Menu layout", credits: "Credits & notices",
+    view: "View", quality: "Camera quality", qualityHelp: "Quality help", toolbar: "Move toolbar", preview: "Move preview",
+    tracking: "Tracking", strength: "Mirror strength", controls: "Controls", dwell: "Dwell time",
+    appearance: "Appearance", finishes: "Finishes", hands: "Hands", skin: "Hand skin",
+    left: "Left color", right: "Right color", customLeft: "Custom left", customRight: "Custom right",
+    apps: "Apps", drawing: "Drawing", switchApps: "Switch apps", help: "Help", about: "About", trailer: "Trailer"
+};
+const menuLinks = {
+    menu: ["view", "controls", "more", "help", "apps", "appearance"],
+    more: ["layout", "credits", "appearance", "apps"],
+    view: ["quality", "toolbar", "preview", "tracking", "strength"], quality: ["qualityHelp"],
+    controls: ["dwell"], appearance: ["finishes", "hands"], hands: ["skin", "left", "right"],
+    left: ["customLeft"], right: ["customRight"], apps: ["drawing", "switchApps"], help: ["about", "trailer"]
+};
+const menuParents = {
+    more: "menu", layout: "more", credits: "more", view: "menu", quality: "view", qualityHelp: "quality",
+    toolbar: "view", preview: "view", tracking: "view", strength: "view", controls: "menu", dwell: "controls",
+    finishes: "appearance", hands: "appearance", skin: "hands", left: "hands", right: "hands",
+    customLeft: "left", customRight: "right", drawing: "apps", switchApps: "apps", help: "menu", about: "help", trailer: "help"
+};
+function isMenuEdge(value) {
+    if (!Object.hasOwn(menuLinks, value.from))
+        return false;
+    return menuLinks[value.from].some(dest => dest === value.to);
+}
+function createMenuNavigation() {
+    const routes = Object.keys(menuPages);
+    function stateFor(route) {
+        if (route === "closed")
+            return { on: { OPEN: "menu", TOOLBAR: "toolbar", PREVIEW: "preview" } };
+        const destinations = Object.hasOwn(menuLinks, route) ? menuLinks[route] : [];
+        const on = {
+            CLOSE: "closed",
+            REFRESH: { actions: "refresh" },
+            GO: destinations.map(to => ({
+                target: to,
+                guard: ({ event }) => event.type === "GO" && event.from === route && event.to === to,
+                ...(to === "appearance" || to === "apps" ? { actions: "rememberOrigin" } : {})
+            })),
+            ...(route === "layout" ? { HOME: "menu" } : {}),
+            ...(route === "menu" ? {} : { BACK: route === "apps" || route === "appearance"
+                    ? [{ target: "more", guard: ({ context }) => context.origin === "more" }, { target: "menu" }]
+                    : menuParents[route] })
+        };
+        return { on };
+    }
+    const states = Object.fromEntries(routes.map(route => [route, stateFor(route)]));
+    const machine = createMachine({
+        id: "menuNavigation", initial: "closed", types: {},
+        context: { origin: "menu" }, states
+    }, {
+        actions: {
+            rememberOrigin: assign({ origin: ({ event }) => event.type === "GO" && event.from === "more" ? "more" : "menu" }),
+            refresh: () => { }
+        }
+    });
+    const actor = createActor(machine).start();
+    function read() {
+        const value = actor.getSnapshot().value;
+        if (typeof value !== "string" || !Object.hasOwn(menuPages, value))
+            throw new Error("Unknown menu route");
+        const route = value;
+        return { route, page: menuPages[route] };
+    }
+    function send(event) {
+        const before = actor.getSnapshot();
+        if (before.status !== "active" || !before.can(event))
+            return null;
+        actor.send(event);
+        if (actor.getSnapshot() === before && event.type !== "REFRESH")
+            return null;
+        return read();
+    }
+    function go(to) {
+        const event = { type: "GO", from: read().route, to };
+        return isMenuEdge(event) ? send(event) : null;
+    }
+    return { actor, machine, read, send, go };
+}
+function createControlInteractions() {
+    const controls = {
+        HIT: { target: "dwelling", actions: "measure", guard: "validHit" },
+        BOARD: { target: "board", actions: "dropHold", guard: "freeBoard" },
+        CANCEL: { target: "idle", actions: "dropHold" },
+        LIFT: { actions: "unown" }
+    };
+    const machine = createMachine({
+        id: "controlInteraction", initial: "idle",
+        types: {},
+        context: { hold: null, pressOwned: false },
+        states: {
+            idle: { on: controls },
+            dwelling: {
+                on: { ...controls, FREEZE: { target: "frozen", actions: "freeze" } },
+                always: { guard: "complete", target: "consumed", actions: "dropHold" }
+            },
+            frozen: { on: { ...controls, FREEZE: { actions: "freeze" } } },
+            consumed: { on: controls },
+            board: { on: { END_BOARD: "idle" } }
+        }
+    }, {
+        guards: {
+            validHit: ({ event }) => event.type === "HIT" && event.eligible && event.ms > 0 && Number.isFinite(event.ms),
+            complete: ({ context }) => context.hold?.fraction === 1,
+            freeBoard: ({ event, context }) => event.type === "BOARD" && event.eligible && !event.reserved && !context.pressOwned
+        },
+        actions: {
+            measure: assign(({ event, context, self }) => {
+                if (event.type !== "HIT")
+                    throw new Error("Expected an observed control");
+                const { target, shell, t, x, y, ms, slop } = event;
+                const control = shell || event.receiver === true;
+                const previous = context.hold;
+                const keep = previous && previous.target === target && previous.ms === ms &&
+                    (control || Math.hypot(x - previous.x, y - previous.y) <= slop);
+                const hold = keep ? { ...previous } : { target, shell, x, y, ms, started: t, seen: t, edge: false, fraction: 0, chimed: false };
+                if (keep && self.getSnapshot().matches("frozen"))
+                    hold.started += t - hold.seen;
+                hold.seen = t;
+                hold.edge = false;
+                hold.fraction = control && event.press && !context.pressOwned ? 1 : Math.min(1, Math.max(0, (t - hold.started) / ms));
+                hold.chimed = hold.fraction >= .5;
+                return { hold, pressOwned: context.pressOwned || (hold.fraction === 1 && control && event.point) };
+            }),
+            freeze: assign(({ context, event }) => {
+                if (!context.hold || event.type !== "FREEZE")
+                    throw new Error("Missing control to freeze");
+                const edge = event.held ? (event.press ? event.t : context.hold.edge) : false;
+                return { hold: { ...context.hold, edge } };
+            }),
+            dropHold: assign({ hold: () => null }),
+            unown: assign({ pressOwned: () => false })
+        }
+    });
+    const start = () => createActor(machine).start();
+    const sessions = new Map();
+    function send(id, event) {
+        let session = sessions.get(id);
+        if (!session) {
+            if (event.type !== "HIT" && event.type !== "BOARD")
+                return;
+            session = start();
+            sessions.set(id, session);
+        }
+        const before = session.getSnapshot();
+        session.send(event);
+        const next = session.getSnapshot();
+        if (next.matches("idle") && !next.context.pressOwned) {
+            session.stop();
+            sessions.delete(id);
+        }
+        return next !== before && next.status === "active" ? next : undefined;
+    }
+    function read(id) { return sessions.get(id)?.getSnapshot(); }
+    function current(id) {
+        const s = read(id);
+        return s?.context.hold ? { ...s.context.hold, frozen: s.matches("frozen") } : undefined;
+    }
+    function* entries() {
+        for (const id of sessions.keys()) {
+            const hold = current(id);
+            if (hold)
+                yield [id, hold];
+        }
+    }
+    return {
+        machine, read, current, entries,
+        hit(id, event) {
+            const before = current(id);
+            const after = send(id, event);
+            if (!after)
+                return;
+            if (after.matches("consumed"))
+                return "activate";
+            if (!before?.chimed && after.context.hold?.chimed)
+                return "halfway";
+            return undefined;
+        },
+        prune(guards) {
+            for (const [id, session] of sessions) {
+                const s = session.getSnapshot();
+                if (s.matches("consumed") && !s.context.pressOwned && !guards.has(id)) {
+                    session.stop();
+                    sessions.delete(id);
+                }
+            }
+        },
+        freeze(id, t, held, press) { send(id, { type: "FREEZE", t, held, press }); },
+        cancel(id) { if (read(id)?.context.hold)
+            send(id, { type: "CANCEL" }); },
+        clear() { for (const id of sessions.keys())
+            if (read(id)?.context.hold)
+                send(id, { type: "CANCEL" }); },
+        owns(id) { return read(id)?.context.pressOwned === true; },
+        *owners() { for (const [id, s] of sessions)
+            if (s.getSnapshot().context.pressOwned)
+                yield id; },
+        lift(id) { send(id, { type: "LIFT" }); },
+        board(id, eligible, reserved) {
+            return send(id, { type: "BOARD", eligible, reserved })?.matches("board") === true;
+        },
+        endBoard(id) { send(id, { type: "END_BOARD" }); },
+        reset() { for (const session of sessions.values())
+            session.stop(); sessions.clear(); }
+    };
+}
+// END typed-menu
+function createCameraControl(){
+  const {stopped,pending,active,retry}=menuCameraMetadata();
+  const resetBoard=assign({board:({event})=>!!event.board});
+  const keepBoard=assign({board:()=>true});
+  const trusted=({event})=>event.trusted===true;
+  const choose={target:"choosing",guard:trusted,actions:"choose"};
+  const begin={target:"starting",guard:trusted,actions:"start"};
+  const cancel={target:"off",guard:trusted,actions:[keepBoard,"stop"]};
+  let command;
+  const machine=createMachine({
+    id:"cameraControl",initial:"off",context:{board:false},
+    on:{RESET:{target:".off",actions:resetBoard}},
+    states:{
+      off:{meta:stopped,on:{PRESS:choose,BEGIN:begin}},
+      retry:{meta:retry,
+        tags:"problem",on:{PRESS:choose,BEGIN:begin}},
+      choosing:{meta:pending,tags:"busy",on:{
+        PRESS:cancel,BEGIN:{target:"starting",actions:"start"},
+        DECLINE:{target:"off"},FAIL:{target:"retry"}
+      }},
+      starting:{meta:pending,tags:"busy",on:{
+        PRESS:cancel,READY:{target:"on",actions:[keepBoard,"publish"]},FAIL:{target:"retry"}
+      }},
+      on:{meta:active,tags:["live","hand"],on:{
+        PRESS:[{target:"off",guard:({event})=>event.direct===true&&event.trusted===true,actions:"stop"},
+          {target:"confirming",actions:"ask"}],
+        BEGIN:{target:"starting",guard:({event})=>event.reconfigure===true,actions:"start"}
+      }},
+      confirming:{meta:active,tags:"live",on:{
+        CONFIRM:{target:"off",actions:"stop"},DECLINE:{target:"on"}
+      }}
+    }
+  },{actions:{
+    choose:()=>{command="choose"},start:()=>{command="start"},publish:()=>{command="publish"},
+    stop:()=>{command="stop"},ask:()=>{command="ask"}
+  }});
+  const actor=createActor(machine).start();
+  const read=()=>actor.getSnapshot();
+  function send(event,expected=read()){
+    if(expected!==read()||expected.status!=="active")return;
+    command=undefined;
+    actor.send(event);
+    if(read()!==expected&&read().status==="active")return command;
+  }
+  function presentation(snapshot){
+    const meta=snapshot.getMeta()["cameraControl."+snapshot.value];
+    return {...meta,phase:snapshot.value,on:snapshot.hasTag("live"),failed:snapshot.hasTag("problem"),hand:snapshot.hasTag("hand")};
+  }
+  return {read,send,presentation,observe(fn){fn(read());return actor.subscribe(fn)}};
+}
+
+const cameraControl=createCameraControl();
+// Legacy readers of the capture flags receive projections, never authority.
+var cameraStopped, running, busy;
+cameraControl.observe(snapshot=>{
+  running=snapshot.hasTag("live");
+  busy=snapshot.hasTag("busy");
+  cameraStopped=snapshot.context.board&&!running;
+});
+
 var rotating = false;
 var receiverDocument = null;
 function q10RecordFrame(sourceFrame,cursors,deliveryActive) {
@@ -20023,8 +20340,7 @@ var video = null;
 var lastVideoTime = -1;
 var lastVideoFrame = -Infinity;
 var openedAt = -Infinity;
-var busy = false;
-var running = false;
+
 var sceneError = "";
 var error = "";
 var resumingCamera = false;
@@ -20152,6 +20468,14 @@ function watchNative(doc,contacts){
     else delete lab.dataset.appContact;
   };
   const pencil=()=>cfg.tester==="excalidraw" && !!doc.querySelector('input[data-testid="toolbar-freedraw"]:checked');
+  if(inBoard)listen(win,"click",e=>{
+    if(!e.isTrusted || e.button!==0 || !e.detail || doc!==receiverDocument ||
+       manualBusy() || delivery.hasContact?.() || !running || paused || gmRun?.live)return;
+    const r=iframe.getBoundingClientRect();
+    const x=r.left+e.clientX*r.width/win.innerWidth, y=r.top+e.clientY*r.height/win.innerHeight;
+    const target=targetFor(document.elementFromPoint(x,y),iframe,cfg,intro,x,y);
+    if(target?.contains(e.target))dwell.manualChoice(target);
+  });
   // Pointerup normally reaches stock through the window bubble phase.
   // If the edge was swallowed en route, touchend or explicit capture loss
   // can prove release. Keep at most one fallback per solo Pencil stroke.
@@ -20565,8 +20889,8 @@ function gmFinish(success=false){
  }
  iframe.focus()
 }
-function gmBegin(live,replay=false){
- if(gmRun||gmStage||busy||document.hidden||(running&&!replay))return
+function gmBegin(live,replay=false,permit){
+ if(gmRun||gmStage||(busy&&!(live&&!replay&&permit===cameraControl.read()&&permit.matches("starting")))||document.hidden||(running&&!replay))return
  if(replay){
    if(!live||!running||!touchSession||paused||delivery.hasContact?.())return
    touchSession.changeZone()
@@ -20713,7 +21037,7 @@ function practice(step, returnId) {
     {
       name: role.lease.enabled && fist ? "Fist" : "Finish",
       art: role.lease.enabled && fist ? "./ui/ivory-fist.png" : "",
-      text: role.lease.enabled && role.disarm ? holdLabel(role.disarm) + (role.lease.scope === "hand" ? " to disarm this hand." : " to disarm the screen.") : "Use Camera off to finish."
+      text: role.lease.enabled && role.disarm ? holdLabel(role.disarm) + (role.lease.scope === "hand" ? " to disarm this hand." : " to disarm the screen.") : "Use Stop camera to finish."
     }
   ];
   cues.splice(2, 0, { name: "Palm", art: "./ui/ivory-open.png", text: "Open your hand to lift." });
@@ -21100,52 +21424,61 @@ function confirmCameraOff(attempt) {
     });
   });
 }
-async function toggleCamera(trusted,direct=false) {
-  if (busy || rotating || !intro.hidden || document.hidden) return;
-  if (!running && !(cameraStopped && trusted)) return;
-  const attempt = launched;
-  rotating = true;
+async function toggleCamera(trusted,direct=false,snapshot=cameraControl.read()) {
+  if(rotating || !intro.hidden || document.hidden || tabAway)return;
+  const attempt=launched;
+  const command=cameraControl.send({type:"PRESS",trusted,direct},snapshot);
+  if(!command)return;
+  const grant=cameraControl.read();
+  const valid=()=>attempt===launched && grant===cameraControl.read() && !document.hidden && !tabAway;
+  const stop=()=>{
+    stop2("camera-off");
+    cameraStatus.reset();
+    error="";
+    render();
+    if(element("panel").hidden)element("menu").focus({preventScroll:true});
+  };
+  if(command==="stop"){stop();return;}
   dwell.clear();
   try {
-    if (running) {
-      if (!(direct && trusted) && !await confirmCameraOff(attempt) || attempt !== launched || !running || document.hidden) return;
-      stop2("camera-off");
-      cameraStatus.reset();
-      render();
-      const button = document.getElementById("pill-camera");
-      (button && !button.hidden ? button : element("menu")).focus({ preventScroll: true });
-    } else {
-      unlockAudio();
-      if (cfg.clip) {
-        void launch("replay");
-        return;
-      }
-      const selection = await chooseCamera(attempt, false, true, false, true);
-      if (selection && attempt === launched && cameraStopped && !document.hidden) {
-        void launch("settings", selection);
-      }
+    if(command==="ask"){
+      rotating=true;
+      const confirmed=await confirmCameraOff(attempt);
+      if(valid() && cameraControl.send({type:confirmed?"CONFIRM":"DECLINE"},grant)==="stop")stop();
+      return;
     }
-  } catch (e) {
-    if (attempt === launched) {
+    if(command!=="choose")return;
+    unlockAudio();
+    render();
+    if(tabTicket && (p1ModelExhausted||document.documentElement.dataset.p1Expired)){
+      cameraControl.send({type:"FAIL"},grant);return;
+    }
+    const selection=tabTicket?.choice ?? (cfg.clip?{}:await chooseCamera(attempt,false,true,false,true));
+    if(!valid())return;
+    if(!selection){cameraControl.send({type:"DECLINE"},grant);return;}
+    void launch(cfg.clip?"replay":"settings",selection,false,false,grant);
+  } catch(e){
+    if(valid()){
       cancelChoice?.();
-      notice.textContent = "Camera controls unavailable. " + message(e);
-      notice.hidden = false;
+      error=message(e);
+      cameraControl.send({type:command==="ask"?"DECLINE":"FAIL"},grant);
     }
   } finally {
-    if (attempt === launched) {
-      rotating = false;
+    if(attempt===launched){
+      rotating=false;
       dwell.clear();
+      render();
     }
   }
 }
+
 function stop2(reason) {
   if (reason !== "pagehide" && reason !== "restart" && reason !== "start-error") tabTicket = null;
   if (reason === "stop" || reason === "camera-off") tabChoice = null;
   gmClearExit();
   launched++;
   cancelChoice?.();
-  cameraStopped = reason === "camera-off";
-  rotating = busy = resumingCamera = cameraFree = false;
+  rotating = resumingCamera = cameraFree = false;
   audio.stop();
   menu.close();
   clearNative();dwell.dispose();
@@ -21159,7 +21492,10 @@ function stop2(reason) {
   pointer?.destroy();
   pointer = null;
   video = null;
-  running = false;
+  // Close media and release ink even when the actor cannot respond.
+  if(reason!=="restart"&&reason!=="start-error"){
+    cameraControl.send({type:"RESET",board:reason==="camera-off"||reason==="pagehide"&&(cameraStopped||!!tabTicket)});
+  }
   diagnosticsOpen = false;
   closeIntro();
 }
@@ -21184,22 +21520,31 @@ function mousePointerOptions(view) {
     overscan: view === "mirror" ? cfg.overscan / 100 : 0
   };
 }
-async function launch(trigger, choice, keepReplayTutorialClosed = false) {
-  if (busy || document.hidden || tabAway || trigger === "replay" && !cfg.clip) return;
+async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=false,source=cameraControl.read()) {
+  if(document.hidden||tabAway||trigger==="replay"&&!cfg.clip)return;
+  if(cameraControl.send({type:"BEGIN",trusted:trusted||trigger==="replay"&&!!cfg.clip,reconfigure:trigger==="settings"},source)!=="start"){
+    cameraControl.send({type:"DECLINE"},source);
+    return;
+  }
+  const permit=cameraControl.read();
   if(trigger !== "settings")tabTicket = null;
   const mediaJob=null;
   const heartLive=!gmStage&&trigger==="start"&&!cfg.clip&&cfg.inputProfile==="stock"&&!p1Prefs.skip_tutorial_on_device&&shellLook.easyPractice?.enabled===true;
   const firstStart = trigger === "start" && cfg.touch && !cfg.clip && firstStartAvailable;
   if (firstStart) firstStartAvailable = false;
   stop2("restart");
-  if(heartLive)gmBegin(true);
-  busy = true;
+  if(heartLive)gmBegin(true,false,permit);
   resumingCamera = trigger === "settings";
   const launchId = launched;
+  function publishCamera(){
+    if(document.hidden||tabAway||launchId!==launched||cameraControl.send({type:"READY"},permit)!=="publish")
+      throw new Error("Camera start interrupted.");
+  }
   const readiness = setTimeout(() => {
     if (launchId !== launched || !busy) return;
     error = "Tracking stalled.";
     stop2("start-error");
+    cameraControl.send({type:"FAIL"},permit);
     render();
   }, 30000);
   try {
@@ -21331,7 +21676,7 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
       p1ModelExhausted = false;
       tabChoice = !cfg.clip && selectedCamera ? {...selectedCamera} : null;
       tabTicket = null;
-      running = true;
+      publishCamera();
       progress.value = 3;
       if (showLesson) showIntro(selected);
       waitingForIntro = false;
@@ -21367,18 +21712,18 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
       if (!cfg.clip) cameraStatus.fail(problem);
       throw new Error(problem);
     }
-    running = true;
+    publishCamera();
     progress.value = 3;
   } catch (e) {
     if (launchId !== launched) return;
     error = message(e);
     if(gmRun?.live)gmFinish(false);
     stop2("start-error");
+    cameraControl.send({type:"FAIL"},permit);
     a38Play("error");
   } finally {
     clearTimeout(readiness);
     if (launchId === launched) {
-      busy = false;
       resumingCamera = false;
     }
     render();
@@ -21458,7 +21803,7 @@ function render() {
   const startProblem = /Camera access was denied/i.test(error) ? "Camera access was denied. Open this site\u2019s permissions beside the address, set Camera to Allow, then press Retry." : error;
   if (startError.textContent !== startProblem) startError.textContent = startProblem;
   startError.hidden = !startProblem;
-  syncTabCamera(startProblem, sheetOpen || diagnosticsOpen);
+  syncTabCamera(startProblem, sheetOpen || diagnosticsOpen || !element("panel").hidden);
   start.hidden = resumingCamera;
   start.toggleAttribute("disabled", busy || p1ModelExhausted || !!document.documentElement.dataset.p1Expired);
   const launchLabel = startProblem ? "Retry" : "Start camera";
@@ -21710,8 +22055,9 @@ element("sound-toggle").addEventListener("click", (event) => {
 start.addEventListener("click", (event) => {
   if (!event.isTrusted || event.button !== 0) return;
   if (!running) unlockAudio();
+  const source=cameraControl.read();
   queueMicrotask(() => {
-    if (!running) void launch(cfg.clip ? "replay" : "start");
+    if (!running) void launch(cfg.clip ? "replay" : "start",undefined,false,event.isTrusted,source);
   });
 });
 // A ticket only exists for an interrupted live camera in this document.
@@ -21735,10 +22081,9 @@ function syncTabCamera(problem, covered){
 function suspendForTab(){
   if(tabAway)return;
   tabAway=true;
-  const wasStopped=cameraStopped, wasFree=cameraFree;
+  const wasFree=cameraFree;
   if(cfg.touch && !cfg.clip && running && tabChoice)tabTicket={choice:{...tabChoice}};
   stop2("pagehide");
-  cameraStopped=wasStopped || !!tabTicket;
   cameraFree=wasFree;
   if(gmRun?.live)gmFinish(false);
   needFreshPalm=false;
@@ -21753,7 +22098,7 @@ element("tab-resume").addEventListener("click",event=>{
   if(!event.isTrusted||event.button!==0||!tabTicket||running||busy||rotating||tabAway||document.hidden||
      element("tab-camera").hidden||element("tab-resume").disabled||manualBusy())return;
   unlockAudio();
-  void launch("settings",tabTicket.choice);
+  void launch("settings",tabTicket.choice,false,event.isTrusted);
 });
 element("tab-dismiss").addEventListener("click",event=>{
   if(!event.isTrusted||event.button!==0||!tabTicket||tabAway||document.hidden)return;
@@ -21791,7 +22136,7 @@ function startInputLab(createPointer) {
   if (document.documentElement.dataset.p1Queued && !document.hidden) {
     delete document.documentElement.dataset.p1Queued;
     if (cfg.clip) void launch("replay");
-    else void launch("start");
+    else void launch("start",undefined,false,true); // trusted boot click queued by host.html
   }
 }
 

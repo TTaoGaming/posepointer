@@ -810,3 +810,88 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #heart-coach #easy-actions #heart-never>span{text-align:left}
 #heart-coach #easy-actions #heart-stop>span{text-align:center}
 
+
+/* One board menu. Keep its toolbar at the same origin through paging and capture changes. */
+body.hand-board #lab #panel[data-polished] {
+ transform:translateX(-50%)!important;box-sizing:border-box;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+ border-radius:24px;box-shadow:0 14px 42px #12213c24,0 2px 6px #14213a12;
+ scrollbar-width:none
+}
+body.hand-board #lab #panel[data-polished]:not(.ink){
+ --pm-bg:#f3f5fa;--pm-ink:#18202c;--pm-sub:#4b5667;--pm-glyph:#42536e;
+ --pm-tile:#ffffffeb;--pm-line:#1b36500f;--pm-muted:#e8edf4;
+ background:#f3f5faef!important;border:1px solid #d5dbe6;
+ backdrop-filter:blur(22px) saturate(140%)
+}
+#lab #panel[data-polished] header{
+ display:grid;grid-template-columns:minmax(44px,1fr) 44px 116px 44px;
+ gap:5px;align-items:center;padding:2px 0 9px;background:var(--pm-bg)
+}
+#lab #panel[data-polished] header:has(#menu-camera)::before{display:none}
+#lab #panel[data-polished] header #heading{grid-area:2/1/3/-1;font-weight:650}
+#lab #panel[data-polished][data-page=Menu] header #heading{grid-area:1/1/2/2;font-size:18px}
+#lab #panel[data-polished] header wa-button[data-do]{grid-area:1/2/2/3;width:44px;height:44px;border-radius:22px}
+#lab #panel[data-polished] header wa-button[data-do=Back]{grid-column:1;justify-self:start;width:min(86px,100%)}
+#lab #panel[data-polished] header wa-button[data-do=Close]{grid-column:4}
+#lab #panel[data-polished] header wa-button[data-do=Close] wa-icon{display:inline-flex}
+#lab #panel[data-polished] header wa-button[data-do=Close]::part(label){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#lab #panel[data-polished] header wa-button[data-do]::part(base){padding:0;justify-content:center;min-height:44px;height:44px;gap:4px;border-radius:22px}
+#lab #panel[data-polished] header #menu-camera[data-state]{grid-area:1/3/2/4;width:100%;margin:0}
+#lab #panel[data-polished] header #menu-camera[data-state]::part(base){width:100%;min-width:0;padding:0 4px;gap:7px}
+#lab #panel[data-polished] header #menu-camera:not([data-hand])::part(base){
+ background:var(--pm-tile);color:var(--pm-ink);border-color:var(--pm-line)
+}
+#lab #panel[data-polished] header #menu-camera:is([data-state=off],[data-state=retry])::part(base){
+ background:#075dcc;color:white;border-color:transparent
+}
+#lab #panel[data-polished] header #menu-camera wa-icon{display:inline-flex;color:inherit;font-size:18px}
+#lab #panel[data-polished]:not(.ink) header #menu-camera[data-state=on] wa-icon{color:#11744f}
+#lab #panel[data-polished] header #menu-camera :is(b,small){display:block;line-height:1.18;text-align:left;color:inherit}
+#lab #panel[data-polished] header #menu-camera small{font-size:11px;font-weight:500;white-space:nowrap}
+#lab #panel[data-polished] wa-button:focus-visible::part(base){outline:2px solid #126ade;outline-offset:1px}
+#lab #panel[data-polished] #camera-retry-note{margin:0 0 8px;padding:10px 12px;font:500 14px/1.35 system-ui;background:#fff1d8;color:#703b05;border-radius:14px;overflow-wrap:anywhere}
+#lab #panel[data-polished] .grid.visual-choices{grid-column:1/-1;background:var(--pm-muted);border-radius:16px;padding:3px;gap:3px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#lab #panel[data-polished] .grid.visual-choices:has(:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+#lab #panel[data-polished] .grid.visual-choices>wa-button[data-do]{grid-column:auto}
+#lab #panel[data-polished] .grid.visual-choices wa-button wa-icon{display:none}
+#lab #panel[data-polished] .grid.visual-choices wa-button::part(base){padding:4px 6px;min-height:44px}
+#lab #panel[data-polished] .grid.visual-choices wa-button b{font-size:13px;text-align:center;line-height:1.14}
+#lab #panel[data-polished] .grid.visual-choices wa-button:not([data-hand])[aria-pressed=false]::part(base){background:transparent;border-color:transparent;box-shadow:none}
+#lab #panel[data-polished] .grid.visual-choices wa-button[aria-pressed=true] span::after{display:none}
+@container(max-width:305px){
+ #lab #panel[data-polished] header{gap:3px;grid-template-columns:minmax(44px,1fr) 44px 106px 44px}
+ #lab #panel[data-polished] header wa-button[data-do=Back]::part(label){position:absolute;width:1px;clip-path:inset(50%)}
+ #lab #panel[data-polished][data-page=Menu] header #heading{font-size:15px;padding:0}
+}
+@container(max-width:254px){
+ #lab #panel[data-polished] header{grid-template-columns:46px minmax(0,1fr) 44px;gap:2px}
+ #lab #panel[data-polished] header #menu-camera[data-state]{grid-column:1/3}
+ #lab #panel[data-polished] header wa-button[data-do=Close]{grid-column:3}
+ #lab #panel[data-polished] header wa-button[data-do=Back]{grid-area:2/1/3/2}
+ #lab #panel[data-polished] header wa-button:is([data-do=Scroll],[data-do=Top]){grid-area:2/3/3/4}
+ #lab #panel[data-polished] header #heading,#lab #panel[data-polished][data-page=Menu] header #heading{grid-area:2/2/3/3;font-size:12px;line-height:1.1}
+ #lab #panel[data-polished] .grid.visual-choices,#lab #panel[data-polished] .grid.visual-choices:has(:nth-child(3)){grid-template-columns:1fr}
+}
+
+#lab #panel[data-polished] header wa-button[data-do=Close]:not([data-hand])::part(base){background:var(--pm-muted);color:var(--pm-ink);border-color:transparent}
+#lab #panel[data-polished] header #menu-camera[data-state]::part(base){gap:4px;padding-inline:3px}
+#lab #panel[data-polished] header #menu-camera[data-state] b{font-weight:600;letter-spacing:-.3px;font-size:13px}
+#lab #panel[data-polished] header #menu-camera[data-state] wa-icon{font-size:16px}
+#lab #panel[data-polished] header wa-button[data-do]:focus-within::part(base){outline:2px solid #176ad2;outline-offset:1px}
+#lab #panel[data-polished] .grid wa-button[disabled]{opacity:.62}
+@container(max-width:305px){
+ #lab #panel[data-polished] header #menu-camera[data-state] b{font-size:12px}
+}
+@container(max-width:180px){
+ #lab #panel[data-polished] header #menu-camera[data-state] b{white-space:normal}
+}
+
+/* A two-wide choice group counts as one DOM child. The last pair shares a row. */
+#lab #panel[data-polished][data-page=View] > .grid > wa-button:last-child:nth-child(odd){grid-column:auto}
+#lab #panel[data-polished][data-page=View] > .grid > .visual-choices + wa-button:nth-last-child(3){grid-column:1/-1}
+
+/* Own the top padding inside the sticky header so scrolling cannot consume it. */
+body.hand-board #lab #panel[data-polished]{padding-top:0!important;overflow-anchor:none}
+#lab #panel[data-polished] header{top:0!important;margin-top:0!important;padding-top:calc(var(--pm-pad) + 2px)}
+
