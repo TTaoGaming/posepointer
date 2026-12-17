@@ -420,11 +420,12 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
   object-fit: cover; pointer-events: none; transform: scaleX(-1);
 }
 #touch-picture[data-camera-direct="true"] > video { transform: none; }
-#touch-picture[data-camera-ready="true"][data-view="mirror"] { opacity: 1; }
-/* Read mirror strength from its parent without copying the camera into the canvas.
-   The board opacity is set on the receiver when live video is ready. */
+/* One camera layer above the opaque receiver. Hand, cursor and shell stay independent. */
+#touch-picture[data-camera-ready="true"][data-view="mirror"] {
+  z-index:2; opacity:var(--mirror-strength,.2);
+}
 #touch-picture[data-camera-ready="true"][data-view="pip"] {
-  opacity: var(--mirror-strength, 1); z-index: 2147483644; border-radius: 12px;
+  opacity: 1; z-index: 2147483644; border-radius: 12px;
 }
 
 /* Keep the panel geometry, active receiver and Web Awesome hit areas in one place. */
@@ -574,3 +575,238 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #lab #panel[data-page=Tracking] wa-button:has(wa-icon[name="grip-lines"])>span::before{
   content:var(--spatial) / "";font:600 19px/1 "Segoe UI Symbol",system-ui;flex:none
 }
+
+/* A single camera and gesture configuration serves every menu layout. */
+#lab #panel[data-polished] .menu-presets{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;
+  border-radius:17px;background:var(--pm-muted);margin:0 0 10px;
+}
+#lab #panel[data-polished] .menu-presets wa-button{min-width:0;min-height:44px;border-radius:13px}
+#lab #panel[data-polished] .menu-presets wa-button wa-icon,
+#lab #panel[data-polished] #menu-credits wa-icon{display:none}
+#lab #panel[data-polished] .menu-presets wa-button::part(base),
+#lab #panel[data-polished] #menu-credits::part(base){
+  min-height:44px;min-width:0;gap:0;box-shadow:none;border-color:transparent;
+  background:none;color:var(--pm-ink);padding:6px 2px;justify-content:center;
+}
+#lab #panel[data-polished] .menu-presets wa-button[aria-pressed=true]::part(base){
+  background:#344860;color:#fff;box-shadow:0 2px 5px #0b22381f;
+}
+#lab #panel[data-polished] .menu-presets wa-button b,
+#lab #panel[data-polished] #menu-credits b{text-align:center;line-height:1.2;font-size:14px}
+#lab #panel[data-polished] #menu-credits{margin:6px auto 0;width:100%;border-radius:13px}
+#lab #panel[data-polished] #menu-credits::part(base){color:var(--pm-glyph)}
+#lab #panel[data-polished] .menu-presets wa-button[data-hand]::part(base),
+#lab #panel[data-polished] #menu-credits[data-hand]::part(base){
+ background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e;
+}
+@media (hover:hover){
+ #lab #panel[data-polished] .menu-presets wa-button:hover::part(base),
+ #lab #panel[data-polished] #menu-credits:hover::part(base){
+  background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e;
+ }
+}
+#lab #panel[data-polished] .frame-actions{grid-column:1/-1}
+#lab #panel[data-polished] .grid.frame-actions wa-button::part(base){padding-inline:10px 23px}
+#lab #panel[data-polished] .grid.frame-actions wa-button wa-icon{display:none}
+#lab #panel[data-polished] .grid.frame-actions wa-button b{font-size:14px}
+#lab #panel[data-polished][data-page="Menu"]{--pm-unit:52px}
+@container(max-width:320px){
+ #lab #panel[data-polished] .menu-presets wa-button b{font-size:13px}
+ #lab #panel[data-polished] .grid.frame-actions wa-button b{font-size:13px}
+}
+@container(max-width:272px){
+ #lab #panel[data-polished] .menu-presets{grid-template-columns:1fr}
+ #lab #panel[data-polished] .grid{grid-template-columns:1fr}
+}
+@media(max-height:500px){
+ #lab #panel[data-polished][data-page="Menu"]{--pm-unit:44px;--pm-gap:5px}
+ #lab #panel[data-polished] .menu-presets{margin-bottom:6px}
+ #lab #panel[data-polished] #menu-credits{margin-top:4px}
+}
+
+/* The constrained menu temporarily occupies the reachable toolbar space. */
+#lab #dock[data-camera-panel] #pill,
+#lab #dock[data-camera-panel] #pill *{visibility:hidden!important;pointer-events:none!important}
+#lab #panel .notice-links{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#lab #panel .notice-links a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;color:var(--pm-glyph)}
+#lab #panel[data-page="Credits & notices"] .note{text-align:left;line-height:1.5}
+#lab #panel[data-polished] .grid[hidden]{display:none}
+
+/* A single row of three 44px controls needs 136px of content width. */
+@container (max-width:250px) {
+  #lab #panel[data-polished] header {
+    flex-wrap:wrap;
+    column-gap:2px;
+    row-gap:3px;
+    justify-content:space-between;
+    padding:2px 0 5px;
+  }
+  #lab #panel[data-polished] header #heading {
+    flex:0 0 100%;
+    order:-2;
+    box-sizing:border-box;
+    margin:0;
+    padding-inline:3px;
+    font-size:14px;
+    line-height:17px;
+  }
+  #lab #panel[data-polished] header wa-button {
+    box-sizing:border-box;
+    flex:0 0 44px;
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    margin:0;
+    border-radius:14px;
+  }
+  #lab #panel[data-polished] header wa-button[data-do]::part(base) {
+    box-sizing:border-box;
+    min-width:44px;
+    min-height:44px;
+    width:44px;
+    height:44px;
+    padding:0;
+    gap:0;
+    justify-content:center;
+  }
+  #lab #panel[data-polished] header wa-button[data-do=Close] wa-icon {
+    display:inline-flex;
+    margin:0;
+    font-size:18px;
+  }
+  #lab #panel[data-polished] header wa-button[data-do=Close]::part(label) {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+}
+
+/* Shared native range and gesture controls. */
+#lab #panel[data-polished] .range-steps {
+ display:grid; grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);
+ grid-column:1/-1; gap:6px; align-items:center;
+}
+#lab #panel[data-polished] .range-steps wa-button{
+ min-width:44px;min-height:48px;grid-column:auto;
+}
+#lab #panel[data-polished] .range-steps wa-button wa-icon{display:none}
+#lab #panel[data-polished] .range-steps wa-button::part(base){
+ padding:0;min-height:48px;justify-content:center;background:var(--pm-tile);
+ border:1px solid var(--pm-line);color:var(--pm-ink)
+}
+#lab #panel[data-polished] .range-steps wa-button[data-hand]::part(base){
+ background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e
+}
+#lab #panel[data-polished] .range-steps wa-button b{font-size:24px;text-align:center;line-height:1}
+#lab #panel[data-polished] .range-steps output{font-size:19px;min-width:4.75ch;font-variant-numeric:tabular-nums;font-weight:650;text-align:center}
+#lab #panel #mirror-strength{grid-column:1/-1;min-height:44px;min-width:0;width:100%;margin:0;accent-color:var(--pm-blue)}
+#lab #panel #zone-size{min-height:44px}
+@container(max-width:190px){
+ #lab #panel[data-polished] .range-steps{gap:2px}
+ #lab #panel[data-polished] .range-steps output{font-size:15px}
+ #lab #panel .zone-options{grid-template-columns:1fr}
+}
+#lab #sheet #choices .range wa-button::part(base){min-height:46px;min-width:46px}
+
+#lab #panel .quality-stats{font:500 14px/1.45 system-ui;padding:9px 11px;border-radius:14px;background:var(--pm-muted);color:var(--pm-ink);margin-top:10px}
+#lab #panel .quality-stats p{margin:0;overflow-wrap:anywhere}
+#lab #panel #quality-message:not(:empty){margin-top:6px;font-weight:650}
+#lab #panel[data-page="Quality help"] .note{text-align:left;line-height:1.45}
+
+/* Stable title and reach. The stop button never lives inside the scrolling grid. */
+#lab #panel[data-polished]{overflow-anchor:none;scroll-behavior:auto}
+#lab #panel[data-polished] header{
+  flex-wrap:wrap;gap:5px;justify-content:space-between;padding:2px 0 8px;
+  align-items:center;box-sizing:border-box
+}
+#lab #panel[data-polished] header #heading{
+  font-size:17px;line-height:22px;height:24px;overflow:hidden;
+  white-space:nowrap;text-overflow:ellipsis;letter-spacing:-.2px;
+  order:-3;flex:0 0 100%;margin:0;box-sizing:border-box;padding:1px 4px
+}
+#lab #panel[data-polished][data-page=Menu] header #heading{flex:1 1 0;font-size:20px}
+#lab #panel[data-polished] header[data-cue] #heading::after{padding:3px 6px}
+#lab #panel[data-polished][data-page=Menu] header[data-cue] #heading::after{display:none}
+#lab #panel[data-polished] header wa-button[data-do=Back]::part(label),
+#lab #panel[data-polished] header #menu-camera::part(label){
+  position:static;clip-path:none;width:auto;height:auto;overflow:visible;flex:none
+}
+#lab #panel[data-polished] header wa-button[data-do=Back]::part(base){padding-inline:7px}
+#lab #panel[data-polished] header #menu-camera{margin-left:auto;flex:0 0 auto;width:auto}
+#lab #panel[data-polished] header #menu-camera::part(base){
+  width:auto;min-width:92px;justify-content:center;padding-inline:8px;
+  background:#fff0ee;color:#8e2520;border:1px solid #eac3bf
+}
+#lab #panel[data-polished] header #menu-camera:is(:hover,[data-hand])::part(base){
+  background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e
+}
+#lab #panel[data-polished] header #menu-camera wa-icon{display:none}
+#lab #panel[data-polished] header #menu-camera b{font-size:13px;white-space:nowrap}
+#lab #panel[data-polished] .gesture-help{font-size:14px;line-height:1.36;color:var(--pm-ink);padding-inline:4px}
+#lab #panel[data-polished] .gesture-help p{margin:0 0 9px}
+#lab #panel[data-polished][data-page="Menu layout"] .grid wa-button small{display:block}
+#lab #panel[data-polished] .grid #menu-credits{grid-column:1/-1;margin:0}
+#lab #panel[data-polished] .grid #menu-credits::part(base){padding-inline:24px}
+#lab #panel[data-polished] header wa-button:is([data-do=Scroll],[data-do=Top]){width:44px}
+@container(max-width:315px){
+  #lab #panel[data-polished] header{gap:3px}
+  #lab #panel[data-polished] header wa-button[data-do=Close]{width:44px}
+  #lab #panel[data-polished] header wa-button[data-do=Close] wa-icon{display:inline-flex}
+  #lab #panel[data-polished] header wa-button[data-do=Close]::part(label){
+    position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden
+  }
+  #lab #panel[data-polished] header wa-button[data-do=Back]::part(base){padding-inline:4px;gap:2px}
+  #lab #panel[data-polished] header wa-button[data-do=Back] b{font-size:13px}
+}
+@container(max-width:250px){
+  #lab #panel[data-polished] header{column-gap:2px;row-gap:3px;padding:1px 0 4px}
+  #lab #panel[data-polished] header #heading,
+  #lab #panel[data-polished][data-page=Menu] header #heading{order:-3;flex:1 1 0;font-size:13px;white-space:normal;height:auto;max-height:42px;line-height:14px;padding-inline:0;overflow-wrap:anywhere}
+  #lab #panel[data-polished] header #menu-camera{order:-2;flex:0 0 90px}
+  #lab #panel[data-polished] header #menu-camera::part(base){width:90px;min-width:90px;padding-inline:2px}
+  #lab #panel[data-polished] header wa-button[data-do=Back]::part(label){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #lab #panel[data-polished] header #heading::after{display:none}
+  #lab #panel[data-polished] header:has(#menu-camera)::before{order:-1;content:"";flex:0 0 100%;height:0}
+}
+@media(max-height:500px){
+ #lab #panel[data-polished]{--pm-pad:7px;--pm-gap:5px;--pm-unit:44px}
+ #lab #panel[data-polished] .grid wa-button::part(base){padding-block:5px}
+ #lab #panel[data-polished] header{padding-block:1px 5px}
+}
+
+
+#heart-coach #easy-actions{
+ display:grid;grid-template-columns:minmax(0,1.5fr) minmax(46px,.68fr) minmax(0,1fr);gap:6px
+}
+#heart-coach #easy-actions button{
+ position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+ min-height:48px;min-width:44px;border-radius:12px;padding:5px;line-height:1.12;
+ font:600 13px/1.16 system-ui;pointer-events:auto;cursor:pointer;touch-action:manipulation
+}
+#heart-coach #easy-actions button[hidden],#heart-coach #heart-pref-note[hidden]{display:none}
+#heart-coach #heart-never{
+ gap:5px;text-align:left;background:white;border:1px solid #94adbe;color:#153853
+}
+#heart-never::before{content:"";box-sizing:border-box;flex:0 0 17px;height:17px;border-radius:5px;border:1.5px solid currentColor;display:grid;place-items:center;font:bold 14px/1 system-ui}
+#heart-coach #heart-never[aria-checked=true]{background:#165b54;color:white;border-color:#165b54}
+#heart-never[aria-checked=true]::before{content:"✓" / ""}
+#heart-coach #easy-actions button[data-hand]{background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e}
+#heart-coach #easy-actions button[data-hand=hold]::after{content:"";position:absolute;left:7px;right:7px;bottom:2px;height:3px;background:#006a59;transform:scaleX(var(--hold-progress,0));transform-origin:left;border-radius:4px}
+#heart-coach #easy-actions button:focus-visible{outline:3px solid #116ce0;outline-offset:1px}
+#heart-coach #heart-pref-note{font-size:13px;color:#75400a}
+@media(max-height:460px){
+ body #heart-coach:not([hidden]){width:min(292px,calc(100vw - 12px))}
+}
+@media(max-height:260px){
+ body #heart-coach:not([hidden]){max-height:calc(100dvh - 12px);overflow:auto;pointer-events:auto}
+ #heart-coach #easy-actions{position:sticky;bottom:0;background:#fff}
+}
+
+#heart-coach #easy-actions button>span{min-width:0;white-space:normal;line-height:1.15;overflow-wrap:normal;text-wrap:balance;pointer-events:none}
+#heart-coach #easy-actions #heart-never>span{text-align:left}
+#heart-coach #easy-actions #heart-stop>span{text-align:center}
+

@@ -3,8 +3,8 @@ const BASE = new URL(self.registration.scope);
 const workerDir = new URL('./', self.location.href);
 if (BASE.href !== workerDir.href) throw new Error('Unexpected PosePointer scope');
 const OWN = 'posepointer-static-v1::' + encodeURIComponent(BASE.href) + '::';
-const LIST_DIGEST = '2258302bbf4ee343a5bfaa08e7bdd870a0b1385dbb58dae3b7d2a91219d40e3a';
-const CACHE = OWN + '0fad303b074138e91da0999816ca348838e429655e1268e06b1c6c2048945808';
+const LIST_DIGEST = '60cfc79b61446a3ad1daf87a4a755f2ba03a62ec85d8fcc4b3f0a51c2f1e9b24';
+const CACHE = OWN + 'a6e97cfd83d272c377232489e09f01d541cdb5ccfab44781f539fda635f0fcd1';
 const OLD_HOST = 'f322ff65af1af1d51d1fbc0cf3fe7b6386f40443b914bfc6fa77c00ac391f9f8';
 const alias=new URL("index.html",BASE);
 const start = new URL('host.html', BASE);
@@ -78,7 +78,10 @@ async function installRead(url, expected) {
 }
 async function prepare() {
   const current = await installRead(inventory, LIST_DIGEST);
-  const map = parse(await current.clone().text());
+  // Finish reading the verified response before its fetch deadline. The
+  // install can outlast that deadline while other assets are being checked.
+  const manifestBytes = await current.arrayBuffer();
+  const map = parse(new TextDecoder().decode(manifestBytes));
   const c = await caches.open(CACHE);
   try {
     const pending = [...map.entries()];
@@ -87,7 +90,7 @@ async function prepare() {
       if (settled.some(v => v.status === 'rejected')) throw new Error('Incomplete offline preparation');
     }
     // Commit last: this is itself an allowlisted successful static GET.
-    await c.put(inventory.href,current);
+    await c.put(inventory.href,new Response(manifestBytes,{headers:{'Content-Type':'application/json; charset=utf-8'}}));
   } catch (error) {
     await caches.delete(CACHE);
     throw error;
@@ -107,7 +110,7 @@ async function navigation(wanted, event) {
       const prior = await request(start, AbortSignal.timeout(1700));
       if (prior.status !== 200 || prior.url !== start.href || prior.redirected || prior.type === 'opaque') throw new Error('Start unavailable');
       const actual = await digest(await prior.clone().arrayBuffer());
-      if (validStatic(start, '58c9c30bb7671274d125b3b4803e60fd6784445db7554bdf50b1ea003513618d', actual)) {
+      if (validStatic(start, 'bff51bf036c197627697c3150942f91d4b9cce12e57cdc4aff8b6854b7732567', actual)) {
         const c = await caches.open(CACHE);
         // No host refresh into an uncommitted cache; recover using the verified static route.
         if (await c.match(inventory.href)) {

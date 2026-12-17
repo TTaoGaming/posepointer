@@ -511,6 +511,7 @@ function skinInputs({ cursors: cursors2, size }) {
     }
     const a = joints[1].position, b = joints[12].position;
     return [{
+      stretchY:c.stretchY??1,
       hand: { handedness: c.meshSide ?? c.handedness, joints, handSize: Math.hypot(b.x - a.x, b.y - a.y) },
       inactive:!c.armed||c.dwellOff===true, color: !c.armed||c.dwellOff?"#909090":p5ColorFor(shownSide),
       state,
@@ -654,6 +655,7 @@ function restSkeleton(parts) {
   const radius = ends(["radius"]), ulna = ends(["ulna"]);
   J[0] = lerp2(mid(radius[0], ulna[0]), capitate, 0.35);
   const mc1 = ends(["first metacarpal"]), pp1 = ends(["proximal phalanx", "thumb"]), dp1 = ends(["distal phalanx", "thumb"]);
+  J.cmc = [mc1[0]];
   J[1] = mc1[0];
   J[2] = mid(mc1[1], pp1[0]);
   J[3] = mid(pp1[1], dp1[0]);
@@ -662,6 +664,7 @@ function restSkeleton(parts) {
     const mc = ends([f.mc]), pp = ends(["proximal phalanx", `${f.key} finger`]);
     const mp = ends(["middle phalanx", `${f.key} finger`]), dp = ends(["distal phalanx", `${f.key} finger`]);
     const [m, p, d, t] = f.joints;
+    J.cmc.push(mc[0]);
     J[m] = mid(mc[1], pp[0]);
     J[p] = mid(pp[1], mp[0]);
     J[d] = mid(mp[1], dp[0]);
@@ -714,8 +717,62 @@ function pin(M, from, to) {
   M[11] += to[2] - w[2];
   return M;
 }
+// Solve link lengths in source pixel proportions, before any board stretch.
+// Pivots come from this rig's rest mesh and are shared across both transforms.
+function poseChains(rest,H,s,A0,A){
+  const rot=segmentMatrix(SEGMENTS[0],
+    [norm(sub2(rest[9],rest[0])),A0.lat,A0.nrm],
+    [norm(sub2(H[9],H[0])),A.lat,A.nrm],s,1);
+  pin(rot,rest[0],H[0]);
+  const points=H.slice(),roots={};
+  function at(a,b,length,fallback){
+    const v=sub2(b,a),d=len2(v);
+    return add2(a,mul2(d>1e-8?mul2(v,1/d):fallback,length));
+  }
+  for(let finger=0;finger<5;finger++){
+    const start=1+finger*4,end=start+3;
+    const c0=rest.cmc[finger],c=apply(rot,c0);
+    roots[start]=c;
+    let first=start;
+    if(finger===0)points[start]=c;
+    else{
+      const baseDistance=len2(sub2(rest[start],c0))*s;
+      const observed=len2(sub2(H[start],c));
+      const limit=Math.min(baseDistance*1.12,Math.max(baseDistance*.88,observed));
+      points[start]=at(c,H[start],limit,norm(sub2(apply(rot,rest[start]),c)));
+    }
+    const lengths=[],directions=[];
+    let sum=0,observed=0;
+    for(let j=first;j<end;j++){
+      const r=len2(sub2(rest[j+1],rest[j]))*s;
+      const v=sub2(H[j+1],j===first?points[first]:H[j]);
+      lengths[j]=r;sum+=r;observed+=len2(v);
+      directions[j]=len2(v)>1e-8?norm(v):norm(sub2(apply(rot,rest[j+1]),apply(rot,rest[j])));
+    }
+    // One bounded size per finger. Isolated erroneous joints cannot expand
+    // individual links to fit an outlier. Reconcile the end by articulation.
+    const proportion=Math.max(.80,Math.min(1.1,observed/sum));
+    const root=points[first],tip=H[end];
+    for(let j=first;j<end;j++)lengths[j]*=proportion;
+    if(len2(sub2(tip,root))>=sum*proportion){
+      const axis=norm(sub2(tip,root));
+      for(let j=first;j<end;j++)points[j+1]=add2(points[j],mul2(axis,lengths[j]));
+    }else{
+      for(let pass=0;pass<9;pass++){
+        points[end]=tip;
+        for(let j=end-1;j>=first;j--)points[j]=at(points[j+1],points[j],lengths[j],mul2(directions[j],-1));
+        points[first]=root;
+        for(let j=first;j<end;j++)points[j+1]=at(points[j],points[j+1],lengths[j],directions[j]);
+        if(len2(sub2(points[end],tip))<sum*.001)break;
+      }
+    }
+  }
+  return {points,roots};
+}
+
 function solve(rest, live) {
-  const H = live?.hand;
+  const stretchY=live?.stretchY>0?live.stretchY:1;
+  const H=stretchY===1?live?.hand:live?.hand?.map(p=>[p[0],p[1]/stretchY,p[2]]);
   if (!Array.isArray(H) || H.length < 21 || !H.slice(0, 21).every(finite)) return null;
   const s = palmSize(H) / palmSize(rest);
   if (!(s > 1e-6) || !Number.isFinite(s)) return null;
@@ -724,13 +781,16 @@ function solve(rest, live) {
   const elbow = finite(live.elbow) ? live.elbow : null, shoulder = elbow && finite(live.shoulder) ? live.shoulder : null;
   live = { ...live, elbow, shoulder };
   const has = { forearm: !!elbow, upperarm: !!shoulder };
-  const J = { ...H, elbow: live.elbow, shoulder: live.shoulder };
+  const chain=rest.cmc?poseChains(rest,H,s,A0,A):null;
+  const J = { ...(chain?.points??H), elbow: live.elbow, shoulder: live.shoulder };
   SEGMENTS.forEach((seg, i) => {
     let M;
     if (seg.id === "forearm" && !has.forearm || seg.id === "upperarm" && !has.upperarm) {
       M = mats.slice(SEGMENT_INDEX[seg.id === "forearm" ? "palm" : "forearm"] * 12, SEGMENT_INDEX[seg.id === "forearm" ? "palm" : "forearm"] * 12 + 12);
     } else {
-      const a0 = rest[seg.a], b0 = rest[seg.b], a = J[seg.a], b = J[seg.b];
+      const mc=chain && seg.id.startsWith("mc") && seg.a===0;
+      const a0 = mc?rest.cmc[(seg.b-1)/4]:rest[seg.a], b0 = rest[seg.b];
+      const a=mc?chain.roots[seg.b]:J[seg.a],b=seg.id==="palm"?H[9]:J[seg.b];
       const d0 = norm(sub2(b0, a0)), d = norm(sub2(b, a));
       let r0, r;
       if (seg.ref === "arm") {
@@ -746,7 +806,7 @@ function solve(rest, live) {
       }
       const other = seg.ref === "lat" ? "nrm" : "lat";
       const lim = seg.id === "forearm" || seg.id === "upperarm" ? ARM_STRETCH : STRETCH;
-      const k = seg.stretch ? Math.max(lim[0], Math.min(lim[1], len2(sub2(b, a)) / (s * len2(sub2(b0, a0)) || 1))) : 1;
+      const k = mc || seg.stretch ? Math.max(lim[0], Math.min(lim[1], len2(sub2(b, a)) / (s * len2(sub2(b0, a0)) || 1))) : 1;
       M = segmentMatrix(seg, [d0, r0, A0[other]], [d, r, A[other]], s, k);
       const anchor0 = seg.anchor === "a" ? a0 : b0, anchor = seg.anchor === "a" ? a : b;
       M[9] = M[10] = M[11] = 0;
@@ -754,6 +814,9 @@ function solve(rest, live) {
     }
     mats.set(M, i * 12);
   });
+  if(stretchY!==1)for(let o=0;o<mats.length;o+=12){
+    mats[o+3]*=stretchY;mats[o+4]*=stretchY;mats[o+5]*=stretchY;mats[o+10]*=stretchY;
+  }
   return mats.every(Number.isFinite) ? { mats, scale: s, has } : null;
 }
 function segDist(p, a, b) {
@@ -818,7 +881,7 @@ function vertexNormals(pos, idx) {
   }
   return n;
 }
-function skinPart(part, mats, outPos, outNrm) {
+function skinPart(part, mats, outPos, outNrm,stretchY=1) {
   const P = part.positions, N = part.normals, n = P.length / 3;
   for (let i = 0; i < n; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z2 = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
@@ -835,6 +898,7 @@ function skinPart(part, mats, outPos, outNrm) {
       qy += w * (mats[o + 3] * nx + mats[o + 4] * ny + mats[o + 5] * nz);
       qz += w * (mats[o + 6] * nx + mats[o + 7] * ny + mats[o + 8] * nz);
     }
+    qy/=stretchY*stretchY;
     const l = Math.hypot(qx, qy, qz) || 1;
     outPos[i * 3] = px2;
     outPos[i * 3 + 1] = py;
@@ -1226,7 +1290,7 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
         const color = ink(input, t);
         const rig = rigs?.[sides2[i]], data = meshes?.[sides2[i]];
         const tint = new T.Color(look === "bones" ? anatomyMaterialColor(t, input.state, color, variant) : color);
-        const mats = rig ? solve(rig.rest, { hand: OBSERVED.map((j) => {
+        const mats = rig ? solve(rig.rest, { stretchY:input.stretchY, hand: OBSERVED.map((j) => {
           const p = input.hand.joints[j].position;
           return [p.x, p.y, p.z];
         }) }) : null;
@@ -1241,7 +1305,7 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
             m.color.setHex(off?0x969696:motif?0xffffff:0xfff2d7);
           }else m.color=tint;
           const pos = d.mesh.geometry.attributes.position, nrm = d.mesh.geometry.attributes.normal;
-          if (d.part && mats) skinPart(d.part, mats.mats, pos.array, nrm.array);
+          if (d.part && mats) skinPart(d.part, mats.mats, pos.array, nrm.array,input.stretchY);
           else if (data) skinMesh(data, input.hand, pos.array, nrm.array);
           pos.needsUpdate = true;
           nrm.needsUpdate = true;
@@ -2191,12 +2255,18 @@ function createMediaPipeSource({
         const make = async (Cls, path, extra) => {
           try {
             return await create3(Cls, path, extra, delegate);
-          } catch {
+          } catch (error) {
+            alive();
+            if (delegate !== "GPU" || document.hidden || error?.name === "AbortError" ||
+                error?.name === "NotAllowedError" || own2.getVideoTracks()[0]?.readyState !== "live") throw error;
+            const fallback = await create3(Cls, path, extra, "CPU");
             if (Cls === vision.HandLandmarker) activeDelegate = "CPU";
-            return create3(Cls, path, extra, "CPU");
+            return fallback;
           }
         };
         const handOptions = { numHands, minHandDetectionConfidence: minDetection, minHandPresenceConfidence: minPresence, minTrackingConfidence: minTracking };
+        alive();
+        activeDelegate = delegate;
         const hand = await make(vision.HandLandmarker, modelAssetPath, handOptions);
         if (gen !== generation) {
           try {
@@ -12785,12 +12855,55 @@ function createRoleContacts({
   const continuity = /* @__PURE__ */ new Map();
   const notices = /* @__PURE__ */ new Map();
   const schemeAnchor = options.rayLandmark ?? 8;
+// A single delivered Pencil stroke may wait for a fresh Point. Motion
+  // predicts association only. It never supplies the contact coordinates.
+  function strokeCandidate(id,last,projection,t,allowCommit) {
+    const c=contacts.get(id)?.cursor, r=c?.reading;
+    if(!allowCommit || !finishOnLoss || usesFrameGrace || fingertips || !projection.liveGeometry ||
+       t-last.t>Math.min(225,handLostMs*1.5) || t<=last.t ||
+       !last.sideConfirmed || last.suspect || !last.strokeVelocity || last.lastLabel!==last.side ||
+       !c?.armed || c.state!=="down" || !coordinator.isDown(id) || !c.inCrop || c.ignored || c.early ||
+       !r?.raw.commit || r.raw.lift || r.raw.disarm || r.fist || r.stopInk ||
+       !projection.heldStroke?.(c.pointerId))return false;
+    return true;
+  }
+  function strokeMatch(last,next,projection,t,far){
+    if(!next || next.handedness!==last.side || !projection.insideCrop(next.image[8],next.mirrored))return false;
+    const r=handReader(settings)(next);
+    if(!r.raw.commit || r.raw.lift || r.raw.disarm || r.fist || r.stopInk ||
+       r.nativeOpen>=.5 || !r.facing)return false;
+    const aspect=projection.aspect, a=last.hand,b=next.image;
+    const bends=[5,9,13,17].map(k=>[fingerBend(a,k,aspect),fingerBend(b,k,aspect)]);
+    // The outer finger group is redundant. Keep at least two angle
+    // witnesses and require all three fingers to remain visibly curled.
+    if(!bends.every(([x,y],i)=>i?Math.min(x,y)>=44:Math.max(x,y)<=42) ||
+       Math.abs(bends[0][0]-bends[0][1])>25 ||
+       bends.slice(1).filter(([x,y])=>Math.abs(x-y)<=55).length<2)return false;
+    const p=palm(b),q=last.palm,ratio=p.size/q.size;
+    if(!(ratio>=.75 && ratio<=1.33))return false;
+    const dt=t-last.t,v=last.strokeVelocity,dx=p.x-q.x,dy=p.y-q.y;
+    const size=Math.max(q.size,p.size),dist=Math.hypot(dx,dy);
+    if(Math.hypot(b[8].x-a[8].x,(b[8].y-a[8].y)/aspect)>safety.maxContactCameraWidthsPerSecond*dt/1000 ||
+       dist>2*size || ![0,5,8,9,13,17].every(k=>Math.hypot(b[k].x-a[k].x-dx,b[k].y-a[k].y-dy)<=.6*size))return false;
+    // Use the track's last measured palm velocity, with no extrapolation
+    // past 100 ms. Reject unexplained jumps and competing trajectories.
+    const horizon=Math.min(dt,100);
+    const residual=Math.hypot(dx-v.x*horizon,dy-v.y*horizon);
+    return far ? residual<=safety.matchSlackHandSizes*size && residual<dist*.5 :
+      dist<=size || residual<=size && dx*v.x+dy*v.y>0;
+  }
+
   let nextPointerId = 1;
   function allocatePointerId() {
     if (nextPointerId > 2147483646) throw new RangeError("Touch pointer IDs exhausted");
     return nextPointerId++;
   }
-  const deliver = (cursor2, event) => ({ ...event, pointerId: cursor2.pointerId, pointerType: "touch" });
+  const deliver = (cursor2, event) => {
+    // Loss or Stop during a pending lift must finish at the same ink
+    // endpoint as an ordinary release. Keep the observed cursor independent.
+    const end=(event.type==="pointerup"||event.type==="pointercancel")&&cursor2.liftAnchor;
+    return {...event,...(end?{x:end.x,y:end.y}:{}),pointerId:cursor2.pointerId,pointerType:"touch"};
+  };
   function resetSignal(contact) {
     contact.handStage?.reset();
     contact.refinery?.reset();
@@ -12835,7 +12948,17 @@ function createRoleContacts({
     const returnFrameMs = usesFrameGrace ? Math.min(elapsed, clock?.frameMs || elapsed) : void 0;
     const identityElapsed = clock?.hands && hands.length ? Math.min(elapsed, handLostMs) : elapsed;
     clock = { t, identityT: (clock?.identityT ?? t) + identityElapsed, hands: hands.length > 0, frameMs: elapsed };
-    const tracked = identity.update({ t: clock.identityT, hands, labels: hands.map(h=>observed.get(h)?.handedness) }, returnFrameMs, allowMovingReturn);
+    // Only widen a single-hand association that the standard distance gate
+    // would reject despite a coherent, already measured trajectory.
+    let sweepId;
+    if(hands.length===1 && continuity.size===1 && !invalid.size){
+      const [id,last]=continuity.entries().next().value;
+      const p=palm(hands[0]),dt=t-last.t;
+      const gate=safety.matchSlackHandSizes+safety.maxMatchHandSizesPerSecond*dt/1000;
+      if(!last.absent && Math.hypot(p.x-last.palm.x,p.y-last.palm.y)>gate*Math.max(p.size,last.palm.size) &&
+         strokeCandidate(id,last,projection,t,allowCommit) && strokeMatch(last,observed.get(hands[0]),projection,t,true))sweepId=id;
+    }
+    const tracked = identity.update({ t: clock.identityT, hands, labels: hands.map(h=>observed.get(h)?.handedness),sweepId }, returnFrameMs, allowMovingReturn);
     if(tracked.holdPair){
       // One observation is not enough to choose which physical hand crossed.
       // No events, no velocity carry, no new IDs. Wait only for the next
@@ -12914,7 +13037,12 @@ function createRoleContacts({
         }
       }
       last.absent ||= !next;
-      if (!usesFrameGrace && last.absent && t - last.t > handLostMs) retire(id, "lost", !handLease, true);
+      if (!usesFrameGrace && last.absent && t - last.t > handLostMs){
+        const keep=elapsed>0 && elapsed<handLostMs && !invalid.size &&
+          strokeCandidate(id,last,projection,t,allowCommit) &&
+          (!next ? !hands.length : hands.length===1 && strokeMatch(last,next.input,projection,t,false));
+        if(!keep)retire(id,"lost",!handLease,true);
+      }
       else if (next && last.absent && handLease && usesFrameGrace && !coordinator.isDown(id)) {
         coordinator.cut(id, "lost", false);
       }
@@ -12926,7 +13054,7 @@ function createRoleContacts({
       const gate = safety.matchSlackHandSizes + safety.maxMatchHandSizesPerSecond * matchMs / 1e3;
       const outsideGate = distance9 / size > gate;
       const followsMotion = outsideGate && allowMovingReturn && missedFrames === 1 && returnFrameMs !== void 0 && distance9 / size <= safety.matchSlackHandSizes + safety.maxMatchHandSizesPerSecond * elapsed2 / 1e3 && matchesMovingReturn(last.hand, next.input.image, last.velocity, elapsed2, returnFrameMs, safety.matchSlackHandSizes * size);
-      const far = outsideGate && !followsMotion || !matchesHandReturn(last.hand, next.input.image, missedFrames, returnFrameMs, gate * size);
+      const far = id!==sweepId && outsideGate && !followsMotion || !matchesHandReturn(last.hand, next.input.image, missedFrames, returnFrameMs, gate * size);
       const label = next.input.handedness;
       // Before pinning a side, reject an opposing hand only when both palms faced the camera.
       const oppositePalm = handLease && last.sideConfirmed && label && label !== last.side &&
@@ -12961,6 +13089,9 @@ function createRoleContacts({
         t,
         absent: false,
         suspect: false,
+        strokeVelocity: projection.liveGeometry && last && !last.absent && !last.suspect && dt>0 && dt<=handLostMs &&
+          contacts.get(id)?.cursor.state==="down" && last.side===label ?
+          {x:(next.palm.x-last.palm.x)/dt,y:(next.palm.y-last.palm.y)/dt}:undefined,
         lastLabel: label,
         pointerId: last?.pointerId ?? allocatePointerId(),
         ready: last?.ready ?? false,
@@ -13061,7 +13192,24 @@ function createRoleContacts({
         : filter ? void 0 : projection.sourcePoint(tip, mirrored);
       const input = { ...frame3, hands: [hand], handedness: [handedness], [roleDecision]: { ...decision, point: raw } };
       const state = contact.motion.update(input);
-      for (const event of state.events) {
+      // An abrupt measured opening must not drag a remote line from the
+      // last Point while the normal lift confirmation is pending.
+      const seen=decision.reading;
+      if(contact.cursor.state!=="down" || seen?.raw.commit)contact.liftAnchor=undefined;
+      else if(!contact.liftAnchor && seen?.nativeOpen>=.55 &&
+        Math.hypot(state.point.x-contact.cursor.point.x,state.point.y-contact.cursor.point.y)>palm(image).size &&
+        projection.heldStroke?.(contact.cursor.pointerId)){
+        // An opening can precede the full lift gate by one observation.
+        // Apply the existing open-angle boundary to the index and a majority
+        // of the other fingers. A continuing measured Point always wins above.
+        const extended=k=>fingerBend(image,k,projection.aspect)<=39;
+        if(seen.raw.lift || seen.raw.arm ||
+           (!seen.fist && !seen.raw.disarm && extended(5) && [9,13,17].filter(extended).length>=2))
+          contact.liftAnchor=contact.cursor.point;
+      }
+      for (const sample of state.events) {
+        if(contact.liftAnchor && sample.type==="pointermove")continue;
+        const event=contact.liftAnchor?{...sample,x:contact.liftAnchor.x,y:contact.liftAnchor.y}:sample;
         if (event.type === "pointerdown") notices.delete(id);
         if (event.type === "pointercancel") terminal(id, contact.cursor, event);
         else events.push(deliver(contact.cursor, event));
@@ -13091,6 +13239,7 @@ function createRoleContacts({
         seat,
         ...(fingertips && { physicalHand, fingertip }),
         point: state.point,
+        liftAnchor: state.pressed ? contact.liftAnchor : undefined,
         state: state.pressed ? "down" : "open",
         handedness,
         sideConfirmed: last.sideConfirmed,
@@ -13248,7 +13397,7 @@ function createTouchIdentity(limit, unseenMs, safety) {
   const slots = Array.from({ length: limit }, (_, i) => i);
   let frame3 = 0;
   return {
-    update({ t = 0, hands = [], labels = [] } = {}, returnFrameMs, allowMovingReturn = false) {
+    update({ t = 0, hands = [], labels = [], sweepId } = {}, returnFrameMs, allowMovingReturn = false) {
       const previousFrame = frame3++;
       const freed = [];
       for (const [id, track] of tracks) {
@@ -13277,7 +13426,7 @@ function createTouchIdentity(limit, unseenMs, safety) {
         const matchMs = matchElapsedMs(dt, missedFrames, returnFrameMs);
         const gate = safety.matchSlackHandSizes + safety.maxMatchHandSizesPerSecond * matchMs / 1e3;
         const displacement = distance8(detection.centre, track.centre);
-        if (displacement > gate * size && !(allowMovingReturn && missedFrames === 1 && returnFrameMs !== void 0 && displacement <= (safety.matchSlackHandSizes + safety.maxMatchHandSizesPerSecond * dt / 1e3) * size && matchesMovingReturn(
+        if (id!==sweepId && displacement > gate * size && !(allowMovingReturn && missedFrames === 1 && returnFrameMs !== void 0 && displacement <= (safety.matchSlackHandSizes + safety.maxMatchHandSizesPerSecond * dt / 1e3) * size && matchesMovingReturn(
           track.hand,
           detection.hand,
           track.consecutive ? track.velocity : void 0,
@@ -14816,7 +14965,7 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
     const x = event.x * Math.max(1, innerWidth - 1), y = event.y * Math.max(1, innerHeight - 1);
     const over = document.elementFromPoint(x, y);
     // Stock point drives the board, not shell controls or stock-toolbar activation.
-    if (stockTouch() && !held && (manualBusy() || over !== iframe2 || dwell.ownsPoint(id) ||
+    if (stockTouch() && !held && (zoneEditing || manualBusy() || over !== iframe2 || dwell.ownsPoint(id,x,y) ||
         stockDwellExclusion(over, iframe2, x, y))) return null;
     const output = held?.output ?? (chrome.contains(over) ? host : over === iframe2 ? tester : null);
     if (!output || !held && (event.type === "pointerup" || event.type === "pointercancel")) return null;
@@ -14896,7 +15045,10 @@ function createDOMDelivery(createOutput, iframe2, chrome, touchTapSlopPx, tapOnP
     return results;
   }
 
-  return { attach, dispatchFrame, release, hasContact:()=>contacts.size>0, getEpoch:()=>epoch, onRelease:fn=>{onReleased=fn;} };
+  return { attach, dispatchFrame, release, hasContact:()=>contacts.size>0,
+    heldStroke:id=>contacts.size===1 && contacts.get(id)?.output===tester && !!tester && stockTouch() &&
+      !!iframe2.contentDocument?.querySelector('input[data-testid="toolbar-freedraw"]:checked'),
+    getEpoch:()=>epoch, onRelease:fn=>{onReleased=fn;} };
 }
 var defaultDelivery = "dom";
 var deliveryChoices = /* @__PURE__ */ new Map([
@@ -15017,15 +15169,15 @@ function decorateMenu(panel) {
   const grid=panel.querySelector(".grid");
   const get=name=>Array.from(grid.querySelectorAll("wa-button")).find(b=>b.dataset.do===name);
   const submenus={
-    Menu:["Controls","View","Appearance","Apps","Help"], Controls:["Dwell"],
-    View:["Tracking","Move preview","Mirror strength","Move toolbar"],
+    Menu:["Camera & view","Controls","More settings","Appearance","Apps","Help"],"More settings":["Menu layout","Appearance","Apps","Credits & notices"],"Camera quality":["Quality help"], Controls:["Dwell"],
+    View:["Tracking","Camera quality","Move preview","Mirror strength","Move toolbar"],
     Apps:["Drawing","Switch apps"], Appearance:["Hands","Finishes"],
     Help:["About","Trailer"], Hands:["Left color","First color","Right color","Second color","Skin"],
     "Left color":["Custom color"],"Right color":["Custom color"]
   };
   panel.dataset.polished="";
   if(page==="Menu"){
-    for(const name of ["Controls","View","Appearance","Apps","Help","Full screen","Exit full screen","Wrist labels","Mute","Unmute","Camera off","Tap to turn on","Play"]){
+    for(const name of ["Play","Tap to turn on","Camera & view","Controls","Help","More settings","Wrist labels","Full screen","Exit full screen","Appearance","Mute","Unmute","Apps"]){
       const b=get(name);
       if(b)grid.append(b);
     }
@@ -15038,6 +15190,8 @@ function decorateMenu(panel) {
   for(const [name,key] of Object.entries(glyphs)){
     if(isPillIcon("system",key))get(name)?.querySelector("wa-icon")?.setAttribute("name",key);
   }
+  const qualityIcon=get("Camera quality")?.querySelector("wa-icon");
+  if(qualityIcon){qualityIcon.setAttribute("library","phosphor");qualityIcon.setAttribute("name","video-camera-fill")}
   const camera=get("Camera off")||get("Tap to turn on");
   if(camera){
     const symbol=camera.querySelector("wa-icon");
@@ -15061,7 +15215,7 @@ function decorateMenu(panel) {
 }
 let menuFeedbackTarget;
 function menuFeedback({target,remaining,duration,active}={}){
-  const b=target?.closest?.("#menu, #panel wa-button");
+  const b=target?.closest?.("#menu, #grip, #panel wa-button, #heart-coach button");
   const next=b?.isConnected && !b.closest("[hidden],[disabled],[inert],[aria-disabled=true]")?b:null;
   if(menuFeedbackTarget && menuFeedbackTarget!==next){
     menuFeedbackTarget.removeAttribute("data-hand");
@@ -15091,6 +15245,15 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
   const firedAt = new Map();
   const ticked = new Set();
   let last, recent = [], completedThisFrame, reservations=[];
+  // Retain the target only. A cursor never moves toward a button and
+  // confirmation always requires the measured tip on that exact control.
+  const grace=160;
+  const near=(r,x,y)=>r && x>=r.left-12 && x<r.right+12 && y>=r.top-12 && y<r.bottom+12;
+  function retains(state,t,x,y){
+    return state.shell && t-(state.edge||state.seen)<=grace && connected(state.target) &&
+      !state.target.closest?.("[hidden],[disabled],[inert],[aria-disabled=true],[data-tap-only]") &&
+      (x===undefined || near(box(state.target),x,y));
+  }
   function clear() { pending.clear(); ticked.clear(); last = undefined; menuFeedback(); }
   function lock(target,manual=false) {
     if (!target) return;
@@ -15099,7 +15262,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     for (const point of recent) {
       const { x,y } = point;
       if (point.target !== target && !(rect && inside(rect,x,y))) continue;
-      firedAt.set(point.id,{target,manual,shell:manual,prior:point.pose,seen:now(),left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
+      firedAt.set(point.id,{target,x,y,manual,shell:manual,prior:point.pose,seen:now(),left:rect?.left ?? x-slop,right:rect?.right ?? x+slop,
         top:rect?.top ?? y-slop,bottom:rect?.bottom ?? y+slop});
       pending.delete(point.id);
     }
@@ -15117,7 +15280,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         if(!target || target.ownerDocument!==document)continue;
         const r=box(target);if(!r)continue;
         const {left,top,right,bottom}=r;
-        firedAt.set(before.id,{target,manual:true,shell:true,prior:before.pose,seen:t,left,top,right,bottom});
+        firedAt.set(before.id,{target,x:before.x,y:before.y,manual:true,shell:true,prior:before.pose,seen:t,left,top,right,bottom});
         pending.delete(before.id);
       }
       reservations=[];
@@ -15125,6 +15288,16 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     if (inspectFrame) completedThisFrame = undefined;
     for (const [id, guard] of firedAt) {
       const p = targets.find(q => q.id === id);
+      // While a menu rebuilds or scrolls, protect only the successor
+      // under the accepted sample. The previous box may span several
+      // new controls or cut through a single control. Never carry time.
+      if(guard.shell && guard.target?.ownerDocument===document){
+        const replacement=hit(guard.x,guard.y);
+        if(replacement?.ownerDocument===document && connected(replacement)){
+          const r=box(replacement);
+          if(r)Object.assign(guard,{target:replacement,left:r.left,top:r.top,right:r.right,bottom:r.bottom});
+        }
+      }
       // A missed observation does not mean the hand left a replaced button.
       if(!p && t-guard.seen<1000){
         const replacement=targets.find(q=>inside(guard,q.x,q.y));
@@ -15136,6 +15309,16 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         continue;
       }
       if (p) guard.seen=t;
+      // An accepted control may be replaced under the same fingertip.
+      // Only a measured release followed by a new confirmed Point can
+      // shorten this guard. A continuing Point or Palm cannot repeat.
+      if(p && guard.shell && !blocked && p.eligible){
+        if(p.pose==="palm" && !p.engaged)guard.released=true;
+        if(guard.released && p.press){
+          firedAt.delete(id);occupied.delete(guard.target);pending.delete(id);
+          continue;
+        }
+      }
       if(p && guard.manual && !blocked){
         if(p.off)guard.prior=null;
         if(p.eligible && ((p.press && guard.prior!=="point") || p.pose==="palm" && guard.prior!=="palm")){
@@ -15143,44 +15326,73 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
           continue;
         }
       }
+      if(p && guard.shell && !p.target && near(guard,p.x,p.y))continue;
+      if(p && guard.shell && p.target?.ownerDocument===document && p.target!==guard.target){
+        firedAt.delete(id);
+        continue;
+      }
       if (!p || !(p.target === guard.target ||
           p.x >= guard.left && p.x < guard.right && p.y >= guard.top && p.y < guard.bottom)) firedAt.delete(id);
     }
     for (const old of occupied) if (!targets.some(p => p.target === old)) occupied.delete(old);
     for (const old of ticked) if (!targets.some(p => p.target === old && p.eligible)) ticked.delete(old);
     if (blocked || !Number.isFinite(ms) || ms <= 0) { pending.clear(); ticked.clear(); return; }
-    for (const id of pending.keys()) if (!targets.some(p => p.id === id && p.eligible)) pending.delete(id);
+    for (const [id,state] of pending) {
+      const p=targets.find(q=>q.id===id);
+      // An excluded control (e.g. tap-only Full screen) is not an empty gap.
+      // Drop both the dwell credit and any buffered Point when crossing one.
+      const crossed=state.shell && p && !p.target && document.elementFromPoint?.(p.x,p.y)
+        ?.closest?.("#panel wa-button, #menu, #grip, #mini, #zone-map, [data-tap-only], input, button, [role=button]");
+      if(crossed || !retains(state,t,p?.x,p?.y) || state.ms!==ms || occupied.has(state.target) ||
+         firedAt.has(id) || (p && (p.reject || p.target && p.target!==state.target)) ||
+         targets.some(q=>q.id!==id && q.engaged)) {
+        if(state.shell || !p?.eligible)pending.delete(id);
+        continue;
+      }
+      if(!p || !p.eligible || !p.target){
+        state.frozen=true;
+        // A measured Point just across the border can land on return.
+        // Never transfer this edge to a different control or through loss.
+        if(!p?.eligible || !p.point || !p.engaged)state.edge=false;
+        else if(p.press)state.edge=t;
+      }
+    }
     for (const p of targets.sort((a,b) => a.id - b.id)) {
+      const retained=pending.get(p.id);
+      if (retained?.frozen && (!p.eligible || !p.target))continue;
       if (!p.eligible || !p.target || occupied.has(p.target) || firedAt.has(p.id) || !connected(p.target) || hit(p.x,p.y) !== p.target) {
         pending.delete(p.id);
         continue;
       }
-      const shellButton = p.target.ownerDocument===document && p.target.matches("#menu, #panel wa-button[data-dwell], #grip, #mini");
+      const shellButton = p.target.ownerDocument===document && p.target.matches("#menu, #panel wa-button[data-dwell], #grip, #mini, #heart-coach button[data-dwell]");
       // A real measured down over the shell was excluded from the board.
       // Moving onto a button with an already-held Point still takes a full dwell.
-      const press = shellButton && p.press;
+      const press = shellButton && (p.press || (retained?.edge && p.point && p.engaged && !p.owned));
       if((p.owned && !shellButton) || (shellButton && targets.some(q=>q.id!==p.id && q.engaged))){
         pending.delete(p.id); continue;
       }
       let state = pending.get(p.id);
       if (!state || state.target !== p.target || state.ms !== ms || (!shellButton && Math.hypot(p.x-state.x,p.y-state.y) > slop)) {
-        state = {target:p.target,x:p.x,y:p.y,ms,started:t,fraction:0};
+        state = {target:p.target,x:p.x,y:p.y,ms,started:t,fraction:0,shell:shellButton,seen:t};
         pending.set(p.id,state);
       }
+      if(state.frozen)state.started+=t-state.seen;
+      state.seen=t;state.frozen=false;state.edge=false;
       state.fraction = press ? 1 : Math.min(1,(t-state.started)/ms);
       if (state.fraction >= 1) {
         occupied.add(p.target);
         const rect = box(p.target);
         const guard = {target:p.target,shell:shellButton,seen:t,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
           top:rect?.top ?? p.y-slop,bottom:rect?.bottom ?? p.y+slop};
-        for (const other of targets) if (other.target === p.target) firedAt.set(other.id,guard);
+        for (const other of targets) if (other.target === p.target) firedAt.set(other.id,{...guard,x:other.x,y:other.y});
         pending.delete(p.id);
         if (inspectFrame) completedThisFrame = p;
         if(shellButton)menuFeedback({target:p.target,owner:p.id,remaining:0,duration:ms,active:true});
         activate(p.target,shellButton?p.id:undefined,p.point);
         break; // One accepted hold per frame; rendering may replace or move controls.
       }
-      if (state.fraction >= .5 && !ticked.has(p.target)) {
+      if (state.fraction >= .5 && !state.chimed && !ticked.has(p.target)) {
+        state.chimed=true;
         ticked.add(p.target);
         halfway(p.target);
       }
@@ -15188,6 +15400,18 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
   }
   return {
     update, clear, lock,
+    reserved(id,x,y){
+      const state=pending.get(id);
+      if(state && retains(state,now(),x,y))return true;
+      const guard=firedAt.get(id);
+      return !!guard?.shell && near(guard,x,y);
+    },
+    highlight(){
+      for(const [owner,state] of pending){
+        if(state.shell && !state.frozen && connected(state.target) && !occupied.has(state.target))
+          return {target:state.target,owner,duration:state.ms,active:true,remaining:state.ms*(1-state.fraction)};
+      }
+    },
     handoff(){
       // Resolve the old hand position against the next layout, after the tap.
       reservations=recent.filter(p=>p.eligible).map(({x,y,id,pose})=>({x,y,id,pose,seen:now()}));
@@ -15204,7 +15428,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     }),
     progress(id) {
       const state = pending.get(id);
-      return state && !occupied.has(state.target) ? state.fraction : null;
+      return state && !state.frozen && !occupied.has(state.target) ? state.fraction : null;
     }
   };
 }
@@ -15233,6 +15457,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
   function targetAt(x, y) {
     const hit = document.elementFromPoint(x, y);
     const target = hit?.closest(selector);
+    if(gmRun?.live)return target?.matches("#heart-coach button")&&!target.closest(a38Inactive)?target:null;
     if (target && lab2.contains(target) && !target.closest(a38Inactive)) return target;
     return cfg.inputProfile === "stock" && paused ? null : targetFor(hit,iframe,cfg,intro,x,y);
   }
@@ -15366,7 +15591,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       }
     }),
     handoff(){stock.handoff()},
-    ownsPoint(id) { return owned.has(id); },
+    ownsPoint(id,x,y) { return owned.has(id) || stock.reserved(id,x,y); },
     update(cursors2, blocked, pointing, edges=[]) {
       for(const id of owned){
         const c=cursors2.find(c=>c.pointerId===id);
@@ -15379,6 +15604,8 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
         const points = cursors2.filter(c => (c.landmarks || c.a29Observed) && !c.ignored &&
           Number.isFinite(c.point?.x) && Number.isFinite(c.point?.y)).map(c => ({
           id:c.pointerId, x:c.point.x*Math.max(1,innerWidth-1), y:c.point.y*Math.max(1,innerHeight-1),
+          reject:c.inCrop===false || c.disarmedByGesture || c.disarmHolding || c.gesture?.name==="Closed_Fist" ||
+            c.blend?.disarm?.shape || c.state==="cancelled",
           pose:c.dwellPose,off:c.disarmedByGesture,point:c.dwellPose==="point",owned:owned.has(c.pointerId),
           engaged:c.state==="down" || !!c.early,
           press:!owned.has(c.pointerId) && c.dwellPose==="point" && c.state==="down" && edges.some(e=>e.pointerId===c.pointerId && e.type==="pointerdown"),
@@ -15389,10 +15616,10 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
           cursors2.some(c => c.state === "down" || c.early === "commit" || c.early === "lift");
         const suppressed=blocked || activity || document.hidden;
         stock.update(points,suppressed);
-        let feedback;
-        if(!suppressed)for(const p of points){
+        let feedback=stock.highlight();
+        if(!feedback && !suppressed)for(const p of points){
           if(!p.eligible)continue;
-          const target=document.elementFromPoint(p.x,p.y)?.closest("#menu, #panel wa-button");
+          const target=document.elementFromPoint(p.x,p.y)?.closest("#menu, #grip, #panel wa-button");
           if(!target)continue;
           const progress=stock.progress(p.id),duration=readHold();
           if(!feedback||progress!==null)feedback={target,duration,owner:p.id,active:progress!==null,remaining:duration*(1-(progress??0))};
@@ -16296,7 +16523,7 @@ function createStages(strip, reason, dots) {
     const text2 = document.createElement("span");
     const dot5 = document.createElement("span");
     button.setAttribute("type", "button");
-    button.setAttribute("size", "small");
+    button.setAttribute("size", "s");
     button.setAttribute("appearance", "outlined");
     button.dataset.stage = name;
     button.dataset.dwell = "";
@@ -17042,6 +17269,86 @@ function previewBox(size) {
 }
 var { targets: sides, edgeMarginPx: margin, dragSlopPx } = layout_default.pillSnap;
 var edges = Object.keys(sides);
+const captureChoices={
+  auto:{label:"Auto"},
+  light:{label:"360p · 15 fps",short:360,fps:15},
+  balanced:{label:"360p · 30 fps",short:360,fps:30},
+  detail:{label:"720p · 30 fps",short:720,fps:30}
+};
+// A request belongs to one live stream. No new camera permission or stored
+// device identifiers. Only completed inference callbacks enter this counter.
+function captureOptions(video,live,cut){
+  let mode="auto",requested="auto",initial,changing=false,message="";
+  let start=0,count=0,rate=0,last=0,notify;
+  const track=()=>video.srcObject?.getVideoTracks?.()[0];
+  const current=tr=>live() && tr && tr===track() && tr.readyState!=="ended";
+  const read=(tr,method)=>{try{return tr?.[method]?.()??{}}catch{return {}}};
+  const settings=tr=>{
+    const s=read(tr,"getSettings");
+    return {w:s.width||video.videoWidth,h:s.height||video.videoHeight,fps:s.frameRate};
+  };
+  function status(){
+    const tr=track(),{w,h,fps}=settings(tr);
+    const hz=Number.isFinite(fps)&&fps>0?Number(fps.toFixed(1))+" fps":"fps unavailable";
+    const size=w&&h?w+" × "+h:"Size unavailable";
+    return {mode,requested,changing,message,actual:size+" · "+hz,
+      detector:rate && performance.now()-last<1600?rate.toFixed(1)+" checks/s":"Measuring…",
+      supported:!!current(tr) && typeof tr.applyConstraints==="function"};
+  }
+  function sample(now){
+    if(changing)return;
+    if(!start||now-last>1600){start=last=now;count=rate=0;return}
+    if(now<=last)return;
+    last=now;count++;
+    if(now-start>=1000){
+      rate=1000*count/(now-start);count=0;start=now;
+      notify?.();
+    }
+  }
+  async function choose(key){
+    const profile=captureChoices[key],tr=track();
+    if(!profile||changing||!current(tr)||typeof tr.applyConstraints!=="function")return;
+    if(mode===key && requested===mode)return;
+    const before=settings(tr);
+    if(!before.w||!before.h){message="Waiting for camera dimensions.";notify?.();return}
+    const prior=read(tr,"getConstraints");
+    initial??=prior;
+    const scale=profile.short/Math.min(before.w,before.h);
+    const w=Math.round(before.w*scale/2)*2,h=Math.round(before.h*scale/2)*2;
+    const wanted=key==="auto"?initial:{
+      width:{ideal:w},height:{ideal:h},frameRate:{ideal:profile.fps},
+      aspectRatio:{ideal:before.w/before.h},resizeMode:{ideal:"none"}
+    };
+    requested=key;changing=true;message="Applying…";cut();notify?.();
+    try{
+      await tr.applyConstraints(wanted);
+      if(!current(tr))return;
+      const s=settings(tr);
+      const ratio=(s.w/s.h)/(before.w/before.h);
+      if(key!=="auto" && (ratio<.97||ratio>1.03)){
+        message="Camera shape changed. Could not confirm restoration.";
+        try{
+          await tr.applyConstraints(prior);
+          if(!current(tr))return;
+          const after=settings(tr);
+          if(after.w===before.w && after.h===before.h)message="That shape is unavailable. Previous frame restored.";
+        }catch{}
+        return;
+      }
+      mode=key;
+      const differs=key!=="auto" && (s.w!==w||s.h!==h||s.fps>0&&Math.abs(s.fps-profile.fps)>.6);
+      message=differs?"The camera supplied a different setting.":"Open your palm to resume.";
+    }catch{
+      if(current(tr))message="Request unavailable. Previous settings kept.";
+    }finally{
+      changing=false;start=count=rate=last=0;
+      if(current(tr)){cut();notify?.()}
+    }
+  }
+  function stall(){start=count=rate=last=0;notify?.()}
+  return {stall,get changing(){return changing},status,sample,choose,subscribe(fn){notify=fn;fn();return ()=>{notify=undefined}}};
+}
+
 function installShell(look, ops) {
   current = look;
   const node = (id) => document.getElementById(id);
@@ -17200,6 +17507,23 @@ function installShell(look, ops) {
     const value = (side) => Math.max(extra, Number.parseFloat(css.getPropertyValue("--placement-" + side)) || 0);
     return { left: value("left"), right: value("right"), top: value("top"), bottom: value("bottom") };
   };
+  function reachableCamera(){
+    if(!ops.cameraOn() || !(aspect>0) || (look.mapping!=="fit" && look.activeZone.size<=1))return null;
+    return cameraGeometry({width:innerWidth,height:innerHeight,imageWidth:aspect,imageHeight:1,
+      zone:look.activeZone,fit:look.mapping==="fit",direct:look.mirror==="direct"}).visibleRect;
+  }
+  function reachableBounds(a,w,h,r){
+    if(!r)return a;
+    const axis=(start,span,origin,length,size)=>{
+      const pad=Math.min(8,Math.max(0,(length-size)/2));
+      const lo=Math.max(start,Math.ceil(origin+pad)),hi=Math.min(start+span,Math.floor(origin+length-pad-size));
+      if(hi>=lo)return [lo,hi-lo];
+      return [Math.max(start,Math.min(start+span,origin+(length-size)/2)),0];
+    };
+    const [x,width]=axis(a.x,a.w,r.left,r.width,w);
+    const [y,height]=axis(a.y,a.h,r.top,r.height,h);
+    return {x,y,w:width,h:height};
+  }
   const safeBounds = (w, h, extra = margin) => {
     const inset = insets(extra), x = inset.left, y = inset.top;
     return {
@@ -17294,6 +17618,9 @@ function installShell(look, ops) {
       h = pill.offsetHeight;
       a = safeBounds(w, h);
     }
+    const camera=reachableCamera();
+    dock2.toggleAttribute("data-camera-panel",Boolean(camera && page));
+    const reach=reachableBounds(a,w,h,camera);
     const boxSize = touchPreview({ width: innerWidth, height: innerHeight });
     const pa = remembered.pill ?? defaultsPill, va = remembered.preview ?? defaultsPreview;
     const targetP = { x: pa.x * innerWidth - w / 2, y: pa.y * innerHeight - h / 2 };
@@ -17302,12 +17629,12 @@ function installShell(look, ops) {
     const gap = gapAt1280 * Math.max(1 / gapAt1280, Math.min(innerWidth / 1280, innerHeight / 720));
     const stock = ops.obstacles();
     const previewVisible = ops.cameraOn() && look.pip === "show" && (!page || page === "Move preview");
-    const doP = (extra = []) => settle(targetP, w, h, a, [...stock.boxes, ...extra], gap);
+    const doP = (extra = []) => settle(targetP, w, h, reach, [...stock.boxes, ...extra], gap);
     const doV = (extra = []) => settle(targetV, boxSize.width, boxSize.height, vBounds, [...stock.boxes, ...extra], gap);
     const draggingP = drag?.target === grip && dragPoint !== void 0;
     const draggingV = drag?.target === mini && dragPoint !== void 0;
     let pp = doP(), pv = doV();
-    if (draggingP) pp = { ...fitTarget(dragPoint, a), clear: false, overlap: 0 };
+    if (draggingP) pp = { ...fitTarget(dragPoint, reach), clear: false, overlap: 0 };
     else if (draggingV) pv = { ...fitTarget(dragPoint, vBounds), clear: false, overlap: 0 };
     else if (previewVisible) {
       const pair = (first2) => first2 === "pill" ? { p: pp, v: doV([rectangle(pp, w, h)]) } : { p: doP([rectangle(pv, boxSize.width, boxSize.height)]), v: pv };
@@ -17319,7 +17646,7 @@ function installShell(look, ops) {
       if (!choice.p.clear || !choice.v.clear) {
         const distance9 = (p, v) => (p.x - targetP.x) ** 2 + (p.y - targetP.y) ** 2 + (v.x - targetV.x) ** 2 + (v.y - targetV.y) ** 2;
         for (const axis2 of ["x", "y"]) for (const low of [true, false]) {
-          const ep = extremeClear(targetP, w, h, a, stock.boxes, gap, axis2, low);
+          const ep = extremeClear(targetP, w, h, reach, stock.boxes, gap, axis2, low);
           const ev = extremeClear(targetV, boxSize.width, boxSize.height, vBounds, stock.boxes, gap, axis2, low);
           const extra = [
             ...ep ? [{ p: ep, v: doV([rectangle(ep, w, h)]) }] : [],
@@ -17362,11 +17689,20 @@ function installShell(look, ops) {
       const limit=Math.min(safeHeight,beside?safeHeight:Math.max(minRows,above,below));
       panel.toggleAttribute("data-tight", limit < sizes.tightHeightPx);
       panel.style.width = px(Math.max(sizes.minWidthPx, Math.min(Math.max(sizes.maxWidthPx,432), beside ? space : innerWidth - 2 * a.x)));
-      panel.style.setProperty("--panel-h", px(limit));
+      // The pill is hidden while the panel is open. Use the entire visible
+      // camera rectangle for scrollable menus rather than placing them in bars.
+      if(camera){
+        const menuW=Math.min(innerWidth-2*margin,Math.max(sizes.minWidthPx,166,Math.min(432,camera.width-12)));
+        panel.style.width=px(menuW);
+        const menuH=Math.max(menuW<280?188:166,Math.min(innerHeight-2*margin,camera.height-12));
+        panel.toggleAttribute("data-tight",menuH<sizes.tightHeightPx);
+        panel.style.setProperty("--panel-h",px(menuH));
+      }else panel.style.setProperty("--panel-h", px(limit));
       refreshScroll?.();
       const pw = panel.offsetWidth / 2, ph = panel.offsetHeight / 2;
-      const proposedX = beside ? left > innerWidth / 2 ? left - gap2 - pw : left + w + gap2 + pw : left + w / 2;
-      const proposedY = beside ? top + h / 2 : high ? top - gap2 - ph : top + h + gap2 + ph;
+      const bounds=reachableBounds(safeBounds(2*pw,2*ph),2*pw,2*ph,camera);
+      const proposedX = camera ? Math.max(bounds.x,Math.min(bounds.x+bounds.w,left+w/2-pw))+pw : beside ? left > innerWidth / 2 ? left - gap2 - pw : left + w + gap2 + pw : left + w / 2;
+      const proposedY = camera ? Math.max(bounds.y,Math.min(bounds.y+bounds.h,top+h/2-ph))+ph : beside ? top + h / 2 : high ? top - gap2 - ph : top + h + gap2 + ph;
       panel.style.setProperty("--panel-x", px(Math.max(pw + margin, Math.min(innerWidth - pw - margin, proposedX))));
       panel.style.setProperty("--panel-y", px(Math.max(ph + margin, Math.min(innerHeight - ph - margin, proposedY))));
     }
@@ -17380,8 +17716,11 @@ function installShell(look, ops) {
     pill.classList.toggle("ink", look.toolbar === "ink");
     panel.classList.toggle("ink", look.menu === "ink");
   }
+  function showCredits(){ render2("Credits & notices"); }
   const p7Pages = {
-    "Controls":["Menu","Controls"],"View":["Menu","View"],"Appearance":["Menu","Appearance"],
+    "Camera quality":["View","Camera quality"],"More settings":["Menu","More settings"],"Menu layout":["More settings","Menu layout"],"Quality help":["Camera quality","Quality help"],
+    "Credits & notices":["More settings","Credits & notices"],
+    "Controls":["Menu","Controls"],"View":["Menu","Camera & view"],"Appearance":["Menu","Appearance"],
     "Apps":["Menu","Apps"],"Help":["Menu","Help"],"About":["Help","About"],"Dwell time":["Controls","Dwell"],
     "Move toolbar":["View","Move toolbar"],"Move preview":["View","Move preview"],"Tracking":["View","Tracking"],
     "Mirror strength":["View","Mirror strength"],"Finishes":["Appearance","Finishes"],"Hands":["Appearance","Hands"],
@@ -17390,7 +17729,7 @@ function installShell(look, ops) {
     "Drawing":["Apps","Drawing"],"Switch apps":["Apps","Switch apps"],"Trailer":["Help","Trailer"]
   };
   const p7WireShown=()=> (touchSession?.handScene??cfg.scene)===p7Model?.wireframe;
-  let releaseTrailer;
+  let releaseTrailer,releaseQuality;
   function syncFullscreen(){
     const control=panel.querySelector("#device-full");
     if(!control)return;
@@ -17401,10 +17740,11 @@ function installShell(look, ops) {
   }
   document.addEventListener("fullscreenchange",syncFullscreen);
   function render2(next, focus) {
+    releaseQuality?.();releaseQuality=undefined;
     releaseTrailer?.(); releaseTrailer=undefined;
     ops.clear();
     page = next;
-    zoneEditing=["View","Tracking","Move preview","Mirror strength"].includes(next);
+    zoneEditing=["View","Tracking","Move preview","Mirror strength","Camera quality","Quality help"].includes(next);
     document.documentElement.toggleAttribute("data-zone-edit",zoneEditing);
     appearance();
     menu2.setAttribute("aria-expanded", String(!!page));
@@ -17421,7 +17761,7 @@ function installShell(look, ops) {
     const header = document.createElement("header");
     const title = document.createElement("h1");
     title.id = "heading";
-    title.textContent = page;
+    title.textContent = page==="View"?"Camera & view":page;
     const grid = document.createElement("div");
     grid.className = "grid";
     function button(label, action, selected, value, iconName="gear", feedback=true) {
@@ -17456,29 +17796,79 @@ function installShell(look, ops) {
         if (!a30Primary(e, b) && !(cfg.inputProfile === "legacy" && e.button === 0)) return;
         const owner = a30DwellTargets.get(b), audible = a30DwellTargets.has(b) ? "dwell" : "tool";
         queueMicrotask(() => {
-          if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ops.idle(owner,e.isTrusted)) {
+          if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ((b.id==="menu-camera"&&e.isTrusted)||ops.idle(owner,e.isTrusted))) {
             if (!e.isTrusted && label === "Tap to turn on") return;
-            ops.accepted(() => action(e.isTrusted), feedback ? audible : null);
+            ops.accepted(() => action(e.isTrusted,owner), feedback ? audible : null);
           }
         });
       });
       grid.append(b);
       return b;
     }
+// Preserve the native range for touch, pointer and keyboard. Each step
+    // uses the same guarded action path as every other stock menu button.
+    function rangeSteps(input,title,apply){
+      const strip=document.createElement("div");
+      strip.className="range-steps";
+      strip.setAttribute("role","group");
+      strip.setAttribute("aria-label",title);
+      const readout=document.createElement("output");
+      readout.htmlFor.add(input.id);
+      readout.id=input.id+"-value";
+      readout.setAttribute("aria-live","polite");
+      const min=Number(input.min),max=Number(input.max),step=Number(input.step);
+      function makeStep(direction){
+        const down=direction<0;
+        const name=(down?"Decrease ":"Increase ")+title.toLowerCase();
+        const b=button(name,trusted=>{
+          const current=input.valueAsNumber;
+          const value=Math.max(min,Math.min(max,current+direction*step));
+          if(current!==value)apply(value,trusted);
+        },undefined,undefined,down?"minus":"plus");
+        b.id=input.id+(down?"-less":"-more");
+        b.setAttribute("aria-label",name+" by "+step+" percentage points");
+        b.setAttribute("aria-controls",input.id);
+        b.querySelector("b").textContent=down?"−":"+";
+        return b;
+      }
+      const less=makeStep(-1),more=makeStep(1);
+      strip.append(less,readout,more);
+      function sync(){
+        const n=input.valueAsNumber;
+        readout.textContent=n+"%";
+        input.setAttribute("aria-valuetext",n+" percent");
+        less.toggleAttribute("disabled",n<=min);
+        more.toggleAttribute("disabled",n>=max);
+      }
+      input.addEventListener("input",e=>{if(e.isTrusted&&page===next)apply(input.valueAsNumber,true)});
+      return {strip,sync};
+    }
+
     const open = (label, dest, icon="gear") => button(label, () => render2(dest), void 0, void 0, icon);
     if (page !== "Menu") {
-      const [parent, ref] = p7Pages[page] ?? ["Menu",""];
+      const fromMore=page==="Appearance"&&p1Prefs.menuLayout==="Quick" || page==="Apps"&&p1Prefs.menuLayout!=="Advanced";
+      const [parent, ref] = fromMore?["More settings",page]:p7Pages[page] ?? ["Menu",""];
       header.append(button("Back",()=>render2(parent,ref),void 0,void 0,"chevron-left"));
     }
     const close = open("Close", "", "xmark");
     const more = button("Scroll", () => {
       const room = panel.clientHeight - header.offsetHeight;
-      const step = Math.max(layout_default.pillControls.targetPx, room - layout_default.pillControls.targetPx);
+      const step = Math.max(44,room-44);
       panel.scrollTop = more.dataset.do === "Top" ? 0 : panel.scrollTop + step;
       refreshScroll?.();
     }, void 0, void 0, "arrow-down");
     more.hidden = true;
     header.prepend(title);
+    if(ops.cameraOn()){
+      const off=button("Camera off",trusted=>{
+        render2("");
+        if(trusted)ops.camera(true,true);
+        else bar.invoke("camera",false);
+      },undefined,undefined,"video-camera-slash-fill",false);
+      off.id="menu-camera";
+      off.setAttribute("aria-description","Tap or press Enter to stop. Hand gestures ask for confirmation.");
+      header.append(off);
+    }
     header.append(more, close);
     panel.append(header, grid);
     refreshScroll = () => {
@@ -17500,6 +17890,12 @@ function installShell(look, ops) {
       update(trusted);
       render2(next, name);
     }, active, value, icon, feedback);
+    function audioChoice(){
+      button(ops.read().cueSounds==="on"?"Mute":"Unmute",trusted=>{
+        ops.audio(trusted);
+        render2(next);
+      },undefined,undefined,"volume-xmark",false);
+    }
     function applyHands(label, value, forceVisual=false) {
       undo=void 0;
       void p7ChangeAppearance(value,forceVisual).then(()=>{ if (page===next) render2(next,label); });
@@ -17519,9 +17915,10 @@ function installShell(look, ops) {
       applyHands(label,{...p7Appearance,colors:{...p7Appearance.colors,[side]:color}});
     }
     switch (page) {
-      case "Menu":
+      case "Menu": {
         open("Controls","Controls","gauge");
-        open("View","View","eye");
+        open("Camera & view","View","eye");
+        open("More settings","More settings","gear");
         change("Wrist labels",p1Prefs.wristLabels?"On":"Off",p1Prefs.wristLabels,()=>{
           p1Prefs.wristLabels=!p1Prefs.wristLabels;
           document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
@@ -17542,23 +17939,49 @@ function installShell(look, ops) {
           control.id="device-full";
           control.removeAttribute("data-dwell");
         }
-        open("Appearance","Appearance","palette");
-        open("Apps","Apps","table-cells-large");
+        if(p1Prefs.menuLayout!=="Quick")open("Appearance","Appearance","palette");
+        if(p1Prefs.menuLayout==="Advanced")open("Apps","Apps","table-cells-large");
         open("Help","Help","circle-question");
-        button(ops.read().cueSounds === "on" ? "Mute" : "Unmute", (trusted) => {
-          ops.audio(trusted);
-          render2("Menu");
-        },void 0,void 0,"volume-xmark",false);
-        button(ops.cameraOn() ? "Camera off" : "Tap to turn on", (trusted) => {
+        if(p1Prefs.menuLayout!=="Quick")audioChoice();
+        if(!ops.cameraOn()){
+          const restart=button("Tap to turn on", (trusted) => {
+          if(!trusted)return;
           render2("");
           bar.invoke("camera", trusted);
-        },void 0,void 0,"eye");
+          },void 0,void 0,"eye");
+          restart.removeAttribute("data-dwell");
+        }
         if (ops.paused()) button("Play", (trusted) => {
           render2("");
           bar.invoke("interactions", trusted);
         },void 0,void 0,"play");
-        note("Anatomy by BodyParts3D, DBCLS, CC BY 4.0");
         break;
+      }
+      case "Menu layout":{
+        for(const [mode,detail] of [["Quick","Essential actions"],["Standard","Adds sound and appearance shortcuts"],["Advanced","Also adds an Apps shortcut"]]){
+          const choice=button(mode,()=>{
+            if(p1Prefs.menuLayout!==mode){
+              p1Prefs.menuLayout=mode;saveP1Prefs();
+            }
+            render2("Menu");
+          },mode===p1Prefs.menuLayout,detail,"gear");
+          choice.dataset.profile="";
+        }
+        note("Changes the shortcuts in Menu. Tracking stays the same.");
+        break;
+      }
+      case "More settings":{
+        button("Menu layout",()=>render2("Menu layout"),undefined,p1Prefs.menuLayout,"gear");
+        if(p1Prefs.menuLayout==="Quick"){
+          open("Appearance","Appearance","palette");
+          audioChoice();
+        }
+        if(p1Prefs.menuLayout!=="Advanced")open("Apps","Apps","table-cells-large");
+        const credits=button("Credits & notices",()=>showCredits(),undefined,undefined,"file");
+        credits.id="menu-credits";
+        credits.dataset.next="";
+        break;
+      }
       case "Controls": {
         for(const [name,preset] of Object.entries(profileChoices.profiles)){
           change(name,preset.detail,name===activeAnticipation,()=>{
@@ -17578,7 +18001,7 @@ function installShell(look, ops) {
           render2(next,"Reset profile");
         },undefined,undefined,"rotate-left");
         const early=ops.read().gestureLeadMs;
-        note(cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (set in View)":"")+(early?" · "+early+" ms lookahead":" · Early recognition off"));
+        note(cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (set in Camera & view)":"")+(early?" · "+early+" ms lookahead":" · Early recognition off"));
         break;
       }
 case "View": {
@@ -17591,7 +18014,30 @@ case "View": {
             render2(next,title);
           },view===id,undefined,"eye");
         }
-        open("Tracking","Tracking","gauge");
+        const area=look.activeZone;
+        const sizes=document.createElement("div");
+        sizes.className="frame-actions grid";
+        sizes.setAttribute("role","group");
+        sizes.setAttribute("aria-label","Active camera area");
+        for(const [name,size] of [["Centered 80%",.8],["Full frame 100%",1]]){
+          const centered=size===1||area.x===.5&&area.y===.5;
+          const entry=button(name,()=>{
+            if(area.size===size&&centered)return;
+            zoneCut();
+            look.activeZone={size,x:.5,y:.5};
+            document.documentElement.dataset.activeZone=zoneKey(look.activeZone);
+            undo=undefined;
+            render2(next,name);
+          },area.size===size&&centered,undefined,size===1?"expand":"compress");
+          sizes.append(entry);
+        }
+        grid.prepend(sizes);
+        if(view==="mirror")sizes.before(open("Mirror strength","Mirror strength","eye"));
+        if(ops.cameraOn() && touchSession?.quality)sizes.before(open("Camera quality","Camera quality","video-camera"));
+        const qualityButton=grid.querySelector('[data-do="Camera quality"]');
+        if(qualityButton)qualityButton.id="camera-quality";
+
+        sizes.after(open("Tracking","Tracking","gauge"));
         change("Cursor lead",p1Prefs.cursorOverride?cursorName(hoverMode):"Auto · "+cursorName(hoverMode),!!p1Prefs.cursorOverride,()=>{
           const nextMode=cursorModes[cursorModes.indexOf(p1Prefs.cursorOverride)+1];
           if(nextMode)p1Prefs.cursorOverride=nextMode;
@@ -17604,9 +18050,9 @@ case "View": {
           },zoneHands===id,undefined,"hand");
         }
         if(view==="pip")open("Move preview","Move preview","grip-lines");
-        if(view==="mirror")open("Mirror strength","Mirror strength","eye");
+
         open("Move toolbar","Move toolbar","grip-lines");
-        if(ops.cameraOn())button("Switch camera",trusted=>{render2("");bar.invoke("rotate",trusted);},undefined,undefined,"rotate-left");
+        if(ops.cameraOn())button("Switch camera",(trusted,owner)=>{render2("");bar.invoke("rotate",trusted,"tool",owner);},undefined,undefined,"rotate-left");
         note(view==="none"?"Picture hidden. Tracking stays on. Choose Camera off in Menu to stop.":view==="pip"?"Drag the camera window after closing the menu.":"Tracking sets one area for both hands.");
         break;
       }
@@ -17615,17 +18061,95 @@ case "View": {
         open("Drawing","Drawing","gear");
         open("Switch apps","Switch apps","table-cells-large");
         break;
+case "Camera quality": {
+        const quality=touchSession?.quality;
+        if(!quality){note("Start the camera to adjust its picture.");break}
+        const choices=[];
+        for(const [key,{label}] of Object.entries(captureChoices)){
+          const entry=button(label,()=>void quality.choose(key),false,undefined,"gauge");
+          entry.id="quality-"+key;
+          choices.push([key,entry]);
+        }
+        const help=open("Quality help","Quality help","circle-question");
+        help.id="quality-help";
+        const info=document.createElement("div");
+        info.className="quality-stats";
+        panel.append(info);
+        const value=(id)=>{
+          const line=document.createElement("p");
+          line.id="quality-"+id;
+          info.append(line);
+          return line;
+        };
+        const request=value("request"),actual=value("actual"),detector=value("detector"),route=value("processor"),message=value("message");
+        message.setAttribute("role","status");
+        releaseQuality=quality.subscribe(()=>{
+          if(!info.isConnected||page!=="Camera quality")return;
+          const status=quality.status();
+          request.textContent="Requested · "+captureChoices[status.requested].label;
+          actual.textContent="Camera · "+status.actual;
+          detector.textContent="Hand tracking · "+status.detector;
+          const active=touchSession?.processor;
+          route.textContent="Processor · "+(active==="CPU" && ops.read().delegate==="gpu"?"CPU (fallback)":active||"Inactive");
+          message.textContent=status.supported?status.message:"This camera uses its own settings.";
+          for(const [key,b] of choices){
+            b.setAttribute("aria-pressed",String(status.mode===key));
+            b.toggleAttribute("disabled",status.changing||!status.supported);
+          }
+          refreshScroll?.();
+        });
+        note("Try 360p at 15 fps if drawing feels slow. 720p can show more detail but may slow tracking.");
+        break;
+      }
+      case "Quality help": {
+        grid.hidden=true;
+        note("Auto restores the settings used at camera start. Changes last until you turn the camera off.");
+        note("360p and 720p target the shorter side. The camera may provide different dimensions or a different frame rate.");
+        note("15 fps uses fewer frames. Try 30 fps for smoother movement if your device keeps up.");
+        note("The fps target is a request. Camera shows the reported input. Hand tracking counts completed checks. The display refreshes separately.");
+        note("If the camera changes, open your palm to activate again.");
+        break;
+      }
+
+      case "Credits & notices": {
+        grid.hidden=true;
+        note("Hand illustrations adapted from BodyParts3D by DBCLS, licensed under CC BY 4.0.");
+        note("The heart example uses recorded hand motion. It contains no camera footage.");
+        note("Camera processing stays on this device. This browser can remember preferences and cache app files. Save a copy of your drawing before leaving.");
+        const links=document.createElement("div");
+        links.className="notice-links";
+        for(const [label,path] of [["Credits and licenses","credits.html"],["Privacy and storage","privacy.html"]]){
+          const link=document.createElement("a");
+          link.textContent=label;link.href="./"+path;link.target="_blank";link.rel="noopener noreferrer";
+          links.append(link);
+        }
+        panel.append(links);
+        break;
+      }
       case "About":
         note("PosePointer Whiteboard · Public beta");
-        note("Anatomy by BodyParts3D, DBCLS, CC BY 4.0. The two-hand heart example animates recorded motion. No camera footage is included.");
+
         break;
       case "Help":
-        p13TutorialFigure("help");
+        const help=document.createElement("div");
+        help.className="gesture-help";
+        for(const text of [
+          "Hold your palm open to turn one hand on. Point to draw. Open to lift.",
+          "Point at a button to select it, or hold still over it. Use touch for Tap only buttons.",
+          "Hold a fist to turn one hand off. Camera off stops both hands."
+        ]){
+          const line=document.createElement("p");line.textContent=text;help.append(line);
+        }
+        panel.insertBefore(help,grid);
+        if(ops.cameraOn()&&touchSession&&!ops.paused())button("Replay tutorial",()=>{
+          render2("");
+          gmBegin(true,true);
+        },undefined,undefined,"play");
+        if(!tutorialSaved)note("Settings unavailable. This choice lasts only in this tab.");
         open("About","About","circle-question");
         open("Trailer","Trailer","play");
         change("Skip tutorial on this device", p1Prefs.skip_tutorial_on_device ? "On" : "Off", p1Prefs.skip_tutorial_on_device, () => {
-          p1Prefs.skip_tutorial_on_device = !p1Prefs.skip_tutorial_on_device;
-          saveP1Prefs();
+          setTutorialSkip(!p1Prefs.skip_tutorial_on_device);
         },"check");
         break;
       case "Trailer":
@@ -17753,16 +18277,20 @@ case "Tracking": {
         control.className="zone-size";
         sizeInput.type="range";sizeInput.id="zone-size";sizeInput.min="25";sizeInput.max="200";sizeInput.step="5";
         sizeInput.setAttribute("aria-label","Active area size");
-        sizeInput.addEventListener("input",e=>{
-          if(e.isTrusted&&page==="Tracking")updateZone(Number(sizeInput.value)/100,look.activeZone.x,look.activeZone.y)
-        });
+        const steps=rangeSteps(sizeInput,"Active area size",n=>updateZone(n/100,look.activeZone.x,look.activeZone.y));
         control.append(caption,sizeInput);
 const area=document.createElement("div"),selection=document.createElement("i");
         area.id="zone-map";area.setAttribute("role","group");
         area.setAttribute("aria-label","Position active area. Drag or use arrow keys.");area.tabIndex=0;
         selection.id="zone-selection";area.append(selection);
         const group=document.createElement("div");group.className="zone-options";
-        group.append(area,control);grid.append(group);
+        group.append(area,control);grid.append(group,steps.strip);
+        change("Map",look.mapping==="fit"?"Fit":"Stretch",look.mapping==="stretch",()=>{
+          zoneCut();look.mapping=look.mapping==="fit"?"stretch":"fit";
+        });
+        change("Mirror",look.mirror==="mirror"?"Mirror":"Direct",look.mirror==="mirror",()=>{
+          zoneCut();look.mirror=look.mirror==="mirror"?"direct":"mirror";
+        });
         let moving=null;
         area.addEventListener("pointerdown",e=>{
           if(!e.isTrusted||!e.isPrimary||e.button!==0||moving||!ops.idle())return;
@@ -17802,32 +18330,43 @@ const area=document.createElement("div"),selection=document.createElement("i");
           const span=Math.min(q.size,1/q.size);
           Object.assign(selection.style,{left:(1-span)*q.x*100+"%",top:(1-span)*q.y*100+"%",width:span*100+"%",height:span*100+"%"});
           area.title=q.size>1?"Drag the camera within the board":"Drag the active area on the camera";
-          caption.textContent=(q.size>1?"Camera inset ":"Active area ")+n+"%";
-          sizeInput.value=String(n);sizeInput.setAttribute("aria-valuetext",n+" percent");
+          caption.textContent=q.size>1?"Camera inset":"Active area";
+          sizeInput.value=String(n);steps.sync();
           for(const p of presets)p.b.setAttribute("aria-pressed",String(p.size?q.size===1:q.size!==1&&q.x===p.x&&q.y===p.y));
           document.documentElement.dataset.activeZone=zoneKey(q)
         }
         refreshZone();
-        change("Map",look.mapping==="fit"?"Fit":"Stretch",look.mapping==="stretch",()=>{
-          zoneCut();look.mapping=look.mapping==="fit"?"stretch":"fit";
-        });
-        change("Mirror",look.mirror==="mirror"?"Mirror":"Direct",look.mirror==="mirror",()=>{
-          zoneCut();look.mirror=look.mirror==="mirror"?"direct":"mirror";
-        });
-        note("Drag the box for both hands. Above 100%, the camera shrinks. Open your palm inside to activate. Point to draw.");
+        note("80% leaves a tracking margin. 100% shows the full frame. Fit keeps proportions. Stretch fills the board. Open your palm inside to activate. Point to draw.");
         break;
       }
 
-      case "Mirror strength":
-        for (const strength of p1Opacity) {
-          button(`${strength}%`, trusted => {
-            p1Prefs.picture = strength;
-            saveP1Prefs();
-            ops.apply({ ...ops.read(), picture: strength }, trusted);
-            render2(next, `${strength}%`);
-          }, p1Prefs.picture === strength);
+case "Mirror strength": {
+        const range=document.createElement("input");
+        range.type="range";range.id="mirror-strength";
+        range.min="10";range.max="100";range.step="10";range.value=String(p1Prefs.picture);
+        range.setAttribute("aria-label","Mirror strength");
+        const choices=[];
+        function syncStrength(){
+          range.value=String(p1Prefs.picture);
+          steps.sync();
+          for(const [value,b] of choices)b.setAttribute("aria-pressed",String(value===p1Prefs.picture));
         }
+        function selectStrength(value,trusted){
+          if(!p1Opacity.includes(value))return;
+          if(value!==p1Prefs.picture)ops.apply({...ops.read(),picture:value},trusted);
+          syncStrength();
+        }
+        const steps=rangeSteps(range,"Mirror strength",selectStrength);
+        grid.append(steps.strip,range);
+        for(const value of [10,20,40,60]){
+          const b=button(value+"%",trusted=>selectStrength(value,trusted),value===p1Prefs.picture,undefined,"eye");
+          choices.push([value,b]);
+        }
+        note("20% keeps the board clear. At 100% the camera covers the board.");
+        syncStrength();
         break;
+      }
+
       case "Appearance":
         open("Hands","Hands","palette");
         change("Sound", ops.read().cueSounds === "on" ? "On" : "Off", ops.read().cueSounds === "on", (trusted) => {
@@ -18467,7 +19006,7 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
     const HandLandmarker = {
       async createFromOptions(fileset, options2) {
         const baseOptions = options2.baseOptions;
-        if (!baseOptions || typeof baseOptions !== "object" || !("delegate" in baseOptions) || baseOptions.delegate !== delegate) {
+        if (!baseOptions || typeof baseOptions !== "object" || !("delegate" in baseOptions) || (baseOptions.delegate !== delegate && !(delegate === "GPU" && baseOptions.delegate === "CPU"))) {
           throw new Error("The selected hand model processor could not start");
         }
         const recognizer = source === "mediapipe" ? await vision.GestureRecognizer.createFromOptions(fileset, options2) : null;
@@ -18479,6 +19018,7 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
           },
           detectForVideo(input, stamp) {
             latest = recognizer ? recognizer.recognizeForVideo(input, stamp) : landmarker.detectForVideo(input, stamp);
+            options.measured?.(performance.now());
             return { ...latest, handedness: latest.handedness ?? latest.handednesses };
           }
         };
@@ -18557,13 +19097,11 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   const refreshPicture = () => {
     const ready = !config.clip && a30MirrorReady(video2);
     picture.dataset.cameraReady = String(ready);
-    iframe.style.opacity = ready && view === "mirror" ? picture.style.getPropertyValue("--a30-board-opacity") : "";
   };
   const pictureEvents = ["loadeddata", "playing", "resize", "pause", "ended", "emptied", "error"];
   for (const name of pictureEvents) video2.addEventListener(name, refreshPicture);
   const setStrength = (strength) => {
     picture.style.setProperty("--mirror-strength", String(strength / 100));
-    picture.style.setProperty("--a30-board-opacity", String(Math.max(0.42, 1 - 0.58 * strength / 100)));
   };
   const renderer = await createTouchRenderer(base2, root, config.scene, config.pointer, safety.stallMs);
   if (config.clip) picture.hidden = true;
@@ -18596,7 +19134,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     for(const e of events){
       const id=e.pointerId,prior=captured.get(id),valid=projection.inside(e);
       if(e.type==="pointerdown"){
-        if(!valid)continue;
+        if(!valid || (zoneEditing && config.inputProfile==="stock"))continue;
         captured.set(id,e);
       }else{
         if(!prior)continue;
@@ -18619,7 +19157,8 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     if (!anchor) return c;
     if(mapping.liveGeometry){
       // Only the observed substrate drives anatomy. Do not move bones to a filtered touch.
-      const display={...c,landmarks:JOINT_ANCHORS.map(i=>c.joints[i])};
+      const stretchY=projection.rect.height*projection.imageWidth/(projection.rect.width*projection.imageHeight);
+      const display={...c,stretchY,landmarks:JOINT_ANCHORS.map(i=>c.joints[i])};
       display.visualPoint=display.point;
       return display;
     }
@@ -18875,6 +19414,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   }
   const watchdog = createFrameWatchdog({ limitMs: safety.stallMs, onStall() {
     stalled = true;
+    quality?.stall();
     const replayFinished = config.clip && !source.running;
     needsOpenAfterStall = config.inputProfile === "stock" && !replayFinished;
     status = replayFinished ? "Replay finished" : "Tracking stalled. Active contacts ended.";
@@ -18897,6 +19437,8 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
             fit:current.mapping==="fit",direct:current.mirror==="direct",reach:current.reach==="short"?.66:1,
             overscan:config.overscan/100,zone:current.activeZone});
           mapping={...touchMapping(size,unit3,0),aspect:ratio,liveGeometry:true,
+            heldStroke:id=>!gmActive && config.tester==="excalidraw" && !paused && !manualBusy() &&
+              !zoneEditing && captured.has(id) && delivery.heldStroke?.(id),
             checkCrop:config.inputProfile==="stock",insideCrop:projection.inside};
           picture.dataset.cameraDirect=String(projection.direct);
           const crop=projection.visibleRect;
@@ -18913,7 +19455,10 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
         sourceAspect(ratio);
       }
       if (preview) placePreview(preview, size);
-      const next = engine.update(frame4, mapping, allowTouch()&&!zoneEditing&&!zoneNeedsArm);
+      // The editor needs a real, observed Point edge for shell buttons.
+      // Block new canvas contacts at delivery, not the hand state machine.
+      const next = engine.update(frame4, mapping, allowTouch()&&!zoneNeedsArm&&!quality?.changing&&
+        (!zoneEditing || config.inputProfile==="stock"));
       rangeStats.frames++;
       for(const c of next.cursors){
         const r=c.from;if(!r?.observations||c.absent)continue;
@@ -18993,7 +19538,14 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   }
   const signals=p3Observe(config,scheme2.interaction);
   delivery.onRelease?.(rows => signals.delivered({t:lastFrameT},rows));
+  function changeZone(){
+    if(stopped)return;
+    zoneNeedsArm=true;root.dataset.zonePending="true";
+    cut("zone");lastLayout="";
+  }
+  const quality=config.clip||mediaJob?null:captureOptions(video2,()=>!stopped&&!document.hidden,changeZone);
   const source = labCamera({
+    measured:quality?.sample,
     video: video2,
     frameCanvas: canvas,
     numHands: handLimit,
@@ -19004,11 +19556,8 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   }, base2, scheme2.source, processor(config.delegate), observe, frame3);
   return {
     start: source.start,
-    changeZone(){
-      if(stopped)return;
-      zoneNeedsArm=true;root.dataset.zonePending="true";
-      cut("zone");lastLayout="";
-    },
+    quality,changeZone,
+    get processor(){ return source.running ? source.delegate : null; },
     setPicture,
     profileControls:shellLook.sessionHand?.enabled===true && config.inputProfile==="stock" ?
       {enabled:profiles.enabled,toggle:profiles.toggle,status:profiles.status}:null,
@@ -19029,7 +19578,6 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       delivery.onRelease?.(undefined);
       renderer.dispose();
       for (const name of pictureEvents) video2.removeEventListener(name, refreshPicture);
-      iframe.style.opacity = "";
       picture.remove();
       root.remove();
     },
@@ -19331,15 +19879,16 @@ function applyControlProfile(save=true){
   });
   if(save)saveP1Prefs();
 }
-var p1Prefs = { profile:profileChoices.selected,earlyRecognition:cfg.gestureLeadMs>0,wristLabels: true, skip_tutorial_on_device: shellLook.skip_tutorial_on_device === true, picture: 100 };
+var p1Prefs = { menuLayout:"Quick", profile:profileChoices.selected,earlyRecognition:cfg.gestureLeadMs>0,wristLabels: true, skip_tutorial_on_device: shellLook.skip_tutorial_on_device === true, picture: 20, directOpacity:true };
 try {
   const saved = JSON.parse(localStorage.getItem(p1SettingsKey) || "{}");
+  if(["Quick","Standard","Advanced"].includes(saved.menuLayout))p1Prefs.menuLayout=saved.menuLayout;
   if(validProfile(saved.profile))p1Prefs.profile=saved.profile;
   if(cursorModes.includes(saved.cursorOverride))p1Prefs.cursorOverride=saved.cursorOverride;
   if(typeof saved.earlyRecognition==="boolean")p1Prefs.earlyRecognition=saved.earlyRecognition;
   if (typeof saved.wristLabels === "boolean") p1Prefs.wristLabels=saved.wristLabels;
   if (typeof saved.skip_tutorial_on_device === "boolean") p1Prefs.skip_tutorial_on_device = saved.skip_tutorial_on_device;
-  if (Object.hasOwn(saved, "picture")) {
+  if (saved.directOpacity===true && Object.hasOwn(saved, "picture")) {
     if (p1Opacity.includes(saved.picture)) p1Prefs.picture = saved.picture;
     else reportFallback("Mirror strength: invalid stored value; default kept.");
   }
@@ -19347,8 +19896,8 @@ try {
 applyControlProfile(false);
 document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
 function saveP1Prefs() {
-  try { localStorage.setItem(p1SettingsKey, JSON.stringify(p1Prefs)); }
-  catch { reportFallback("Device settings unavailable."); }
+  try { localStorage.setItem(p1SettingsKey, JSON.stringify(p1Prefs)); return true; }
+  catch { reportFallback("Device settings unavailable."); return false; }
 }
 if (cfg.touch) {
   cfg.view = ["pip","none"].includes(shellLook.cameraView)?shellLook.cameraView:"mirror";
@@ -19491,7 +20040,7 @@ var diagnostics = {
     return wired?.steps() ?? 0;
   },
   get camera() {
-    return cfg.clip ? null : { processor: processor(cfg.delegate), ...cameraStatus.snapshot() };
+    return cfg.clip ? null : { processor: touchSession?.processor ?? (cfg.touch ? "Inactive" : processor(cfg.delegate)), ...cameraStatus.snapshot() };
   },
   get chord() {
     return chords.latest();
@@ -19979,6 +20528,18 @@ function gmActivity(action){
  element("easy-help").textContent=action==="draw"?"The other hand can draw too.":"Spread two pointing hands apart to zoom."
 }
 
+let tutorialSaved=true
+function showTutorialPreference(){
+ const pref=element("heart-never"),note=element("heart-pref-note")
+ pref.setAttribute("aria-checked",String(p1Prefs.skip_tutorial_on_device))
+ note.hidden=tutorialSaved
+ note.textContent=tutorialSaved?"":"Settings unavailable. This choice lasts only in this tab."
+}
+function setTutorialSkip(value){
+ p1Prefs.skip_tutorial_on_device=value
+ tutorialSaved=saveP1Prefs()
+ showTutorialPreference()
+}
 function gmFinish(success=false){
  if(!gmRun)return
  const was=gmRun
@@ -19995,21 +20556,30 @@ function gmFinish(success=false){
    render()
  }else{cameraFree=true;render()}
  if(success){
+   if(was.live&&!was.preferenceChosen)setTutorialSkip(true)
    gmMessage("done")
    const toast=element("heart-complete")
-   toast.textContent="Practice complete. Ready to draw."
+   toast.textContent=tutorialSaved?"Practice complete. Ready to draw.":"Practice complete. Settings unavailable. This tab only."
    toast.hidden=false
    setTimeout(()=>{toast.hidden=true},1800)
  }
  iframe.focus()
 }
-function gmBegin(live){
- if(gmRun||gmStage||running||busy||document.hidden)return
+function gmBegin(live,replay=false){
+ if(gmRun||gmStage||busy||document.hidden||(running&&!replay))return
+ if(replay){
+   if(!live||!running||!touchSession||paused||delivery.hasContact?.())return
+   touchSession.changeZone()
+   dwell.clear()
+ }
+ showTutorialPreference()
  const play=element('heart-play')
  element('heart-complete').hidden=true
  element('heart-coach').hidden=false
  document.body.classList.add('gm-practicing')
  element('heart-stop').hidden=!live
+ element('heart-never').hidden=!live
+ element('heart-skip').focus({preventScroll:true})
  if(!live){
    play.hidden=false
    gmRun={live:false,...gmMount(play,'practice')}
@@ -20025,7 +20595,7 @@ function gmBegin(live){
      run.port.attach(doc);run.ready=true
      gmActive=gmCreateTracker(board,s=>{
        gmMessage(s.step)
-       if(s.done)queueMicrotask(()=>gmFinish(true))
+       if(s.done)queueMicrotask(()=>{if(gmRun===run)gmFinish(true)})
      })
    }).catch(()=>{if(gmRun===run)gmMessage('Practice board unavailable. Choose Skip.')})
  }
@@ -20045,8 +20615,18 @@ function gmShowStart(){
    renderToggle()
  }
  reduce.addEventListener("change",show);show()
- element('heart-skip').onclick=()=>gmFinish(false)
- element('heart-stop').onclick=()=>{gmFinish(false);endCamera()}
+ const action=(id,fn)=>{
+   const b=element(id)
+   b.onclick=e=>{
+     const run=gmRun
+     if(!run||b.hidden||!a30Primary(e,b))return
+     if(e.isTrusted)dwell.manual(b)
+     queueMicrotask(()=>{if(gmRun===run)fn()})
+   }
+ }
+ action("heart-never",()=>{gmRun.preferenceChosen=true;setTutorialSkip(!p1Prefs.skip_tutorial_on_device)})
+ action("heart-skip",()=>gmFinish(false))
+ action("heart-stop",()=>{gmFinish(false);endCamera()})
 }
 function createGuidedHold({holdMs=500,dwellMs=650}={}){
  const bounded=(v,min,max,d)=>Number.isInteger(v)&&v>=min&&v<=max?v:d
@@ -20343,9 +20923,7 @@ intro.addEventListener("keydown", (event) => {
     lessonAction(dismissLesson);
   }
 });
-document.addEventListener("freeze", () => {
-  if (cfg.touch) stop2("pagehide");
-});
+document.addEventListener("freeze", suspendForTab);
 element("startup-cancel").addEventListener("click", (event) => {
   if (event.isTrusted && busy) endCamera();
 });
@@ -20362,7 +20940,6 @@ element("camera-free-return").addEventListener("click", (event) => {
   start.focus();
 });
 var firstStartAvailable = true;
-var p1ModelRetries = 0;
 var p1ModelExhausted = false;
 var p1CameraFailed = false;
 var cancelChoice;
@@ -20482,7 +21059,7 @@ function confirmCameraOff(attempt) {
     heading.id = "choiceHeading";
     heading.textContent = "Turn off the camera?";
     note.id = "choiceNote";
-    note.textContent = "Hand control will end. Tap or click to turn the camera back on.";
+    note.textContent = "Hand control will stop. Your drawing stays here. Choose Cancel to keep using your hands.";
     dialog.append(heading, note);
     const finish = (confirmed) => {
       if (cancelChoice !== cancel2) return;
@@ -20523,7 +21100,7 @@ function confirmCameraOff(attempt) {
     });
   });
 }
-async function toggleCamera(trusted) {
+async function toggleCamera(trusted,direct=false) {
   if (busy || rotating || !intro.hidden || document.hidden) return;
   if (!running && !(cameraStopped && trusted)) return;
   const attempt = launched;
@@ -20531,7 +21108,7 @@ async function toggleCamera(trusted) {
   dwell.clear();
   try {
     if (running) {
-      if (!await confirmCameraOff(attempt) || attempt !== launched || !running || document.hidden) return;
+      if (!(direct && trusted) && !await confirmCameraOff(attempt) || attempt !== launched || !running || document.hidden) return;
       stop2("camera-off");
       cameraStatus.reset();
       render();
@@ -20562,6 +21139,8 @@ async function toggleCamera(trusted) {
   }
 }
 function stop2(reason) {
+  if (reason !== "pagehide" && reason !== "restart" && reason !== "start-error") tabTicket = null;
+  if (reason === "stop" || reason === "camera-off") tabChoice = null;
   gmClearExit();
   launched++;
   cancelChoice?.();
@@ -20606,7 +21185,8 @@ function mousePointerOptions(view) {
   };
 }
 async function launch(trigger, choice, keepReplayTutorialClosed = false) {
-  if (busy || trigger === "replay" && !cfg.clip) return;
+  if (busy || document.hidden || tabAway || trigger === "replay" && !cfg.clip) return;
+  if(trigger !== "settings")tabTicket = null;
   const mediaJob=null;
   const heartLive=!gmStage&&trigger==="start"&&!cfg.clip&&cfg.inputProfile==="stock"&&!p1Prefs.skip_tutorial_on_device&&shellLook.easyPractice?.enabled===true;
   const firstStart = trigger === "start" && cfg.touch && !cfg.clip && firstStartAvailable;
@@ -20695,7 +21275,13 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
         observe: cameraStatus.observe,
         observeDwellFrames:true,
         onCursors(cursors2, sourceFrame, edges) {
-          if(mediaJob||gmRun?.live)return;
+          if(mediaJob)return;
+          if(gmRun?.live){
+            // Only the three coach controls can receive practice input.
+            // A line already captured by the practice board owns the hand.
+            dwell.update(cursors2,!running||busy||manualBusy()||gmRun.port.hasContact?.()||gmActive?.done(),()=>false,edges);
+            return;
+          }
           if(cfg.inputProfile==="stock"&&!intro.hidden){
             guidedObserve(cursors2,sourceFrame);
             return;
@@ -20718,7 +21304,7 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
           if (cfg.inputProfile === "legacy") p1ObserveCues(cursors2);
           const directControls = cfg.inputProfile !== "stock" && (menu.manualOpen || !sheet.hidden && directSettings);
           const pointing = (cursor3) => (cursor3.fingertip === undefined && cursor3.gesture?.name === "Pointing_Up") || (cursor3.blend?.commit.shape ?? 0) >= 0.5;
-          const blocked = !running || directControls || manualBusy() || dock.hasAttribute("data-dragging");
+          const blocked = !running || touchSession?.quality?.changing || directControls || manualBusy() || dock.hasAttribute("data-dragging");
           if (intro.hidden) {
             menu.hover(dwell.update(cursors2, blocked, pointing, edges));
           } else {
@@ -20738,18 +21324,13 @@ async function launch(trigger, choice, keepReplayTutorialClosed = false) {
       if (launchId !== launched) return;
       if (!result2.ok) {
         if (!cfg.clip) cameraStatus.fail(result2.message);
-        if (!cfg.clip && result2.code === "model-load-failed" && p1ModelRetries === 0 && trigger === "start") {
-          p1ModelRetries++;
-          stop2("start-error");
-          queueMicrotask(() => { if (!document.hidden) void launch("start"); });
-          return;
-        }
         if (result2.code === "model-load-failed") p1ModelExhausted = true;
         if (!cfg.clip && /permission|not.?allowed|no (suitable )?camera|camera.*(denied|not found|unavailable)/i.test(result2.message)) p1CameraFailed = true;
         throw new Error(result2.message);
       }
-      p1ModelRetries = 0;
       p1ModelExhausted = false;
+      tabChoice = !cfg.clip && selectedCamera ? {...selectedCamera} : null;
+      tabTicket = null;
       running = true;
       progress.value = 3;
       if (showLesson) showIntro(selected);
@@ -20822,13 +21403,8 @@ function render() {
     const cursorDiagnostics = element("cursor-diagnostics");
     if (cursorDiagnostics.textContent !== line) cursorDiagnostics.textContent = line;
   }
-  const board = running || cameraStopped;
-  const bones = cfg.scene === "anatomy" || cfg.scene === "bones-ivory" || cfg.scene === "pack-serpent";
-  const visiblePicture = running && cfg.view !== "none" && Array.from(document.querySelectorAll("#touch-picture, body > video.camera-corner")).some((picture) => a30Visible(picture) && picture.getBoundingClientRect().width > 2 && picture.getBoundingClientRect().height > 2 && (picture instanceof HTMLVideoElement ? picture.readyState >= 2 : picture.dataset.cameraReady === "true"));
-  element("preview-label").hidden = !visiblePicture;
-  const scene = document.querySelector("[data-touch-scene], canvas[data-posepointer-scene]");
-  const visibleBones = running && bones && !!scene && a30Visible(scene) && scene.getBoundingClientRect().width > 0;
-  element("anatomy-live").hidden = !visibleBones || !intro.hidden;
+  const board = running || cameraStopped || !!tabTicket;
+
   const dockHidden = !board || sheetOpen || diagnosticsOpen;
   const dockChanged = dock.hidden !== dockHidden;
   dock.hidden = dockHidden;
@@ -20882,6 +21458,7 @@ function render() {
   const startProblem = /Camera access was denied/i.test(error) ? "Camera access was denied. Open this site\u2019s permissions beside the address, set Camera to Allow, then press Retry." : error;
   if (startError.textContent !== startProblem) startError.textContent = startProblem;
   startError.hidden = !startProblem;
+  syncTabCamera(startProblem, sheetOpen || diagnosticsOpen);
   start.hidden = resumingCamera;
   start.toggleAttribute("disabled", busy || p1ModelExhausted || !!document.documentElement.dataset.p1Expired);
   const launchLabel = startProblem ? "Retry" : "Start camera";
@@ -20946,7 +21523,7 @@ function render() {
     `${sceneError || (show ? cfg.scene === "none" ? "Cursor visible" : "Scene redraws advancing" : "Waiting for a cursor or scene redraw")}. Phaser is not used by this page.`
   );
   element("status").textContent = error || sceneError || (busy ? "Starting local camera or replay and tracker\u2026" : !running ? "Press Start camera, then allow access. Video stays on this device." : !framesFresh ? "Waiting for the next tracking frame." : !lastHand ? "Show one hand to the camera." : cfg.preset === defaultPreset ? "Pinch index for left, middle for right, ring for middle. Pinch index and middle together and move to scroll." : "Use the selected press mode.");
-  const hint = [cfg.hint, cfg.scene === "anatomy" ? "Anatomy by BodyParts3D, DBCLS, CC BY 4.0" : ""].filter(Boolean).join(" \xB7 ");
+  const hint = cfg.hint;
   element("hint").hidden = !hint;
   element("hint").textContent = hint;
 }
@@ -21039,10 +21616,7 @@ Curl ${curl} \xB7 Shape \u2192 blend/gate \xB7 ${scores.join(" \xB7 ")}`;
   }).join("\n");
   element("status").textContent = error || (busy ? "Starting local tracker and renderers\u2026" : active ? touchSession?.status ?? "" : cfg.clip ? "Press Start replay." : "Press Start camera, then allow access. Video stays on this device.");
   element("status").hidden = !element("status").textContent;
-  const visualScene=touchSession?.handScene ?? cfg.scene;
-  const attribution = cfg.touch ? HAND_LOOKS.find((look) => look.id === visualScene)?.attribution : void 0;
-  element("hint").hidden = !attribution && visualScene !== "anatomy";
-  element("hint").textContent = attribution ?? "Anatomy by BodyParts3D, DBCLS, CC BY 4.0 \xB7 driven by 21 landmarks";
+  element("hint").hidden = true;
 }
 function apply2(next, trusted, reason) {
   if (busy || running && next.inputProfile !== cfg.inputProfile) return;
@@ -21140,13 +21714,64 @@ start.addEventListener("click", (event) => {
     if (!running) void launch(cfg.clip ? "replay" : "start");
   });
 });
-window.addEventListener("pagehide", (event) => {
+// A ticket only exists for an interrupted live camera in this document.
+// Keep device selection in RAM. Only a fresh trusted tap can start another stream.
+var tabTicket=null, tabChoice=null, tabAway=false;
+function syncTabCamera(problem, covered){
+  const panel=element("tab-camera"), button=element("tab-resume"), note=element("tab-status");
+  panel.hidden=!tabTicket||running||document.hidden||tabAway||covered;
+  if(panel.hidden)return;
+  const blocked=p1ModelExhausted||!!document.documentElement.dataset.p1Expired;
+  button.disabled=busy||rotating||blocked;
+  const denied=/access was denied|permission|notallowed/i.test(problem);
+  const label=busy?"Starting…":problem?"Retry camera":"Resume camera";
+  if(button.textContent!==label)button.textContent=label;
+  const text=busy?"":blocked?"Tracking unavailable. Continue with touch or a mouse.":
+    denied?"Camera blocked. Allow camera access in site settings to retry.":
+    problem?"Camera unavailable. You can keep drawing.":"";
+  if(note.textContent!==text)note.textContent=text;
+  note.hidden=!text;
+}
+function suspendForTab(){
+  if(tabAway)return;
+  tabAway=true;
+  const wasStopped=cameraStopped, wasFree=cameraFree;
+  if(cfg.touch && !cfg.clip && running && tabChoice)tabTicket={choice:{...tabChoice}};
   stop2("pagehide");
-  if (!event.persisted) delivery.attach(null);
+  cameraStopped=wasStopped || !!tabTicket;
+  cameraFree=wasFree;
+  if(gmRun?.live)gmFinish(false);
+  needFreshPalm=false;
+  render();
+}
+function returnToTab(){
+  if(document.hidden)return;
+  tabAway=false;
+  render();
+}
+element("tab-resume").addEventListener("click",event=>{
+  if(!event.isTrusted||event.button!==0||!tabTicket||running||busy||rotating||tabAway||document.hidden||
+     element("tab-camera").hidden||element("tab-resume").disabled||manualBusy())return;
+  unlockAudio();
+  void launch("settings",tabTicket.choice);
 });
-document.addEventListener("visibilitychange", () => {
-  if (cfg.touch && document.hidden) stop2("pagehide");
+element("tab-dismiss").addEventListener("click",event=>{
+  if(!event.isTrusted||event.button!==0||!tabTicket||tabAway||document.hidden)return;
+  stop2("camera-off");
+  cameraStatus.reset();
+  render();
+  iframe.focus();
 });
+window.addEventListener("pagehide",event=>{
+  suspendForTab();
+  if(!event.persisted)delivery.attach(null);
+});
+window.addEventListener("pageshow",returnToTab);
+document.addEventListener("resume",returnToTab);
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)suspendForTab();else returnToTab();
+});
+
 if (cfg.title) iframe.title = cfg.title;
 window.addEventListener("resize", () => {
   render();
