@@ -36,6 +36,8 @@
   "cue": "silent",
   "maxGapPx": 18,
   "pill": {
+    "menuDisplay": "icon-label",
+    "gripStyle": "dots",
     "default": "menu",
     "layouts": {
       "menu": [
@@ -186,7 +188,7 @@
   },
   "placement": {
     "orientation": "nearest-edge",
-    "gapAt1280": 8,
+    "gapAt1280": 32,
     "pill": {
       "x": 0.5,
       "y": 1

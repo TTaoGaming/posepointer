@@ -1505,7 +1505,7 @@ function drawCompactTimer(draw,label,c,w,h){
 }
 
 // Render-only, in viewport CSS pixels. Read the actor's decision once per hand.
-function createWristLayout(cursors,w,h,pillRect,previous){
+function createWristLayout(cursors,w,h,pillRect,previous,panelRect){
  const plan=new Map(), obstacles=[], tips=[], nodes=[]
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
  const finite=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)
@@ -1513,6 +1513,7 @@ function createWristLayout(cursors,w,h,pillRect,previous){
  const inside=(p,r,g)=>p.x>r.x-g&&p.x<r.x+r.width+g&&p.y>r.y-g&&p.y<r.y+r.height+g
  const clash=(a,b)=>a.x<b.x+b.width+7&&b.x<a.x+a.width+7&&a.y<b.y+b.height+7&&b.y<a.y+a.height+7
  if(pillRect?.width>0&&pillRect.height>0)obstacles.push({x:pillRect.left??pillRect.x,y:pillRect.top??pillRect.y,width:pillRect.width,height:pillRect.height})
+ if(panelRect?.width>0&&panelRect.height>0)obstacles.push(panelRect)
  if(w<96||h<54)return plan
  const safeBottom=w<=600&&h>=350?76:w>600&&h>=480?60:8
  const hands=[]
@@ -1652,7 +1653,8 @@ function cursorView(P, parent2, shape) {
     const draw=timerGraphics;
     draw.clear();
     const chips=zoneHands && p1Prefs?.wristLabels!==false;
-    const layout=chips && cursors2.length?createWristLayout(cursors2,innerWidth,innerHeight,document.getElementById("pill")?.getBoundingClientRect(),priorLayout):null;
+    const layout=chips && cursors2.length?createWristLayout(cursors2,innerWidth,innerHeight,document.getElementById("pill")?.getBoundingClientRect(),priorLayout,
+      globalThis.document.querySelector("#panel:not([hidden])")?.getBoundingClientRect()):null;
     priorLayout=layout;
     timers.forEach((label,i)=>{
       if(!cursors2[i])return label.setVisible(false);
@@ -15214,7 +15216,7 @@ function decorateMenu(panel) {
 }
 let menuFeedbackTarget;
 function menuFeedback({target,remaining,duration,active}={}){
-  const b=target?.closest?.("#menu, #grip, #panel wa-button, #heart-coach button");
+  const b=target?.closest?.("#pill wa-button[data-action][data-dwell], #grip, #panel wa-button, #heart-coach button");
   const next=b?.isConnected && !b.closest("[hidden],[disabled],[inert],[aria-disabled=true]")?b:null;
   if(menuFeedbackTarget && menuFeedbackTarget!==next){
     menuFeedbackTarget.removeAttribute("data-hand");
@@ -15316,13 +15318,23 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       }
       // A missed observation does not mean the hand left a replaced button.
       if(!p && t-guard.seen<1000){
+        if(guard.initial?.id==="menu" && guard.origin!==id && targets.some(q=>q.id===guard.origin && q.eligible && !q.engaged && q.pose==="palm" && !inside(guard,q.x,q.y) && !near(guard,q.x,q.y))){firedAt.delete(id);occupied.delete(guard.target);continue;}
         const replacement=targets.find(q=>inside(guard,q.x,q.y));
         if(replacement && guard.shell){
           firedAt.delete(id);
-          firedAt.set(replacement.id,guard);
+          delete guard.back;firedAt.set(replacement.id,guard);
           hands.cancel(replacement.id);
         }
         continue;
+      }
+      if(guard.back){
+        if(t>=guard.back.until || guard.target!==guard.back.target || id!==guard.back.owner || blocked || p?.reject || p?.off ||
+          (p && p.target!==guard.target)) delete guard.back;
+        else if(p?.eligible && p.pose==="palm" && !p.engaged && !p.point && p.target.id==="menu"){
+          delete guard.back;
+          firedAt.delete(id); occupied.delete(guard.target); hands.cancel(id);
+          continue;
+        }
       }
       if (p) guard.seen=t;
       if(guard.changed && p){
@@ -15366,7 +15378,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       // An excluded control (e.g. tap-only Full screen) is not an empty gap.
       // Drop both the dwell credit and any buffered Point when crossing one.
       const crossed=state.shell && p && !p.target && document.elementFromPoint?.(p.x,p.y)
-        ?.closest?.("#panel wa-button, #menu, #grip, #mini, #zone-map, [data-tap-only], input, button, [role=button]");
+        ?.closest?.("#panel wa-button, #pill wa-button[data-action][data-dwell], #grip, #mini, #zone-map, [data-tap-only], input, button, [role=button]");
       if(crossed || !retains(state,t,p?.x,p?.y) || state.ms!==ms || occupied.has(state.target) ||
          firedAt.has(id) || (p && (p.reject || p.target && p.target!==state.target)) ||
          targets.some(q=>q.id!==id && q.engaged)) {
@@ -15384,7 +15396,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
         hands.cancel(p.id);
         continue;
       }
-      const shellButton = p.target.ownerDocument===document && p.target.matches("#menu, #panel wa-button[data-dwell], #grip, #mini, #heart-coach button[data-dwell]");
+      const shellButton = p.target.ownerDocument===document && p.target.matches("#pill wa-button[data-action][data-dwell], #panel wa-button[data-dwell], #grip, #mini, #heart-coach button[data-dwell]");
       // Only targetFor-approved receiver controls can reach this point.
       // They have no shell feedback, edge magnetism or buffered Point.
       const receiverButton=p.target.ownerDocument!==document;
@@ -15398,7 +15410,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
       if(command==="activate"){
         occupied.add(p.target);
         const rect = box(p.target);
-        const guard = {target:p.target,shell:shellButton,receiver:receiverButton,seen:t,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
+        const guard = {origin:p.id,initial:p.target,target:p.target,shell:shellButton,receiver:receiverButton,seen:t,left:rect?.left ?? p.x-slop,right:rect?.right ?? p.x+slop,
           top:rect?.top ?? p.y-slop,bottom:rect?.bottom ?? p.y+slop};
         for (const other of targets) if (other.target === p.target) firedAt.set(other.id,{...guard,x:other.x,y:other.y,point:other===p&&p.point});
         hands.cancel(p.id);
@@ -15415,6 +15427,12 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
   }
   return {
     update, clear, lock, manualChoice,
+    escape(){
+      for(const [owner,g] of firedAt) {
+        if(g.origin===owner && g.initial===g.target && g.shell && g.target.id==="menu" && !g.manual && now()-g.seen<1000)
+          g.back={owner,target:g.target,until:now()+1000};
+      }
+    },
     owners:hands.owners, owns:hands.owns, releasePoint:hands.lift,
     mayStartBoard(id,x,y,eligible){return hands.board(id,eligible,this.reserved(id,x,y));},
     boardEnd:hands.endBoard,
@@ -15607,6 +15625,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       }
     }),
     handoff(){stock.handoff()},
+    escape:stock.escape,
     manualChoice:stock.manualChoice,
     mayStartBoard:(id,x,y,eligible)=>stock.mayStartBoard(id,x,y,eligible),
     boardEnd:stock.boardEnd,
@@ -15637,7 +15656,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
         let feedback=stock.highlight();
         if(!feedback && !suppressed)for(const p of points){
           if(!p.eligible)continue;
-          const target=document.elementFromPoint(p.x,p.y)?.closest("#menu, #grip, #panel wa-button");
+          const target=document.elementFromPoint(p.x,p.y)?.closest("#pill wa-button[data-action][data-dwell], #grip, #panel wa-button");
           if(!target)continue;
           const progress=stock.progress(p.id),duration=readHold();
           if(!feedback||progress!==null)feedback={target,duration,owner:p.id,active:progress!==null,remaining:duration*(1-(progress??0))};
@@ -16601,7 +16620,7 @@ function registry(ops, open) {
   actions.set("camera", {
     run: ops.camera,
     immediate: ops.cameraOn,
-    face: () => ops.cameraOn() ? { label: "Camera", detail: "Camera off", pressed: true } : { mode: 1, label: "Tap to turn on", detail: "Tap to turn on", pressed: false }
+    face: () => ops.cameraOn() ? { label: "Stop camera", detail: "Stop camera", pressed: true } : { mode: 1, label: "Tap to start", detail: "Tap to start camera", pressed: false }
   });
   let firstMirrorView, mirrorCycled = false;
   actions.set("mirror", {
@@ -16614,14 +16633,14 @@ function registry(ops, open) {
       }
       return {
         mode: view === "pip" && !mirrorCycled ? void 0 : { mirror: 1, pip: 2, none: 3 }[view],
-        label: "Mirror",
+        label: "View",
         detail: "Camera view: " + { mirror: "Full", pip: "Window", none: "Hidden" }[view]
       };
     }
   });
   actions.set("rotate", {
     run: ops.rotate,
-    face: () => ({ label: "Rotate", detail: "Rotate camera", disabled: !ops.cameraOn() })
+    face: () => ({ label: "Switch", detail: "Switch camera", disabled: !ops.cameraOn() })
   });
   actions.set("audio", {
     run: ops.audio,
@@ -16648,7 +16667,7 @@ function select(look, actions) {
     else if (ids.includes(id)) notes.add("duplicate removed");
     else ids.push(id);
   }
-  if (!ids.includes("menu")) return fallback("Toolbar layout is missing Menu.");
+  if (!ids.includes("menu")) ids.push("menu");
   return { ids, message: notes.size ? "Toolbar: " + [...notes].join(", ") + "." : "" };
 }
 function pillIconPolicy(look) {
@@ -16675,7 +16694,19 @@ function pillIconPolicy(look) {
   }
   return { selected, pick, notes };
 }
+function pillPresentation(look){
+  const p=look?.pill;
+  // Legacy values apply only where a nested field is absent.
+  const style=p?.gripStyle===undefined && look?.gripStyle==="B" ? "side" : p?.gripStyle;
+  const mode=p?.menuDisplay===undefined && look?.gripStyle==="A-compact" ? "icon" : p?.menuDisplay;
+  return {
+    gripStyle:["side","top"].includes(style)?style:"dots",
+    menuDisplay:["icon","label"].includes(mode)?mode:"icon-label"
+  };
+}
 function buildPill(pill, look, ops, toggle, ready, closePanel) {
+  Object.assign(pill.dataset,pillPresentation(look));
+  pill.dataset.hotbar="";
   const actions = registry(ops, toggle);
   let { ids, message: message2 } = select(look, actions);
   const icons = pillIconPolicy(look);
@@ -16757,13 +16788,14 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
   const menu2 = buttons2.get("menu");
   menu2.setAttribute("aria-controls", "panel");
   menu2.setAttribute("aria-expanded", "false");
+  pill.style.setProperty("--hotbar-count",String(ids.length));
   let visible = ids, fitKey = "", oldCamera;
   let lastIconNotice = "";
   function report() {
     const iconNotice = icons.notes.size ? "Toolbar icons: " + [...icons.notes].join("; ") + "." : "";
     if (iconNotice && iconNotice !== lastIconNotice) console.warn(iconNotice);
     lastIconNotice = iconNotice;
-    const line = [message2, iconNotice, visible.length < ids.length ? "Showing " + visible.length + " of " + ids.length + " controls." : ""].filter(Boolean).join(" ");
+    const line = [message2, iconNotice].filter(Boolean).join(" ");
     if (line !== warning.textContent) warning.textContent = line;
     warning.hidden = !line;
   }
@@ -16781,6 +16813,10 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
         b.setAttribute("aria-pressed", String(face.pressed));
       }
       b.toggleAttribute("disabled", !!face.disabled);
+      if(id==="camera"){
+        b.toggleAttribute("data-tap-only",!ops.cameraOn());
+        b.toggleAttribute("data-dwell",ops.cameraOn());
+      }
       const title = face.detail ?? face.label;
       if (b.title !== title) b.title = title;
     }
@@ -16802,11 +16838,8 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
     if (next.length === visible.length && next.every((id, i) => visible[i] === id)) return;
     const focused = document.activeElement;
     for (const [id, b] of buttons2) b.hidden = !next.includes(id);
-    if (visible.indexOf("menu") !== next.indexOf("menu")) {
-      const after = next[next.indexOf("menu") + 1];
-      pill.insertBefore(menu2, after ? buttons2.get(after) : status);
-    }
     visible = next;
+    pill.style.setProperty("--hotbar-count",String(next.length));
     pill.toggleAttribute("data-compact", next.length < ids.length);
     if (focused === menu2 || focused instanceof HTMLElement && focused.hidden && pill.contains(focused)) {
       menu2.focus({ preventScroll: true });
@@ -16814,13 +16847,13 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
     report();
   }
   function fewer() {
-    const compact = ids.filter((id) => id === "interactions" || id === "menu");
-    if (visible.length <= compact.length) return false;
-    show(compact);
+    const last=visible.filter(id=>id!=="menu").pop();
+    if(!last)return false;
+    show(visible.filter(id=>id!==last));
     return true;
   }
   function fit(vertical, refresh2) {
-    const key = [vertical, innerWidth, innerHeight, status.textContent].join(":");
+    const key = [vertical, innerWidth, innerHeight, pill.dataset.gripStyle, pill.dataset.menuDisplay, status.textContent].join(":");
     if (key === fitKey && !(refresh2 && visible.length < ids.length)) return;
     fitKey = key;
     pill.toggleAttribute("data-vertical", vertical);
@@ -16838,6 +16871,8 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
     fewer,
     invoke,
     compact: () => visible.length < ids.length,
+    overflow: () => ids.filter(id=>!visible.includes(id)),
+    face: id=>actions.get(id).face(),
     displaced: (id) => ids.includes(id) && !visible.includes(id)
   };
 }
@@ -17387,10 +17422,12 @@ function installShell(look, ops) {
     return a && typeof a.x === "number" && Number.isFinite(a.x) && a.x >= 0 && a.x <= 1 && typeof a.y === "number" && Number.isFinite(a.y) && a.y >= 0 && a.y <= 1 ? { x: a.x, y: a.y } : void 0;
   };
   const options = asObject(look.placement);
+  const orientations=["nearest-edge","horizontal","vertical"];
+  const orientation=()=>orientations.includes(look.placement?.orientation)?look.placement.orientation:"nearest-edge";
   const defaultsPill = anchor(options?.pill) ?? { x: look.dockX, y: look.dockY };
   const defaultsPreview = anchor(options?.preview) ?? { x: look.pipX, y: look.pipY };
   const gapAt1280 = typeof options?.gapAt1280 === "number" && Number.isFinite(options.gapAt1280) && options.gapAt1280 >= 1 && options.gapAt1280 <= 32 ? options.gapAt1280 : 8;
-  const profileNote = look.placement !== void 0 && (!options || options.orientation !== "nearest-edge" || !anchor(options.pill) || !anchor(options.preview) || gapAt1280 !== options.gapAt1280) ? "Invalid placement defaults; using safe values." : "";
+  const profileNote = look.placement !== void 0 && (!options || !orientations.includes(options.orientation) || !anchor(options.pill) || !anchor(options.preview) || gapAt1280 !== options.gapAt1280) ? "Invalid placement defaults; using safe values." : "";
   const storageKey2 = "posepointer.placement.v1";
   let remembered = {}, storageNote = "", dragPoint, priority = "pill";
   try {
@@ -17471,6 +17508,8 @@ function installShell(look, ops) {
       savePlacement();
     }
     if (all || group === "Appearance") {
+      look.pill = p.pill;
+      look.placement = p.placement;
       look.cue = p.cue;
       cfg2.cueSounds = saved.cfg.cueSounds;
     }
@@ -17503,10 +17542,12 @@ function installShell(look, ops) {
   resume.addEventListener("click", (event) => {
     const audible = a30DwellTargets.has(resume) ? "dwell" : "tool";
     if ((a30Primary(event, resume) || cfg.inputProfile === "legacy" && event.button === 0) && !resume.hidden) queueMicrotask(() => {
-      if (!resume.hidden && (ops.paused() || bar.compact())) bar.invoke("interactions", event.isTrusted, audible);
+      if (!resume.hidden && ops.paused()) bar.invoke("interactions", event.isTrusted, audible);
     });
   });
   function orient(refresh2 = false) {
+    const requested=orientation();
+    vertical=requested==="nearest-edge" ? remembered.pill?.vertical ?? edgeVertical(defaultsPill.x*globalThis.innerWidth,defaultsPill.y*globalThis.innerHeight,globalThis.innerWidth,globalThis.innerHeight) : requested==="vertical";
     bar.fit(vertical, refresh2);
   }
   function area(w, h, screen) {
@@ -17571,7 +17612,7 @@ function installShell(look, ops) {
   }
   function resumeAccess() {
     resume.hidden = true;
-    if (!ops.paused() && !bar.compact() || !ops.cameraOn() || page || drag) return;
+    if (!ops.paused() || !ops.cameraOn() || page || drag) return;
     resume.textContent = ops.paused() ? "Play" : "Pause";
     const control = pill.querySelector('[data-action="interactions"]:not([hidden])');
     const box = control?.getBoundingClientRect(), zone = area(0, 0, false);
@@ -17621,21 +17662,16 @@ function installShell(look, ops) {
     orient(recheck && !drag);
     let w = pill.offsetWidth, h = pill.offsetHeight;
     if (!w || !h) return;
-    let a = safeBounds(w, h), compactAxis = false;
+    let a = safeBounds(w, h);
     const fitsViewport = (w2, h2) => w2 <= innerWidth && h2 <= innerHeight;
     const safe = (w2, h2, edge = margin) => {
       const i = insets(edge);
       return w2 + i.left + i.right <= innerWidth && h2 + i.top + i.bottom <= innerHeight;
     };
-    if (!drag && (vertical && bar.compact() || !safe(w, h))) {
-      if (vertical) {
-        bar.fit(false, false);
-        compactAxis = true;
-      }
-      bar.fewer();
-      w = pill.offsetWidth;
-      h = pill.offsetHeight;
-      a = safeBounds(w, h);
+    while(!drag && !safe(w,h) && bar.fewer()){
+      w=pill.offsetWidth;
+      h=pill.offsetHeight;
+      a=safeBounds(w,h);
     }
     const camera=reachableCamera();
     dock2.toggleAttribute("data-camera-panel",Boolean(page && page!=="Move toolbar"));
@@ -17686,7 +17722,7 @@ function installShell(look, ops) {
     pill.style.setProperty("--bar-y", px(top));
     const notes = [profileNote, storageNote];
     if (!stock.known) notes.push("Stock control positions are unverified for this app.");
-    if (compactAxis) notes.push("Compact horizontal toolbar: vertical layout does not fit.");
+
     if (!drag && (!pp.clear || previewVisible && !pv.clear)) notes.push("Not enough room for the requested clearance. Using the least-overlap position found.");
     if (!fitsViewport(w, h) || previewVisible && !fitsViewport(boxSize.width, boxSize.height)) notes.push("This display is smaller than the controls.");
     else if (!safe(w, h) || previewVisible && !safe(boxSize.width, boxSize.height, boxSize.inset)) notes.push("The controls fit the screen but cannot clear its full safe area.");
@@ -17716,6 +17752,7 @@ function installShell(look, ops) {
   }
   refresh = place;
   function appearance() {
+    Object.assign(pill.dataset,pillPresentation(look));
     document.body.dataset.palette = look.palette;
     pill.classList.toggle("ink", look.toolbar === "ink");
     panel.classList.toggle("ink", look.menu === "ink");
@@ -17934,7 +17971,7 @@ function installShell(look, ops) {
       case "Menu": {
         link("Controls","controls","gauge");
         link("Camera & view","view","eye");
-        link("More settings","more","gear");
+        link("More settings","more","gear",bar.compact()?"Toolbar options":undefined);
         change("Wrist labels",p1Prefs.wristLabels?"On":"Off",p1Prefs.wristLabels,()=>{
           p1Prefs.wristLabels=!p1Prefs.wristLabels;
           document.documentElement.dataset.wristLabels=p1Prefs.wristLabels?"on":"off";
@@ -17985,6 +18022,15 @@ function installShell(look, ops) {
           audioChoice();
         }
         if(p1Prefs.menuLayout!=="Advanced")link("Apps","apps","table-cells-large");
+        // Use the existing camera slot, Sound and Play where already exposed.
+        for(const id of bar.overflow()){
+          if(id==="camera" || id==="audio" || id==="interactions"&&ops.paused())continue;
+          const face=bar.face(id);
+          const shortcut=button(face.label,(trusted,owner)=>bar.invoke(id,trusted,"tool",owner),
+            face.pressed,undefined,({interactions:"pause",mirror:"eye",rotate:"rotate-left"})[id],false);
+          shortcut.dataset.overflow=id;
+          shortcut.toggleAttribute("disabled",!!face.disabled);
+        }
         const credits=link("Credits & notices","credits","file");
         credits.id="menu-credits";
         credits.dataset.next="";
@@ -18381,13 +18427,27 @@ case "Mirror strength": {
         break;
       }
 
-      case "Appearance":
+      case "Appearance": {
+        for(const [field,label,values,icon] of [
+          ["menuDisplay","Menu button",[["icon-label","Icon + label"],["icon","Icon only"],["label","Label only"]],"bars"],
+          ["gripStyle","Grip",[["dots","Dots"],["side","Side rail"],["top","Top bar"]],"grip-vertical"]
+        ]){
+          const position=values.findIndex(([key])=>key===pillPresentation(look)[field]);
+          change(label,values[position][1],undefined,()=>{
+            look.pill={...look.pill,[field]:values[(position+1)%values.length][0]};
+          },icon);
+        }
+        const mode=orientation();
+        change("Orientation",({"nearest-edge":"Nearest edge",horizontal:"Horizontal",vertical:"Vertical"})[mode],undefined,()=>{
+          look.placement={...look.placement,orientation:orientations[(orientations.indexOf(mode)+1)%orientations.length]};
+        },"rotate-left");
         link("Hands","hands","palette");
         change("Sound", ops.read().cueSounds === "on" ? "On" : "Off", ops.read().cueSounds === "on", (trusted) => {
           ops.audio(trusted);
         }, "volume-xmark", false);
         link("Finishes","finishes", "palette");
         break;
+      }
       case "Finishes":
         for (const [field, label] of [["menu", "Menu finish"], ["toolbar", "Toolbar finish"]]) {
           change(
@@ -18655,7 +18715,10 @@ case "Mirror strength": {
     e.preventDefault();
     if (carrying) finishCarry("cancel");
     else if (drag) interrupt();
-    else navigate("CLOSE");
+    else {
+      navigate("CLOSE");
+      if(e.isTrusted && !page && cfg.inputProfile==="stock")dwell.escape();
+    }
   });
   mini.addEventListener("keydown", (e) => {
     if (!live || drag || !e.key.startsWith("Arrow")) return;

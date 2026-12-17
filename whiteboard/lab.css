@@ -895,3 +895,167 @@ body.hand-board #lab #panel[data-polished]:not(.ink){
 body.hand-board #lab #panel[data-polished]{padding-top:0!important;overflow-anchor:none}
 #lab #panel[data-polished] header{top:0!important;margin-top:0!important;padding-top:calc(var(--pm-pad) + 2px)}
 
+
+/* R9 optical treatment for the existing single-action board toolbar.
+   Grip retains its label, tab stop, capture target and drag handlers.
+   MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] {
+  --r9-blue:linear-gradient(#0874ff,#0060e6);
+  --r9-grip:#465972;
+  --r9-line:#becad8;
+  --pill-target:46px;
+  --pill-width:116px;
+  gap:9px;
+  border-radius:31px;
+  padding-inline:5px 7px;
+  padding-bottom:7px;
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not([data-note]){padding-top:7px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not(.ink){
+  border:1px solid #ffffffed;
+  background:linear-gradient(150deg,#ffffffed,#f2f7ffcf 64%,#fafdffe3);
+  box-shadow:0 0 0 1px #26467017,0 3px 6px #152d4e12,0 10px 22px -6px #102c572b,inset 0 1px 1px #fff,inset 0 -1px 2px #37547516;
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  backdrop-filter:blur(18px) saturate(150%);
+}
+body.hand-board #lab #dock #pill[data-grip-style].ink{--r9-grip:#dfe9f5;--r9-line:#718295}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip{
+  position:relative;box-sizing:border-box;width:44px;height:46px;min-width:44px;
+  padding:0;border:0;border-radius:0;color:var(--r9-grip);background:none;
+  box-shadow:none;--wa-color-fill-normal:transparent;cursor:grab
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip::part(base){
+  display:none
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip::part(start){
+  position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:0;pointer-events:none
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip:active{cursor:grabbing}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip:focus-visible{
+  outline:2px solid var(--blue);outline-offset:-2px;border-radius:8px
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip[data-hand]{color:#00735e}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip wa-icon{
+  width:16px;height:24px;display:block;pointer-events:none;
+  color:inherit;background:currentColor;mask:url("data:image/svg+xml;base64,PHN2ZyBjbGFzcz0icHAtZG90cyIgYXJpYS1oaWRkZW49InRydWUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iODAgNDggOTYgMTYwIiBmaWxsPSJjdXJyZW50Q29sb3IiPjxwYXRoIGQ9Ik0xMDAsMjAwYTEyLDEyLDAsMSwxLDEyLTEyQTEyLDEyLDAsMCwxLDEwMCwyMDBabTAtNjBhMTIsMTIsMCwxLDEsMTItMTJBMTIsMTIsMCwwLDEsMTAwLDE0MFptMC02MGExMiwxMiwwLDEsMSwxMi0xMkExMiwxMiwwLDAsMSwxMDAsODBabTU2LDEyMGExMiwxMiwwLDEsMSwxMi0xMkExMiwxMiwwLDAsMSwxNTYsMjAwWm0wLTYwYTEyLDEyLDAsMSwxLDEyLTEyQTEyLDEyLDAsMCwxLDE1NiwxNDBabTAtNjBhMTIsMTIsMCwxLDEsMTItMTJBMTIsMTIsMCwwLDEsMTU2LDgwWiIvPjwvc3ZnPg==") center/contain no-repeat
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] :is(#grip,#menu) wa-icon::part(svg){
+  visibility:hidden
+}
+body.hand-board #lab #dock #pill:is([data-grip-style=side],[data-grip-style=top])[data-hotbar] #grip wa-icon{
+  mask:none;min-width:0;min-height:0;width:5px;height:28px;border-radius:5px;
+  box-shadow:inset 0 1px 2px #263d5b80,0 1px 0 #fff
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not([data-vertical],[data-grip-style=top]) #grip::after{
+  /* Cancel the legacy dwell pseudo-element inset and 3px ring padding. */
+  content:"";position:absolute;box-sizing:border-box;padding:0;margin:0;border:0;
+  inset:50% 0 auto auto;transform:translateY(-50%);width:1px;height:26px;
+  mask:none;opacity:1;border-radius:0;pointer-events:none;background:var(--r9-line)
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu{
+  box-sizing:border-box;min-width:0;padding:0;
+  width:116px;height:46px;border-radius:23px;color:#fff;
+  font:600 17px/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:-.15px
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu::part(base){
+  width:100%;flex-direction:row;justify-content:center;align-items:center;
+  border:none;gap:0;color:white;background:var(--r9-blue);
+  box-shadow:inset 0 1px 1px #ffffff66,inset 0 0 0 1px #003da224,0 2px 5px #0054c426;
+  transition:none;transform:none
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu::part(start){margin:0;padding:0}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu::part(label){flex:none;margin:0;padding:0}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu wa-icon{
+  width:21px;height:21px;display:block;color:inherit;background:currentColor;
+  mask:url("data:image/svg+xml;base64,PHN2ZyBjbGFzcz0icHAtYmFycyIgYXJpYS1oaWRkZW49InRydWUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDQ0OCA1MTIiPjwhLS0hIEZvbnQgQXdlc29tZSBGcmVlIDcuMy4xIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlL2ZyZWUgKEljb25zOiBDQyBCWSA0LjAsIEZvbnRzOiBTSUwgT0ZMIDEuMSwgQ29kZTogTUlUIExpY2Vuc2UpIENvcHlyaWdodCAyMDI2IEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMCA5NkMwIDc4LjMgMTQuMyA2NCAzMiA2NGwzODQgMGMxNy43IDAgMzIgMTQuMyAzMiAzMnMtMTQuMyAzMi0zMiAzMkwzMiAxMjhDMTQuMyAxMjggMCAxMTMuNyAwIDk2ek0wIDI1NmMwLTE3LjcgMTQuMy0zMiAzMi0zMmwzODQgMGMxNy43IDAgMzIgMTQuMyAzMiAzMnMtMTQuMyAzMi0zMiAzMkwzMiAyODhjLTE3LjcgMC0zMi0xNC4zLTMyLTMyek00NDggNDE2YzAgMTcuNy0xNC4zIDMyLTMyIDMyTDMyIDQ0OGMtMTcuNyAwLTMyLTE0LjMtMzItMzJzMTQuMy0zMiAzMi0zMmwzODQgMGMxNy43IDAgMzIgMTQuMyAzMiAzMnoiLz48L3N2Zz4=") center/contain no-repeat
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu[data-hand]::part(base){
+  color:#054b42;background:#c6f9e9;box-shadow:none
+}
+/* Keep Menu's aria-label, hit area and handlers in every display mode. */
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar][data-menu-display=icon-label] #menu::part(label){margin-inline-start:5px}
+body.hand-board #lab #dock #pill[data-menu-display=icon][data-hotbar] #menu{width:46px}
+body.hand-board #lab #dock #pill[data-menu-display=icon] #menu::part(label),
+body.hand-board #lab #dock #pill[data-menu-display=icon] #menu > span,
+body.hand-board #lab #dock #pill[data-menu-display=label] #menu::part(start),
+body.hand-board #lab #dock #pill[data-menu-display=label] #menu > wa-icon[slot=start]{display:none}
+body.hand-board #lab #dock #pill[data-menu-display=label][data-hotbar] #menu{width:88px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar][data-vertical]{padding-inline:7px;gap:3px}
+body.hand-board #lab #dock #pill[data-grip-style=top][data-hotbar]{
+  flex-direction:column;gap:0;padding-inline:6px;padding-bottom:6px;border-radius:30px
+}
+body.hand-board #lab #dock #pill[data-grip-style=top][data-hotbar]:not([data-note]){padding-top:0}
+body.hand-board #lab #dock #pill[data-grip-style=top][data-hotbar] #grip{width:100%;min-width:46px;height:44px}
+body.hand-board #lab #dock #pill[data-grip-style=top][data-hotbar] #grip wa-icon{width:38px;height:5px}
+@media(prefers-reduced-transparency:reduce){
+ body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not(.ink){background:#f7faff;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(forced-colors:active){
+ body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] :is(#grip,#menu) wa-icon{
+   forced-color-adjust:none;background:ButtonText
+ }
+}
+
+/* Auxiliary actions remain on the same measured controls as Menu. */
+body.hand-board #lab #dock #pill[data-hotbar]:not([data-single]){
+  gap:5px; border-radius:30px;
+}
+body.hand-board #lab #dock #pill[data-hotbar]:not([data-single])[data-vertical]{
+  padding:5px 7px 7px;gap:4px;
+}
+body.hand-board #lab #dock #pill[data-hotbar][data-grip-style=top]:not([data-single],[data-vertical]){
+  display:grid;grid-template-columns:repeat(var(--hotbar-count),auto);
+  row-gap:0;align-items:center;
+}
+body.hand-board #lab #dock #pill[data-hotbar][data-grip-style=top]:not([data-single],[data-vertical]) #grip{
+  grid-column:1/-1;
+}
+body.hand-board #lab #dock #pill[data-hotbar]:not([data-single]) #grip::after{right:2px}
+body.hand-board #lab #dock #pill[data-hotbar]:not([data-single]) wa-button[data-action]:not(#menu){
+  width:90px;height:56px;font:600 13px/1.1 system-ui,sans-serif;
+  color:#253a55;border-radius:21px;
+}
+body.hand-board #lab #dock #pill[data-hotbar].ink wa-button[data-action]:not(#menu){color:white}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)::part(base){
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  background:#7088a012;border:none;padding:0;border-radius:inherit;
+}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)::part(end){display:none}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu) wa-icon[slot=start]{
+  font-size:19px;width:19px;height:19px;min-width:0;
+}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)[aria-pressed=true]::part(base){
+  background:#ddeaff;color:#084da6;
+}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu,[disabled]):is(:hover,[data-hand])::part(base){
+  background:#c6f9e9;color:#054b42;
+}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action][disabled]{opacity:.58}
+body.hand-board #lab #dock #pill[data-hotbar][data-keyboard] wa-button[data-action]:focus-within::part(base){
+  outline:2px solid var(--teal);outline-offset:2px
+}
+
+body.hand-board #lab #dock #pill[data-hotbar]:not([data-single],[data-vertical]) wa-button[data-action]:not(#menu,#pill-camera){
+  width:56px;
+}
