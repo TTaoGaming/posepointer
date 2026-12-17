@@ -2087,6 +2087,7 @@ function createMediaPipeSource({
   minPresence = 0.5,
   minTracking = 0.5,
   frameCanvas,
+  planFrame,
   onDelegateChange
 } = {}) {
   let landmarker = null;
@@ -2138,9 +2139,12 @@ function createMediaPipeSource({
       try {
         let input = video2;
         if (frameCanvas) {
-          if (frameCanvas.width !== video2.videoWidth || frameCanvas.height !== video2.videoHeight) {
-            frameCanvas.width = video2.videoWidth;
-            frameCanvas.height = video2.videoHeight;
+          const size=planFrame?planFrame(now,video2.videoWidth,video2.videoHeight):
+            {width:video2.videoWidth,height:video2.videoHeight};
+          if(!size){schedule();return}
+          if(frameCanvas.width!==size.width || frameCanvas.height!==size.height){
+            frameCanvas.width=size.width;
+            frameCanvas.height=size.height;
           }
           frameCanvas.getContext("2d").drawImage(video2, 0, 0, frameCanvas.width, frameCanvas.height);
           input = frameCanvas;
@@ -2170,8 +2174,9 @@ function createMediaPipeSource({
           windowStart = now;
         }
         nextFrame = toFrame(result, poseResult, now);
-        nextFrame.capturedAt = Number.isFinite(meta?.captureTime) ? meta.captureTime : now;
-        nextFrame.captureClock = Number.isFinite(meta?.captureTime) ? "camera" : "callback";
+        const cameraTime=Number.isFinite(meta?.captureTime)&&meta.captureTime<=now;
+        nextFrame.capturedAt = cameraTime ? meta.captureTime : now;
+        nextFrame.captureClock = cameraTime ? "camera" : "callback";
         if (firstDetect) {
           firstDetect();
           firstDetect = null;
@@ -15493,7 +15498,13 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
   function targetAt(x, y) {
     const hit = document.elementFromPoint(x, y);
     const target = hit?.closest(selector);
-    if(gmRun?.live)return target?.matches("#heart-coach button")&&!target.closest(a38Inactive)?target:null;
+    if(gmRun?.live){
+      if(!target || target.closest(a38Inactive))return null;
+      if(target.matches("#heart-coach button"))return target;
+      if(gmRun.target==="menu" && target===gmRun.menu)return target;
+      if(gmRun.target==="close" && target===gmRun.close)return target;
+      return null;
+    }
     if (target && lab2.contains(target) && !target.closest(a38Inactive)) return target;
     return cfg.inputProfile === "stock" && paused ? null : targetFor(hit,iframe,cfg,intro,x,y);
   }
@@ -15649,6 +15660,11 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
           eligible: c.inCrop !== false && !c.disarmHolding && c.state !== "cancelled" &&
             (controls ? controls.accepts(c) : c.armed && !pointing(c))
         }));
+        // The Menu exercise teaches open-palm dwell. A pointing hand
+        // may still press the coach's own Skip and Stop buttons.
+        if(gmRun?.target==="menu")for(const p of points){
+          if(p.pose!=="palm" && targetAt(p.x,p.y)===gmRun.menu)p.eligible=false;
+        }
         const activity = controls ? controls.busy() :
           cursors2.some(c => c.state === "down" || c.early === "commit" || c.early === "lift");
         const suppressed=blocked || activity || document.hidden;
@@ -16756,10 +16772,16 @@ function buildPill(pill, look, ops, toggle, ready, closePanel) {
   function invoke(id, trusted, audible = "tool", owner) {
     const action = actions.get(id);
     if (!ready() || action.face().disabled || !(action.immediate?.() || ops.idle(owner,trusted))) return;
+    const lesson=ops.practice?.();
+    if(lesson && (id!=="menu" || lesson.target!=="menu" || lesson.menu!==menu2 ||
+       !menu2.isConnected || !lesson.panel.hidden || lesson.panel.dataset.route!=="closed" ||
+       (!trusted && owner===undefined)))return;
     if (id === "camera" && !ops.cameraOn() && !trusted) return;
     if (!trusted) pill.removeAttribute("data-keyboard");
     if (id !== "menu") closePanel();
     ops.accepted(() => action.run(trusted), id === "audio" ? null : audible);
+    if(lesson && lesson===ops.practice?.() && !lesson.panel.hidden &&
+       lesson.panel.dataset.route==="menu" && lesson.close?.isConnected)gmToolbar(lesson,"close");
   }
   for (const id of ids) {
     const b = document.createElement("wa-button");
@@ -17322,83 +17344,224 @@ function previewBox(size) {
 var { targets: sides, edgeMarginPx: margin, dragSlopPx } = layout_default.pillSnap;
 var edges = Object.keys(sides);
 const captureChoices={
-  auto:{label:"Auto"},
-  light:{label:"360p · 15 fps",short:360,fps:15},
-  balanced:{label:"360p · 30 fps",short:360,fps:30},
-  detail:{label:"720p · 30 fps",short:720,fps:30}
+  auto:{label:"Auto",short:480},
+  light:{label:"360p",short:360},
+  balanced:{label:"480p",short:480},
+  detail:{label:"720p",short:720},
+  full:{label:"1080p",short:1080}
 };
-// A request belongs to one live stream. No new camera permission or stored
-// device identifiers. Only completed inference callbacks enter this counter.
 function captureOptions(video,live,cut){
-  let mode="auto",requested="auto",initial,changing=false,message="";
-  let start=0,count=0,rate=0,last=0,notify;
+  const cfg=typeof shellLook!=="undefined" ? shellLook?.cameraQuality??{} : {};
+  const heights=[360,480,720,1080,1440,2160,4320],rates=[30,60,90,120];
+  const bounded=(n,min,max,fallback)=>Number.isInteger(n)&&n>=min&&n<=max?n:fallback;
+  const downWindows=bounded(cfg.downWindows,2,10,2),upWindows=bounded(cfg.upWindows,4,30,5);
+  const cooldownMs=bounded(cfg.cooldownMs,3000,60000,7000);
+  let mode=Object.hasOwn(captureChoices,cfg.model)?cfg.model:"auto";
+  let cameraShort=heights.includes(cfg.cameraShort)?cfg.cameraShort:1080;
+  let cameraFps=rates.includes(cfg.cameraFps)?cfg.cameraFps:60;
+  let targetFps=cfg.targetFps===60?60:30,autoShort=480;
+  let changing=false,message="",notify,owner,epoch=0,expiry;
+  let due=0,clock=-Infinity,width=0,height=0,start,last,count=0,rate=0,handCount=0,handRate=0;
+  let sdkSum=0,prepSum=0,costMs=null;
+  const presets=new Map();
+  for(const key of ["low","medium","high"]){
+    const p=cfg.presets?.[key];
+    if(p && heights.includes(p.cameraShort) && rates.includes(p.cameraFps) &&
+       Object.hasOwn(captureChoices,p.model) && [30,60].includes(p.targetFps))presets.set(key,p);
+  }
+  const sameRequest=p=>p.cameraShort===cameraShort && p.cameraFps===cameraFps;
+  let partial=false;
+  const selected=()=>partial?"low":[...presets].find(([,p])=>sameRequest(p)&&p.model===mode&&p.targetFps===targetFps)?.[0]??null;
+  let slow=0,fast=0,changedAt=-Infinity,sourceW=0,sourceH=0;
   const track=()=>video.srcObject?.getVideoTracks?.()[0];
   const current=tr=>live() && tr && tr===track() && tr.readyState!=="ended";
   const read=(tr,method)=>{try{return tr?.[method]?.()??{}}catch{return {}}};
-  const settings=tr=>{
+  function settings(tr){
     const s=read(tr,"getSettings");
     return {w:s.width||video.videoWidth,h:s.height||video.videoHeight,fps:s.frameRate};
-  };
+  }
+  function dimensions(short,w,h){
+    const scale=short/Math.min(w,h);
+    return {width:Math.round(w*scale/2)*2,height:Math.round(h*scale/2)*2};
+  }
+  function available(short,fps){
+    if(!heights.includes(short)||!rates.includes(fps))return false;
+    const tr=track(),caps=read(tr,"getCapabilities"),{w,h}=settings(tr);
+    const inRange=(r,n)=>(!r?.max||n<=r.max)&&(!r?.min||n>=r.min);
+    if(!inRange(caps.frameRate,fps))return false;
+    if(!w||!h)return true;
+    const size=dimensions(short,w,h);
+    return inRange(caps.width,size.width)&&inRange(caps.height,size.height);
+  }
   function status(){
-    const tr=track(),{w,h,fps}=settings(tr);
+    const tr=track(),{w,h,fps}=settings(tr),caps=read(tr,"getCapabilities");
     const hz=Number.isFinite(fps)&&fps>0?Number(fps.toFixed(1))+" fps":"fps unavailable";
     const size=w&&h?w+" × "+h:"Size unavailable";
-    return {mode,requested,changing,message,actual:size+" · "+hz,
-      detector:rate && performance.now()-last<1600?rate.toFixed(1)+" checks/s":"Measuring…",
-      supported:!!current(tr) && typeof tr.applyConstraints==="function"};
+    const fresh=!!rate&&current(tr)&&performance.now()-last<1600;
+    return {mode,requested:mode,preset:selected(),costMs:fresh?costMs:null,changing,message,actual:size+" · "+hz,
+      handRate:fresh?handRate:null,detector:fresh?rate.toFixed(1)+" checks/s":"Measuring…",
+      processing:(width&&height?width+" × "+height:"Measuring…")+" · target "+targetFps+" fps",
+      width,height,targetFps,cameraShort,cameraFps,sourceWidth:w,sourceHeight:h,sourceFps:fps??null,
+      maxWidth:caps.width?.max??null,maxHeight:caps.height?.max??null,maxFps:caps.frameRate?.max??null,
+      cameraMinFps:caps.frameRate?.min??null,autoShort,limited:!!fresh&&rate<targetFps*.9,
+      supported:!!current(tr)&&typeof tr.applyConstraints==="function"};
   }
-  function sample(now){
-    if(changing)return;
-    if(!start||now-last>1600){start=last=now;count=rate=0;return}
-    if(now<=last)return;
-    last=now;count++;
-    if(now-start>=1000){
-      rate=1000*count/(now-start);count=0;start=now;
-      notify?.();
+  function reset(){
+    start=last=undefined;count=rate=handCount=handRate=sdkSum=prepSum=slow=fast=0;
+  }
+  function plan(now,w,h){
+    const tr=track();
+    if(!current(tr)||!Number.isFinite(now)||!(w>0&&h>0))return null;
+    if(tr!==owner){
+      owner=tr;epoch++;changing=false;partial=false;message="";reset();clock=-Infinity;due=0;changedAt=-Infinity;autoShort=480;
     }
+    if(changing||now<=clock)return null;
+    if(now-clock>1600 || sourceW!==w || sourceH!==h){reset();due=0;sourceW=w;sourceH=h}
+    const interval=now-clock;clock=now;
+    // Fractional deadlines in callback milliseconds. At most one fresh input,
+    // even after suspension. Never run a catch-up batch.
+    const period=1000/targetFps;
+    // Near-rate streams can present a frame early. Borrow at most one
+    // period, only when the incoming cadence is slower than 1.67x target.
+    if(now+.25<due && !(interval>.6*period && due-now<=period))return null;
+    // No catch-up after a gap. Discard expired credit on slow streams.
+    due=due>0&&interval<2*period ? Math.max(due,now-period)+period : now+period;
+    const short=mode==="auto"?autoShort:captureChoices[mode].short;
+    const size=dimensions(short,w,h);
+    const prior=width!==Math.min(w,size.width)||height!==Math.min(h,size.height);
+    width=Math.min(w,size.width);height=Math.min(h,size.height);
+    if(prior)notify?.();
+    return {width,height};
   }
-  async function choose(key){
-    const profile=captureChoices[key],tr=track();
-    if(!profile||changing||!current(tr)||typeof tr.applyConstraints!=="function")return;
-    if(mode===key && requested===mode)return;
+  function sample(now,sdkMs=0,hasLandmarks=false,prepMs=0){
+    if(changing||!current(owner)||!Number.isFinite(now))return;
+    if(last===undefined||now-last>1600){reset();start=last=now;return}
+    if(now<=last)return;
+    last=now;count++;if(hasLandmarks)handCount++;
+    sdkSum+=Math.max(0,sdkMs);prepSum+=Math.max(0,prepMs);
+    if(now-start<1000)return;
+    rate=1000*count/(now-start);handRate=1000*handCount/(now-start);handCount=0;
+    const budget=1000/targetFps,mean=(sdkSum+prepSum)/count;
+    costMs=Number.isFinite(mean)?mean:null;
+    count=sdkSum=prepSum=0;start=now;
+    // Slow capture alone is not evidence of expensive inference.
+    slow=rate<.9*targetFps && mean>.85*budget?slow+1:0;
+    fast=rate>=.94*targetFps && mean<.58*budget?fast+1:0;
+    if(mode==="auto" && Math.min(sourceW,sourceH)>360 && now-changedAt>=cooldownMs &&
+       (autoShort===480?slow>=downWindows:fast>=upWindows)){
+      autoShort=autoShort===480?360:480;changedAt=now;
+      slow=fast=0;
+    }
+    notify?.();
+  }
+  function changeProcessing(key,fps){
+    if(!Object.hasOwn(captureChoices,key)||![30,60].includes(fps)||changing||!current(track()))return;
+    if(mode===key&&fps===targetFps)return;
+    partial=false;mode=key;targetFps=fps;autoShort=480;changedAt=-Infinity;
+    message="";reset();notify?.();
+  }
+  // Commit the tracking settings only on the same valid stream that
+  // accepted the camera request. No second permission prompt or restart.
+  function preset(key){
+    const p=presets.get(key);
+    if(!p||changing||!current(track()))return;
+    if(sameRequest(p))return changeProcessing(p.model,p.targetFps);
+    if(key==="low" && (typeof track().applyConstraints!=="function" || !available(p.cameraShort,p.cameraFps))){
+      changeProcessing(p.model,p.targetFps);
+      partial=true;message="Low tracking active. Camera unchanged.";notify?.();return;
+    }
+    if(typeof track().applyConstraints!=="function"){
+      message="Camera settings are fixed.";notify?.();return;
+    }
+    return capture(p.cameraShort,p.cameraFps,p);
+  }
+  async function capture(short,fps,profile){
+    const tr=track();
+    if(changing||!current(tr)||typeof tr.applyConstraints!=="function")return;
+    if(!available(short,fps)){message="Camera setting unavailable.";notify?.();return}
     const before=settings(tr);
     if(!before.w||!before.h){message="Waiting for camera dimensions.";notify?.();return}
-    const prior=read(tr,"getConstraints");
-    initial??=prior;
-    const scale=profile.short/Math.min(before.w,before.h);
-    const w=Math.round(before.w*scale/2)*2,h=Math.round(before.h*scale/2)*2;
-    const wanted=key==="auto"?initial:{
-      width:{ideal:w},height:{ideal:h},frameRate:{ideal:profile.fps},
-      aspectRatio:{ideal:before.w/before.h},resizeMode:{ideal:"none"}
-    };
-    requested=key;changing=true;message="Applying…";cut();notify?.();
+    const prior=read(tr,"getConstraints"),size=dimensions(short,before.w,before.h);
+    const wanted={width:{ideal:size.width},height:{ideal:size.height},frameRate:{ideal:fps},
+      aspectRatio:{ideal:before.w/before.h},resizeMode:{ideal:"none"}};
+    owner=tr;const ticket=++epoch,valid=()=>ticket===epoch&&current(tr);
+    changing=true;message="Applying…";cut();reset();notify?.();
     try{
       await tr.applyConstraints(wanted);
-      if(!current(tr))return;
-      const s=settings(tr);
-      const ratio=(s.w/s.h)/(before.w/before.h);
-      if(key!=="auto" && (ratio<.97||ratio>1.03)){
+      if(!valid())return;
+      const s=settings(tr),ratio=(s.w/s.h)/(before.w/before.h);
+      if(!Number.isFinite(ratio)||ratio<.97||ratio>1.03){
         message="Camera shape changed. Could not confirm restoration.";
         try{
           await tr.applyConstraints(prior);
-          if(!current(tr))return;
+          if(!valid())return;
           const after=settings(tr);
-          if(after.w===before.w && after.h===before.h)message="That shape is unavailable. Previous frame restored.";
+          if(after.w===before.w&&after.h===before.h)message="That shape is unavailable. Previous frame restored.";
         }catch{}
         return;
       }
-      mode=key;
-      const differs=key!=="auto" && (s.w!==w||s.h!==h||s.fps>0&&Math.abs(s.fps-profile.fps)>.6);
-      message=differs?"The camera supplied a different setting.":"Open your palm to resume.";
+      cameraShort=short;cameraFps=fps;partial=false;
+      if(profile){mode=profile.model;targetFps=profile.targetFps;autoShort=480;changedAt=-Infinity}
+      const differs=s.w!==size.width||s.h!==size.height||s.fps>0&&Math.abs(s.fps-fps)>.6;
+      message=differs?"The camera supplied a different setting.":!(s.fps>0)?
+        "Camera frame rate unavailable. Open your palm to resume.":"Open your palm to resume.";
     }catch{
-      if(current(tr))message="Request unavailable. Previous settings kept.";
+      if(valid())message="Request unavailable. Previous settings kept.";
     }finally{
-      changing=false;start=count=rate=last=0;
-      if(current(tr)){cut();notify?.()}
+      if(ticket===epoch){
+        changing=false;
+        if(valid()){reset();cut();notify?.()}
+      }
     }
   }
-  function stall(){start=count=rate=last=0;notify?.()}
-  return {stall,get changing(){return changing},status,sample,choose,subscribe(fn){notify=fn;fn();return ()=>{notify=undefined}}};
+  // The contact watchdog cuts input immediately. Its 200ms limit must
+  // not erase valid slow measurements. Expire only the visible readout.
+  function stall(){
+    if(!notify||!rate||last===undefined)return;
+    clearTimeout(expiry);
+    expiry=setTimeout(()=>notify?.(),Math.max(0,Math.ceil(1601-performance.now()+last)));
+  }
+  return {plan,capture,available,preset,profile:key=>presets.get(key),initial:{width:Math.round(cameraShort*16/9/2)*2,height:cameraShort,fps:cameraFps},
+    stall,get changing(){return changing},status,sample,choose:key=>changeProcessing(key,targetFps),
+    pace:fps=>changeProcessing(mode,fps),subscribe(fn){
+      notify=fn;fn();
+      if(rate&&last!==undefined&&performance.now()-last<1600)stall();
+      return ()=>{clearTimeout(expiry);notify=undefined};
+    }};
+}
+
+// Keep telemetry out of the interaction tree. No replacement of focused
+// controls, no live-region chatter on every measurement window.
+function mountQualityReadout(grid,compact=false){
+  const root=globalThis.document.createElement("div");
+  root.className="quality-stats"+(compact?" quality-compact":"");
+  function line(id){
+    const el=globalThis.document.createElement("p");
+    el.id="quality-"+id;root.append(el);return el;
+  }
+  const request=compact?null:line("request"),actual=compact?null:line("actual");
+  const processing=compact?null:line("processing"),route=line("processor");
+  const detector=line("detector"),hands=line("hands"),cost=line("cost"),hint=line("limit");
+  const message=compact?null:line("message");
+  message?.setAttribute("role","status");
+  grid.append(root);
+  const set=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value};
+  function update(s,processor){
+    set(request,"Requested · "+s.cameraShort+"p · "+s.cameraFps+" fps");
+    set(actual,"Reported · "+s.actual);
+    set(processing,"Model · "+s.processing);
+    set(route,processor||"Inactive");
+    set(detector,"Measured · "+s.detector);
+    set(hands,"With hands · "+(Number.isFinite(s.handRate)?s.handRate.toFixed(1)+"/s":"Measuring…"));
+    set(cost,Number.isFinite(s.costMs)?Math.round(s.costMs)+" ms/check":"Cost pending");
+    const cameraLimited=s.sourceFps>0&&s.sourceFps<s.targetFps*.9&&s.costMs!==null&&s.costMs<850/s.targetFps;
+    set(hint,!s.limited?"":cameraLimited?"Camera rate below target":
+      s.mode==="light"?"Below target":"Below target · try Low");
+    const mismatch=(s.sourceWidth&&s.sourceHeight&&Math.min(s.sourceWidth,s.sourceHeight)!==s.cameraShort)||
+      (s.sourceFps>0&&Math.abs(s.sourceFps-s.cameraFps)>.6);
+    set(message,s.message||(!s.supported?"Camera settings are fixed.":mismatch?"The camera supplied a different setting.":""));
+  }
+  return {root,update,request,actual,processing};
 }
 
 function installShell(look, ops) {
@@ -17546,7 +17709,7 @@ function installShell(look, ops) {
     });
   });
   function orient(refresh2 = false) {
-    const requested=orientation();
+    const requested=ops.practice?.()?"horizontal":orientation();
     vertical=requested==="nearest-edge" ? remembered.pill?.vertical ?? edgeVertical(defaultsPill.x*globalThis.innerWidth,defaultsPill.y*globalThis.innerHeight,globalThis.innerWidth,globalThis.innerHeight) : requested==="vertical";
     bar.fit(vertical, refresh2);
   }
@@ -17677,7 +17840,7 @@ function installShell(look, ops) {
     dock2.toggleAttribute("data-camera-panel",Boolean(page && page!=="Move toolbar"));
     const reach=reachableBounds(a,w,h,camera);
     const boxSize = touchPreview({ width: innerWidth, height: innerHeight });
-    const pa = remembered.pill ?? defaultsPill, va = remembered.preview ?? defaultsPreview;
+    const pa = ops.practice?.()?{x:.5,y:1}:remembered.pill ?? defaultsPill, va = remembered.preview ?? defaultsPreview;
     const targetP = { x: pa.x * innerWidth - w / 2, y: pa.y * innerHeight - h / 2 };
     const targetV = { x: va.x * innerWidth - boxSize.width / 2, y: va.y * innerHeight - boxSize.height / 2 };
     const vBounds = safeBounds(boxSize.width, boxSize.height, boxSize.inset);
@@ -17768,6 +17931,50 @@ function installShell(look, ops) {
   }
   const p7WireShown=()=> (touchSession?.handScene??cfg.scene)===p7Model?.wireframe;
   let releaseTrailer,releaseQuality;
+  let refreshControlReadout,lastPalmThreshold,dwellExpanded=false;
+  function mountControlReadout(kind,grid,output){
+    output.id=kind+"-live";
+    if(kind==="controls"||kind==="tracking")grid.append(output);
+    const quality=touchSession?.quality;
+    const metrics=kind==="controls"&&quality?mountQualityReadout(grid,true):null;
+    function refresh(){
+      if(!output.isConnected)return;
+      const session=touchSession;
+      const off=!ops.cameraOn()?"Camera off":ops.paused()?"Controls paused":
+        !session||!quality?"Waiting for camera":quality.changing?"Camera changing":"";
+      if(metrics)metrics.root.hidden=!!off;
+      const age=session?globalThis.performance.now()-session.lastAt:Infinity;
+      const unavailable=off||(session.stalled||!(age>=0&&age<bindings.safety.stallMs)?"Waiting for tracking":"");
+      let text=unavailable;
+      if(unavailable)lastPalmThreshold=undefined;
+      else{
+        const seen=session.cursors.filter(c=>c.landmarks&&!c.absent&&!c.ignored);
+        const inside=seen.filter(c=>c.inCrop!==false);
+        const active=inside.filter(c=>c.armed&&!c.disarmHolding&&!c.disarmedByGesture&&c.state!=="cancelled");
+        if(kind==="controls"){
+          const points=active.filter(c=>c.dwellPose==="point").length;
+          text="Hands · "+seen.length+" seen · "+active.length+" active · "+points+" pointing";
+        }else if(kind==="tracking"){
+          text=seen.length?"Inside active area · "+inside.length+" of "+seen.length+" hands":"No hands seen";
+        }else{
+          const holds=active.map(c=>dwell.stockProgress(c.pointerId)).filter(Number.isFinite);
+          text=holds.length?"Hold · "+Math.floor(100*Math.max(...holds))+"%":
+            !seen.length?"No hands seen":!active.length?"Open palm to activate":
+            lastPalmThreshold?"Last palm ≥ "+lastPalmThreshold+" ms":"No hold";
+        }
+      }
+      if(kind==="dwell")text="Target "+look.dwellMs+" ms · "+text;
+      if(output.textContent!==text)output.textContent=text;
+    }
+    refreshControlReadout=refresh;
+    refresh();
+    if(metrics)releaseQuality=quality.subscribe(()=>{
+      if(!output.isConnected)return;
+      metrics.update(quality.status(),touchSession?.processor);
+      refresh();
+      refreshScroll?.();
+    });
+  }
   function syncFullscreen(){
     const control=panel.querySelector("#device-full");
     if(!control)return;
@@ -17782,6 +17989,8 @@ function installShell(look, ops) {
   function render2({route,page:next},focus,returnRoute) {
     panel.dataset.route=route;
     releaseQuality?.();releaseQuality=undefined;
+    refreshControlReadout=undefined;
+    if(next!=="Dwell time"){lastPalmThreshold=undefined;dwellExpanded=false}
     releaseTrailer?.(); releaseTrailer=undefined;
     ops.clear();
     page = next;
@@ -17840,7 +18049,12 @@ function installShell(look, ops) {
         queueMicrotask(() => {
           if (live && b.isConnected && !b.closest("[disabled],[inert],[hidden],[aria-disabled='true']") && !drag && ((b.id==="menu-camera"&&e.isTrusted)||ops.idle(owner,e.isTrusted))) {
             if (!e.isTrusted && b.hasAttribute("data-tap-only")) return;
+            const lesson=ops.practice?.();
+            if(lesson && (lesson.target!=="close" || lesson.close!==b || panel.hidden ||
+               navigation.read().route!=="menu" || (!e.isTrusted && owner===undefined)))return;
             ops.accepted(() => action(e.isTrusted,owner), feedback ? audible : null);
+            if(lesson && lesson===ops.practice?.() && panel.hidden &&
+               navigation.read().route==="closed")gmFinish(true);
           }
         });
       });
@@ -17892,7 +18106,12 @@ function installShell(look, ops) {
       return control;
     }
     if(route!=="menu")header.append(button("Back",()=>navigate("BACK"),undefined,undefined,"chevron-left"));
+    const practice=ops.practice?.();
     const close=button("Close",()=>navigate("CLOSE"),undefined,undefined,"xmark");
+    if(practice){
+      practice.close=close;
+      close.dataset.practiceClose="";
+    }
     const more = button("Scroll", () => {
       const room = panel.clientHeight - header.offsetHeight;
       const step = Math.max(44,room-44);
@@ -18054,6 +18273,7 @@ function installShell(look, ops) {
           applyControlProfile();
           navigate("REFRESH","Reset profile");
         },undefined,undefined,"rotate-left");
+        mountControlReadout("controls",grid,note(""));
         const early=ops.read().gestureLeadMs;
         note(cursorName(hoverMode)+" cursor"+(p1Prefs.cursorOverride?" (set in Camera & view)":"")+(early?" · "+early+" ms lookahead":" · Early recognition off"));
         break;
@@ -18124,50 +18344,116 @@ case "View": {
 case "Camera quality": {
         const quality=touchSession?.quality;
         if(!quality){note("Start the camera to adjust its picture.");break}
-        const choices=[];
-        for(const [key,{label}] of Object.entries(captureChoices)){
-          const entry=button(label,()=>void quality.choose(key),false,undefined,"gauge");
-          entry.id="quality-"+key;
-          choices.push([key,entry]);
+        const initial=quality.status();
+        let short=initial.cameraShort,fps=initial.cameraFps;
+        const sizes=[360,480,720,1080,1440,2160,4320],rates=[30,60,90,120];
+        const modes=Object.keys(captureChoices);
+        const sizeLabel=n=>n+"p"+({1440:" QHD/2K",2160:" 4K",4320:" 8K"}[n]||"");
+        const allowedRates=n=>rates.filter(rate=>quality.available(n,rate));
+        const allowedSizes=()=>sizes.filter(n=>rates.some(rate=>quality.available(n,rate)));
+        const cycle=(list,value)=>list.find(n=>n>value)??list[0]??value;
+        const presets=[];
+        for(const [key,name,detail] of [["low","Low","Less work"],["medium","Medium","Adaptive"],["high","High","More detail"]]){
+          if(!quality.profile(key))continue;
+          const choice=button(name,()=>{
+            const sync=()=>{
+              if(!info.isConnected)return;
+              const applied=quality.status();
+              short=applied.cameraShort;fps=applied.cameraFps;
+              update();
+            };
+            const pending=quality.preset(key);
+            if(pending)void pending.then(sync);else sync();
+          },false,detail,"gauge");
+          choice.id="quality-"+key;
+          presets.push([key,choice]);
         }
+        const extras=grid.cloneNode(false);
+        extras.id="quality-controls";
+        extras.hidden=true;
+        const advanced=button("Advanced",()=>{
+          ops.clear();
+          dwell.handoff();
+          extras.hidden=!extras.hidden;
+          advanced.setAttribute("aria-expanded",String(!extras.hidden));
+          update();
+          place();
+        });
+        advanced.id="quality-advanced";
+        advanced.setAttribute("aria-expanded","false");
+        advanced.setAttribute("aria-controls",extras.id);
+        const add=(id,label,act,icon="gauge")=>{
+          const b=button(label,act,undefined,"…",icon);
+          b.id="quality-"+id;
+          extras.append(b);
+          return b;
+        };
+        const cameraSize=add("camera-size","Camera size",()=>{
+          short=cycle(allowedSizes(),short);
+          if(!quality.available(short,fps))fps=allowedRates(short)[0]??fps;
+          update();
+        },"video");
+        const cameraRate=add("camera-fps","Camera rate",()=>{
+          fps=cycle(allowedRates(short),fps);
+          update();
+        });
+        const apply=add("apply","Apply camera",()=>void quality.capture(short,fps),"check");
+        const modelSize=add("model-size","Model input",()=>{
+          quality.choose(modes[(modes.indexOf(quality.status().mode)+1)%modes.length]);
+        });
+        const modelRate=add("model-fps","Model rate",()=>quality.pace(quality.status().targetFps===30?60:30));
+        const auto=button("Auto tracking",()=>quality.choose("auto"),false,undefined,"gauge");
+        auto.id="quality-auto";
+        extras.append(auto);
+        const readout=mountQualityReadout(grid);
+        const info=readout.root;
+        info.className="quality-stats quality-compact quality-live";
+        const detail=globalThis.document.createElement("div");
+        detail.className="quality-stats quality-detail";
+        detail.append(readout.request,readout.actual,readout.processing);
+        grid.append(extras,detail);
         const help=link("Quality help","qualityHelp","circle-question");
         help.id="quality-help";
-        const info=document.createElement("div");
-        info.className="quality-stats";
-        panel.append(info);
-        const value=(id)=>{
-          const line=document.createElement("p");
-          line.id="quality-"+id;
-          info.append(line);
-          return line;
-        };
-        const request=value("request"),actual=value("actual"),detector=value("detector"),route=value("processor"),message=value("message");
-        message.setAttribute("role","status");
-        releaseQuality=quality.subscribe(()=>{
+        function update(){
           if(!info.isConnected||page!=="Camera quality")return;
-          const status=quality.status();
-          request.textContent="Requested · "+captureChoices[status.requested].label;
-          actual.textContent="Camera · "+status.actual;
-          detector.textContent="Hand tracking · "+status.detector;
+          const s=quality.status(),busy=s.changing;
           const active=touchSession?.processor;
-          route.textContent="Processor · "+(active==="CPU" && ops.read().delegate==="gpu"?"CPU (fallback)":active||"Inactive");
-          message.textContent=status.supported?status.message:"This camera uses its own settings.";
-          for(const [key,b] of choices){
-            b.setAttribute("aria-pressed",String(status.mode===key));
-            b.toggleAttribute("disabled",status.changing||!status.supported);
+          readout.update(s,active==="CPU"&&ops.read().delegate==="gpu"?"CPU (fallback)":active);
+          for(const [key,choice] of presets){
+            choice.setAttribute("aria-pressed",String(key===s.preset));
+            choice.toggleAttribute("disabled",busy);
+          }
+          auto.setAttribute("aria-pressed",String(s.mode==="auto"));
+          auto.toggleAttribute("disabled",busy);
+          if(!extras.hidden){
+            const set=(b,text,disabled=false)=>{
+              const detail=b.querySelector("small");
+              if(detail.textContent!==text)detail.textContent=text;
+              b.toggleAttribute("disabled",busy||disabled);
+            };
+            const canApply=s.supported&&quality.available(short,fps);
+            const changed=short!==s.cameraShort||fps!==s.cameraFps;
+            const sizesNow=allowedSizes(),ratesNow=allowedRates(short);
+            set(cameraSize,sizeLabel(short),!s.supported||!sizesNow.some(n=>n!==short));
+            set(cameraRate,fps+" fps",!s.supported||!ratesNow.some(n=>n!==fps));
+            set(apply,busy?"Applying…":!canApply?"Unavailable":sizeLabel(short)+" · "+fps+" fps",!canApply||!changed);
+            set(modelSize,captureChoices[s.mode].label);
+            set(modelRate,s.targetFps+" fps");
           }
           refreshScroll?.();
-        });
-        note("Try 360p at 15 fps if drawing feels slow. 720p can show more detail but may slow tracking.");
+        }
+        releaseQuality=quality.subscribe(update);
         break;
       }
       case "Quality help": {
         grid.hidden=true;
-        note("Auto restores the settings used at camera start. Changes last until you turn the camera off.");
-        note("360p and 720p target the shorter side. The camera may provide different dimensions or a different frame rate.");
-        note("15 fps uses fewer frames. Try 30 fps for smoother movement if your device keeps up.");
-        note("The fps target is a request. Camera shows the reported input. Hand tracking counts completed checks. The display refreshes separately.");
-        note("If the camera changes, open your palm to activate again.");
+        note("Low reduces work. Medium adjusts detail as you go. High asks for more detail and faster tracking. The camera may supply less.");
+        note("Advanced: choose a camera size and rate, then Apply camera. Tracking choices take effect immediately.");
+        note("Cost averages frame preparation and recognition time per check.");
+        note("Auto tracking starts at 480p and can drop to 360p. Model input and rate change immediately without changing the mirror. The model uses at most the available detail.");
+        note("Start at 30 fps. Around 15 checks per second can still work. Try 60 fps on fast devices.");
+        note("Measured counts every completed check. With hands counts only the frames that returned hand landmarks, once per frame even with two hands.");
+        note("Settings last until you turn the camera off. After a camera change, open your palm to resume.");
         break;
       }
 
@@ -18284,7 +18570,7 @@ case "Camera quality": {
         break;
       }
 
-      case "Dwell time":
+      case "Dwell time": {
         const labels = typeof look.dwellLabels === "object" && look.dwellLabels !== null ? look.dwellLabels : {};
         const keys = ["fast", "normal", "slow"];
         const options2 = keys.map(key => [look.dwellDurationsMs?.[key], key]);
@@ -18294,15 +18580,51 @@ case "Camera quality": {
           console.warn("Toolbar: invalid dwell options.");
           break;
         }
-        for (const [ms, key] of options2) {
-          const label = String(labels[key]);
-          button(label, () => {
-            undo = void 0;
-            look.dwellMs = ms;
-            navigate("REFRESH", label);
-          }, look.dwellMs === ms);
+        const presets=options2.map(([ms,key])=>[ms,button(String(labels[key]),
+          (trusted,owner)=>setDuration(ms,owner),look.dwellMs===ms,ms+" ms","gauge")]);
+        const advanced=button("Advanced",(trusted,owner)=>{
+          recordPalm(owner);
+          dwellExpanded=!dwellExpanded;
+          syncDwell();
+          place();
+        });
+        advanced.id="dwell-advanced";
+        advanced.setAttribute("aria-controls","dwell-less dwell-more");
+        const min=geometry.minDwellMs,max=geometry.maxDwellMs;
+        const less=button("−50 ms",(trusted,owner)=>setDuration(look.dwellMs-50,owner),undefined,undefined,"minus");
+        const moreTime=button("+50 ms",(trusted,owner)=>setDuration(look.dwellMs+50,owner),undefined,undefined,"plus");
+        less.id="dwell-less";moreTime.id="dwell-more";
+        less.setAttribute("aria-label","Decrease dwell by 50 milliseconds");
+        moreTime.setAttribute("aria-label","Increase dwell by 50 milliseconds");
+        function recordPalm(owner){
+          // A confirmed Point can act instantly. Only a palm proves the old hold threshold.
+          if(owner!==undefined&&touchSession?.cursors.some(c=>c.pointerId===owner&&
+            c.landmarks&&c.armed&&!c.ignored&&c.dwellPose==="palm"))lastPalmThreshold=look.dwellMs;
         }
+        function setDuration(ms,owner){
+          recordPalm(owner);
+          undo=undefined;
+          panel.querySelector('.reset-actions [data-do="Undo"]')?.setAttribute("disabled","");
+          look.dwellMs=Math.max(min,Math.min(max,ms));
+          syncDwell();
+        }
+        function syncDwell(initial=false){
+          if(!initial){ops.clear();dwell.handoff()}
+          const focused=globalThis.document.activeElement;
+          for(const [ms,entry] of presets)entry.setAttribute("aria-pressed",String(ms===look.dwellMs));
+          advanced.setAttribute("aria-expanded",String(dwellExpanded));
+          less.hidden=moreTime.hidden=!dwellExpanded;
+          less.toggleAttribute("disabled",look.dwellMs<=min);
+          moreTime.toggleAttribute("disabled",look.dwellMs>=max);
+          if(focused===less&&look.dwellMs<=min)moreTime.focus({preventScroll:true});
+          if(focused===moreTime&&look.dwellMs>=max)less.focus({preventScroll:true});
+          refreshControlReadout?.();
+          refreshScroll?.();
+        }
+        mountControlReadout("dwell",grid,note(""));
+        syncDwell(true);
         break;
+      }
       case "Move toolbar":
       case "Move preview":
         for (const side of edges) {
@@ -18396,6 +18718,7 @@ const area=document.createElement("div"),selection=document.createElement("i");
           document.documentElement.dataset.activeZone=zoneKey(q)
         }
         refreshZone();
+        mountControlReadout("tracking",grid,note(""));
         note("80% leaves a tracking margin. 100% shows the full frame. Fit keeps proportions. Stretch fills the board. Open your palm inside to activate. Point to draw.");
         break;
       }
@@ -18537,6 +18860,12 @@ case "Mirror strength": {
       note("Reset everything switches apps. Save your work first. Undo restores settings only.");
     }
     decorateMenu(panel);
+    if(practice){
+      // Keep the real Menu layout. Only the actual Close action and
+      // persistent coach controls are available in this exercise.
+      for(const b of panel.querySelectorAll("wa-button"))if(b!==close)b.inert=true;
+      grid.inert=true;
+    }
     if(page==="View"){
       for(const [caption,labels] of [["Camera picture",["Full mirror","Window","Hidden"]],["Pointer",["Cursor + hand","Cursor only"]]]){
         const choices=labels.map(label=>grid.querySelector('[data-do="'+label+'"]'));
@@ -18568,9 +18897,9 @@ case "Mirror strength": {
     });
   }
   const toggle = (target, audible = "tool", owner) => {
-    if (!live || drag) return;
+    if (!live || drag || ops.practice?.()) return;
     queueMicrotask(() => {
-      if (live && !drag && ops.idle(owner)) ops.accepted(() => navigate(target), audible);
+      if (live && !drag && !ops.practice?.() && ops.idle(owner)) ops.accepted(() => navigate(target), audible);
     });
   };
   shade.addEventListener("click", () => toggle("CLOSE"));
@@ -18716,8 +19045,10 @@ case "Mirror strength": {
     if (carrying) finishCarry("cancel");
     else if (drag) interrupt();
     else {
+      const lesson=ops.practice?.();
       navigate("CLOSE");
-      if(e.isTrusted && !page && cfg.inputProfile==="stock")dwell.escape();
+      if(lesson && !page)gmToolbar(lesson,"menu");
+      else if(e.isTrusted && !page && cfg.inputProfile==="stock")dwell.escape();
     }
   });
   mini.addEventListener("keydown", (e) => {
@@ -18745,6 +19076,7 @@ case "Mirror strength": {
   });
   appearance();
   return {
+    closePractice(){if(page)navigate("CLOSE")},
     pickup,
     carryTo,
     finishCarry,
@@ -18753,6 +19085,7 @@ case "Mirror strength": {
     place: () => place(true),
     update(visible) {
       const sizeChanged = bar.update();
+      if(visible)refreshControlReadout?.();
       if(visible&&page&&shownPhase!==cameraPhase()){
         const y=panel.scrollTop;
         const focus=panel.contains(document.activeElement)&&document.activeElement.id!=="menu-camera"?document.activeElement.dataset.do:null;
@@ -19099,7 +19432,8 @@ async function createTouchRenderer(base2, root, handId, cursorId, stallMs) {
 function labCamera(options, base2, source, delegate, observe, touchFrame) {
   const { video: video2, frameCanvas } = options;
   const portrait = matchMedia("(orientation: portrait)").matches;
-  let latest;
+  const clock=()=>performance.now();
+  let latest,prepStart;
   const loadVision = async () => {
     const vision = await import(new URL("tasks-vision/vision_bundle.mjs", base2).href);
     const HandLandmarker = {
@@ -19116,8 +19450,13 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
             landmarker?.close();
           },
           detectForVideo(input, stamp) {
+            const preparing=prepStart;
+            prepStart=undefined;
+            const started=clock();
             latest = recognizer ? recognizer.recognizeForVideo(input, stamp) : landmarker.detectForVideo(input, stamp);
-            options.measured?.(performance.now());
+            const done=clock();
+            const prepMs=preparing===undefined?0:started-preparing;
+            options.measured?.(done,done-started,(latest?.landmarks?.length??0)>0,prepMs);
             return { ...latest, handedness: latest.handedness ?? latest.handednesses };
           }
         };
@@ -19128,6 +19467,12 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
   const camera = createMediaPipeSource({
     ...portrait ? { width: 480, height: 640 } : {},
     ...options,
+    // Only time accepted camera frames, before canvas resize and drawImage.
+    ...options.planFrame&&options.measured?{planFrame(now,w,h){
+      const size=options.planFrame(now,w,h);
+      prepStart=size?clock():undefined;
+      return size;
+    }}:{},
     assetsBase: base2.href,
     loadVision,
     delegate,
@@ -19152,7 +19497,7 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
         handedness,
         gestures,
         worldLandmarks: result?.worldLandmarks,
-        imageSize: { width: frameCanvas.width, height: frameCanvas.height }
+        imageSize: { width: video2.videoWidth, height: video2.videoHeight }
       });
     }
   });
@@ -19187,11 +19532,8 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   picture.dataset.cameraDirect = String(shellLook.mirror === "direct");
   picture.append(video2);
   if(!config.clip){
-    // The MediaPipe input canvas already holds the exact decoded frame.
-    canvas.className="a30-camera-video";
-    canvas.dataset.observedFrame="";
-    video2.style.opacity="0";
-    picture.append(canvas);
+    // Presentation follows the video clock. The private inference canvas
+    // contains an unmirrored full-field sample only on accepted frames.
   }
   const refreshPicture = () => {
     const ready = !config.clip && a30MirrorReady(video2);
@@ -19511,17 +19853,28 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     drawOnly(lastFrameT, { width: innerWidth, height: innerHeight }, cursors2, mapping);
     onCursors(cursors2);
   }
-  const watchdog = createFrameWatchdog({ limitMs: safety.stallMs, onStall() {
+  function onStall() {
+    if(stalled||stopped)return;
     stalled = true;
     quality?.stall();
     const replayFinished = config.clip && !source.running;
     needsOpenAfterStall = config.inputProfile === "stock" && !replayFinished;
     status = replayFinished ? "Replay finished" : "Tracking stalled. Active contacts ended.";
     cut("stall");
-  } });
+  }
+  const watchdog = createFrameWatchdog({limitMs:safety.stallMs,onStall});
   function frame3(frame4) {
     if (stopped) return;
     try {
+      // A synchronous model call may finish after the watchdog was due.
+      if(!config.clip&&!mediaJob){
+        const age=performance.now()-frame4.capturedAt;
+        if(!Number.isFinite(age)||age<0||age>=safety.stallMs){
+          watchdog.stop();
+          onStall();
+          return;
+        }
+      }
       const size = { width: innerWidth, height: innerHeight };
       const image = frame4.imageSize ?? (config.clip ? { width: 1280, height: 720 } : { width: canvas.width, height: canvas.height });
       const preview = previewFor(size);
@@ -19543,7 +19896,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
           const crop=projection.visibleRect;
           root.style.clipPath="inset("+[crop.top,size.width-crop.left-crop.width,size.height-crop.top-crop.height,crop.left].map(v=>Math.max(0,v)+"px").join(" ")+")";
           picture.dataset.zone=zoneKey(projection.zone);
-          for(const el of [video2,canvas])Object.assign(el.style,projection.style);
+          Object.assign(video2.style,projection.style);
         }else{
           mapping={...touchMapping(size,view==="mirror"?image:unit3,config.overscan/100),aspect:ratio};
           mapping.checkCrop=config.inputProfile==="stock"&&view==="mirror";
@@ -19644,7 +19997,9 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   }
   const quality=config.clip||mediaJob?null:captureOptions(video2,()=>!stopped&&!document.hidden,changeZone);
   const source = labCamera({
-    measured:quality?.sample,
+    measured:quality?.sample,planFrame:quality?.plan,
+    ...quality?{...quality.initial,...matchMedia("(orientation: portrait)").matches?
+      {width:quality.initial.height,height:quality.initial.width}:{}}:{},
     video: video2,
     frameCanvas: canvas,
     numHands: handLimit,
@@ -20347,6 +20702,7 @@ function q10RecordFrame(sourceFrame,cursors,deliveryActive) {
   } catch { /* Diagnostics cannot block camera, drawing, or dwell. */ }
 }
 var shell = installShell(shellLook, {
+  practice:()=>gmRun?.live&&gmRun.target?gmRun:null,
   paused: () => paused,
   cameraOn: () => running,
   interactions: toggleInteractions,
@@ -20890,6 +21246,8 @@ const easyCards={
  lift:["lift","Open to lift","Open your palm to finish the line."],
  fist:["fist","Make a fist","Hold it closed to turn your hand off."],
  reopen:["reopen","Open again","Open your palm to turn your hand back on."],
+ menu:["activate","Hover over Menu","With your palm open, hover over Menu until the ring empties."],
+ close:["point","Close the menu","Hover over × to close, or point at × to click."],
  done:["reopen","Ready to draw","Your hand is on."]
 }
 function gmMessage(step){
@@ -20899,11 +21257,11 @@ function gmMessage(step){
  label.textContent=card?.[1]??step
  if(!card)return
  const n=Object.keys(easyCards).indexOf(step)
- element("easy-count").textContent=n<5?(n+1)+" of 5 · "+(gmRun?.live?"Practice":"Recorded practice"):"Complete"
+ element("easy-count").textContent=step!=="done"?(n+1)+" of "+(gmRun?.live?7:5)+" · "+(gmRun?.live?"Practice":"Recorded practice"):"Complete"
  element("easy-help").textContent=card[2]
  const example=element("easy-example")
  const still=matchMedia("(prefers-reduced-motion: reduce)").matches
- example.onerror=()=>{example.onerror=null;example.src="./ui/ivory-"+(n===1?"point":n===3?"fist":"open")+".png"}
+ example.onerror=()=>{example.onerror=null;example.src="./ui/ivory-"+(card[0]==="point"?"point":n===3?"fist":"open")+".png"}
  example.src="./ui/practice/"+card[0]+(still?".png":".webp")
 }
 function gmActivity(action){
@@ -20927,10 +21285,36 @@ function setTutorialSkip(value){
  tutorialSaved=saveP1Prefs()
  showTutorialPreference()
 }
+function gmToolbar(run,target){
+ if(!run?.live || gmRun!==run || run.target===target)return;
+ if(!run.target){
+   if(target!=="menu" || !gmActive?.done())return;
+   gmActive=null;
+   run.port.release();
+   run.menu=element("menu");run.panel=element("panel");
+   run.locks=[run.frame,iframe,element("mini"),element("grip"),
+     ...globalThis.document.querySelectorAll("#pill [data-action]:not(#menu)")].filter(el=>el&&!el.inert);
+   for(const el of run.locks)el.inert=true;
+ }else if(target==="close" && (!run.close?.isConnected || element("panel").hidden))return;
+ run.target=target;
+ globalThis.document.body.dataset.practiceTarget=target;
+ globalThis.document.body.classList.add("gm-toolbar-practice");
+ dwell.clear();
+ dwell.handoff();
+ gmMessage(target);
+ shell.place();
+ if(target==="menu")run.menu.focus({preventScroll:true});
+}
 function gmFinish(success=false){
  if(!gmRun)return
  const was=gmRun
  gmRun=null;gmActive=null
+ if(was.target){
+   shell.closePractice();
+   globalThis.document.body.classList.remove("gm-toolbar-practice");
+   delete globalThis.document.body.dataset.practiceTarget;
+   for(const el of was.locks)el.inert=false;
+ }
  if(was.live){was.port?.release();was.port?.attach(null);was.frame.remove()}
  else gmClear(element('heart-play'))
  document.body.classList.remove('gm-practicing')
@@ -20938,12 +21322,12 @@ function gmFinish(success=false){
  element('heart-play').hidden=true
  if(was.live){
    gmLeave=gmResume=false
-   needFreshPalm=!success&&(touchSession?.cursors??[]).some(c=>c.landmarks&&(c.state==="down"||practicePose(c)==="point"))
-   dwell.clear();dwell.guardLessonExit(element("menu")??fab,touchSession?.cursors??[])
+   needFreshPalm=(touchSession?.cursors??[]).some(c=>c.landmarks&&(c.state==="down"||practicePose(c)==="point"))
+   if(was.target)shell.place();
+   dwell.clear();dwell.handoff();dwell.guardLessonExit(element("menu")??fab,touchSession?.cursors??[])
    render()
  }else{cameraFree=true;render()}
  if(success){
-   if(was.live&&!was.preferenceChosen)setTutorialSkip(true)
    gmMessage("done")
    const toast=element("heart-complete")
    toast.textContent=tutorialSaved?"Practice complete. Ready to draw.":"Practice complete. Settings unavailable. This tab only."
@@ -20981,8 +21365,8 @@ function gmBegin(live,replay=false,permit){
      if(gmRun!==run)return
      run.port.attach(doc);run.ready=true
      gmActive=gmCreateTracker(board,s=>{
-       gmMessage(s.step)
-       if(s.done)queueMicrotask(()=>{if(gmRun===run)gmFinish(true)})
+       if(s.done)queueMicrotask(()=>gmToolbar(run,"menu"))
+       else gmMessage(s.step)
      })
    }).catch(()=>{if(gmRun===run)gmMessage('Practice board unavailable. Choose Skip.')})
  }
@@ -21011,7 +21395,7 @@ function gmShowStart(){
      queueMicrotask(()=>{if(gmRun===run)fn()})
    }
  }
- action("heart-never",()=>{gmRun.preferenceChosen=true;setTutorialSkip(!p1Prefs.skip_tutorial_on_device)})
+ action("heart-never",()=>setTutorialSkip(!p1Prefs.skip_tutorial_on_device))
  action("heart-skip",()=>gmFinish(false))
  action("heart-stop",()=>{gmFinish(false);endCamera()})
 }
@@ -21667,7 +22051,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
         scheme: selected,
         safety: bindings.safety,
         base: new URL("vendor/", base),
-        send: samples=>gmStage&&gmActive?.done()?[]:gmRun?.live ? gmRun.ready?gmRun.port.dispatchFrame(samples,true):[] : mediaJob&&!mediaJob.draw?[]:cfg.inputProfile==="stock"&&(waitingForIntro||!intro.hidden||needFreshPalm)?[]:send(samples),
+        send: samples=>gmStage&&gmActive?.done()?[]:gmRun?.live ? gmRun.ready&&!gmRun.target?gmRun.port.dispatchFrame(samples,true):[] : mediaJob&&!mediaJob.draw?[]:cfg.inputProfile==="stock"&&(waitingForIntro||!intro.hidden||needFreshPalm)?[]:send(samples),
         cue() {}, // Cues come from delivery receipts, not pre-delivery edges.
         allowTouch: () => !(gmStage&&gmActive?.done())&&(!gmRun?.live||gmRun.ready)&&(!mediaJob||mediaJob.draw)&&!waitingForIntro && !shell.carrying() && (cfg.inputProfile!=="stock" || intro.hidden&&!needFreshPalm),
         armed: () => {
@@ -21685,7 +22069,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
         onCursors(cursors2, sourceFrame, edges) {
           if(mediaJob)return;
           if(gmRun?.live){
-            // Only the three coach controls can receive practice input.
+            // While live, targetAt restricts hits to the current exercise and coach.
             // A line already captured by the practice board owns the hand.
             dwell.update(cursors2,!running||busy||manualBusy()||gmRun.port.hasContact?.()||gmActive?.done(),()=>false,edges);
             return;

@@ -1059,3 +1059,120 @@ body.hand-board #lab #dock #pill[data-hotbar][data-keyboard] wa-button[data-acti
 body.hand-board #lab #dock #pill[data-hotbar]:not([data-single],[data-vertical]) wa-button[data-action]:not(#menu,#pill-camera){
   width:56px;
 }
+
+/* The active zone crop deliberately extends past the clipped mirror or preview. */
+#touch-picture > video.a30-camera-video{max-width:none;max-height:none}
+/* Measurements always follow actions and occupy stable rows. */
+#lab #panel[data-polished] .quality-stats{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:3px 5px;margin:0;padding:9px;border-radius:13px;
+  font:500 12.5px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums
+}
+#lab #panel[data-polished] .quality-stats[hidden],
+#lab #panel[data-polished] #quality-controls[hidden]{display:none}
+#lab #panel .quality-stats p{grid-column:1/-1;min-width:0;margin:0}
+#lab #panel .quality-stats #quality-processor,
+#lab #panel .quality-stats #quality-cost{grid-column:2;justify-self:end}
+#lab #panel .quality-stats #quality-processor{grid-row:4}
+#lab #panel .quality-stats #quality-cost{grid-row:5}
+#lab #panel .quality-stats #quality-detector{grid-area:4/1}
+#lab #panel .quality-stats #quality-hands{grid-area:5/1}
+#lab #panel .quality-compact #quality-processor{grid-row:1}
+#lab #panel .quality-compact #quality-cost{grid-row:2}
+#lab #panel .quality-compact #quality-detector{grid-row:1}
+#lab #panel .quality-compact #quality-hands{grid-row:2}
+#lab #panel .quality-stats #quality-limit{min-height:1.35em;font-weight:650}
+#lab #panel .quality-stats #quality-message{min-height:2.7em;margin:0}
+#lab #panel[data-polished] :is(#quality-controls,#quality-help){grid-column:1/-1}
+#lab #panel[data-polished] #quality-controls>wa-button:last-child{grid-column:auto}
+/* Camera metrics keep fixed rows before the manual controls. Camera
+   dimensions are separate so an updated format cannot move a target. */
+#lab #panel[data-polished][data-page="Camera quality"] .quality-live{
+  line-height:15px;padding:5px 9px;gap:0 5px
+}
+#lab #panel[data-page="Camera quality"] .quality-live #quality-limit{min-height:15px}
+#lab #panel[data-page="Camera quality"] .quality-live #quality-message{
+  min-height:30px;margin:0;font-weight:500
+}
+#lab #panel[data-polished][data-page="Camera quality"] .quality-detail{gap:0;padding:4px 9px;line-height:15px}
+#lab #panel[data-polished][data-page="Camera quality"] .grid{row-gap:6px}
+#lab #panel[data-polished] #quality-controls wa-button small{display:block;overflow-wrap:anywhere}
+#lab #panel[data-polished][data-page="Camera quality"] .grid wa-button wa-icon{display:none}
+@container(max-width:278px){
+  #lab #panel[data-polished] .quality-stats{display:flex;flex-direction:column}
+  #lab #panel[data-polished][data-page="Camera quality"] .grid{grid-template-columns:1fr}
+}
+
+#lab #panel[data-polished] .grid :is(#controls-live,#tracking-live){
+  grid-column:1/-1;margin:0 4px;font:500 12.5px/18px system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;color:var(--pm-ink);min-height:18px
+}
+#lab #panel[data-polished] .grid #tracking-live{order:-1}
+
+/* The live lesson hands off to the same toolbar and panel as the board. */
+body.gm-practicing.gm-toolbar-practice #lab #dock:not([hidden]){
+  display:contents!important
+}
+body.gm-toolbar-practice #lab #dock :is(#menu-camera,#mini,#pill wa-button:not(#menu)){
+  display:none!important
+}
+body.gm-toolbar-practice #lab #dock #grip{pointer-events:none;opacity:.45}
+body.gm-toolbar-practice #lab #panel .grid{opacity:.56}
+body[data-practice-target=menu] #lab #pill #menu,
+body[data-practice-target=close] #lab #panel header [data-do=Close]{
+  outline:3px solid #1265da;outline-offset:3px;box-shadow:0 0 0 7px #fff
+}
+body[data-practice-target=close] #lab #panel[data-polished] header [data-do=Close]:not([data-hand])::part(base){
+  color:#fff;background:#075dc9
+}
+body.gm-practicing #heart-coach:not([hidden]){
+  width:min(352px,calc(100vw - 24px));padding:14px;gap:14px;
+  border:1px solid #d5dbe6;border-radius:24px;background:#f6f8fcf7;
+  box-shadow:0 12px 34px #12213c24,0 2px 6px #14213a12;
+  color:#18202c;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif
+}
+body.gm-practicing #heart-coach #easy-count{
+  display:inline-block;color:#07549f;font-size:12px;line-height:18px;
+  font-weight:650;font-variant-numeric:tabular-nums
+}
+body.gm-practicing #easy-guide{min-height:110px;gap:14px}
+body.gm-practicing #heart-coach #heart-step{margin:3px 0 5px;letter-spacing:-.4px}
+body.gm-practicing #heart-coach #easy-help{color:#34465d;line-height:1.35;text-wrap:pretty}
+body.gm-practicing #heart-coach #easy-actions button:not([data-hand]):not([aria-checked=true]){
+  background:white;border-color:#d5dbe6;color:#253c56
+}
+body.gm-practicing #heart-coach #easy-actions #heart-skip:not([data-hand]){color:#075bbd}
+body.gm-practicing #heart-coach #easy-actions #heart-stop:not([data-hand]){color:#982535}
+/* Keep the directions and the live target apart on narrow or low screens. */
+@media(max-width:1199px){
+  body.gm-toolbar-practice #heart-coach:not([hidden]){
+    top:max(12px,env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%)
+  }
+  body.gm-toolbar-practice #lab #dock #panel[data-polished]{
+    top:max(var(--panel-y),calc(234px + env(safe-area-inset-top)))!important;
+    max-height:min(var(--panel-h),calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))!important
+  }
+}
+@media(max-width:600px) and (min-height:760px){
+  body.gm-practicing #heart-coach:not([hidden]){top:max(60px,env(safe-area-inset-top))}
+  body.gm-toolbar-practice #lab #dock #panel[data-polished]{
+    top:max(var(--panel-y),280px)!important;
+    max-height:min(var(--panel-h),calc(100dvh - 296px - env(safe-area-inset-bottom)))!important
+  }
+}
+@media(max-height:520px),(max-width:359px){
+  body.gm-practicing #heart-coach:not([hidden]){padding:9px;gap:8px;border-radius:18px}
+  body.gm-practicing #easy-guide{min-height:80px;gap:10px}
+  body.gm-practicing #easy-example{width:58px;height:58px}
+  body.gm-practicing #heart-coach #heart-step{font-size:17px}
+  body.gm-practicing #heart-coach #easy-help{font-size:13px}
+}
+@media(min-width:640px) and (max-height:520px){
+  body.gm-toolbar-practice #heart-coach:not([hidden]){
+    width:min(330px,46vw);left:max(12px,env(safe-area-inset-left));right:auto;transform:none
+  }
+  body.gm-toolbar-practice #lab #dock #panel[data-polished]{
+    top:var(--panel-y)!important;left:auto!important;right:max(12px,env(safe-area-inset-right));
+    transform:none!important;max-width:46vw;max-height:var(--panel-h)!important
+  }
+}

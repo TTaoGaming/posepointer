@@ -511,6 +511,17 @@
     "enabled": true
   },
   "cameraView": "mirror",
+  "cameraQuality": {
+    "cameraShort": 1080,
+    "cameraFps": 60,
+    "model": "auto",
+    "targetFps": 30,
+    "presets": {
+      "low": {"cameraShort": 720, "cameraFps": 30, "model": "light", "targetFps": 30},
+      "medium": {"cameraShort": 1080, "cameraFps": 60, "model": "auto", "targetFps": 30},
+      "high": {"cameraShort": 1080, "cameraFps": 60, "model": "detail", "targetFps": 60}
+    }
+  },
   "showHand": true,
   "activeZone": {
     "size": 1,
