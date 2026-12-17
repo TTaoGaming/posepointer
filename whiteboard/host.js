@@ -511,7 +511,7 @@ function skinInputs({ cursors: cursors2, size }) {
     }
     const a = joints[1].position, b = joints[12].position;
     return [{
-      stretchY:c.stretchY??1,
+      pointerId:c.pointerId,stretchY:c.stretchY??1,
       hand: { handedness: c.meshSide ?? c.handedness, joints, handSize: Math.hypot(b.x - a.x, b.y - a.y) },
       inactive:!c.armed||c.dwellOff===true, color: !c.armed||c.dwellOff?"#909090":p5ColorFor(shownSide),
       state,
@@ -532,14 +532,18 @@ function a19SkinFrame(frame, capacity) {
 }
 function skinDrawing(skin, canvas, capacity) {
   return {
-    draw(frame3) {
-      if (canvas.width !== frame3.size.width) canvas.width = frame3.size.width;
-      if (canvas.height !== frame3.size.height) canvas.height = frame3.size.height;
-      skin.draw(skinInputs(a19SkinFrame(frame3,capacity)));
+    draw(frame3,scale=1) {
+      const w=Math.max(1,Math.round(frame3.size.width*scale));
+      const h=Math.max(1,Math.round(frame3.size.height*scale));
+      if(canvas.width!==w)canvas.width=w;
+      if(canvas.height!==h)canvas.height=h;
+      const selected=a19SkinFrame(frame3,capacity);
+      skin.draw(skinInputs(selected),scale,selected);
       if (frame3.preview) {
         const g = canvas.getContext("2d");
         const { left, top, width, height } = frame3.preview;
-        g.drawImage(canvas, 0, 0, canvas.width, canvas.height, left, top, width, height);
+        const sx=canvas.width/frame3.size.width,sy=canvas.height/frame3.size.height;
+        g.drawImage(canvas,0,0,canvas.width,canvas.height,left*sx,top*sy,width*sx,height*sy);
       }
     },
     dispose: () => skin.dispose()
@@ -719,7 +723,7 @@ function pin(M, from, to) {
 }
 // Solve link lengths in source pixel proportions, before any board stretch.
 // Pivots come from this rig's rest mesh and are shared across both transforms.
-function poseChains(rest,H,s,A0,A){
+function poseChains(rest,H,s,A0,A,fitted){
   const rot=segmentMatrix(SEGMENTS[0],
     [norm(sub2(rest[9],rest[0])),A0.lat,A0.nrm],
     [norm(sub2(H[9],H[0])),A.lat,A.nrm],s,1);
@@ -733,6 +737,9 @@ function poseChains(rest,H,s,A0,A){
     const start=1+finger*4,end=start+3;
     const c0=rest.cmc[finger],c=apply(rot,c0);
     roots[start]=c;
+    // The shared IK has already fitted the interior joints. Repeating FABRIK
+    // here would move the observed fingertips and overwrite the motor prior.
+    if(fitted)continue;
     let first=start;
     if(finger===0)points[start]=c;
     else{
@@ -781,7 +788,7 @@ function solve(rest, live) {
   const elbow = finite(live.elbow) ? live.elbow : null, shoulder = elbow && finite(live.shoulder) ? live.shoulder : null;
   live = { ...live, elbow, shoulder };
   const has = { forearm: !!elbow, upperarm: !!shoulder };
-  const chain=rest.cmc?poseChains(rest,H,s,A0,A):null;
+  const chain=rest.cmc?poseChains(rest,H,s,A0,A,live.fitted):null;
   const J = { ...(chain?.points??H), elbow: live.elbow, shoulder: live.shoulder };
   SEGMENTS.forEach((seg, i) => {
     let M;
@@ -813,6 +820,9 @@ function solve(rest, live) {
       pin(M, anchor0, anchor);
     }
     mats.set(M, i * 12);
+    // The camera's thumb landmark can sit outside the palm. The thumb
+    // metacarpal and carpals must share the same rest-space pivot.
+    if (seg.id === "palm") J[1] = apply(M, rest[1]);
   });
   if(stretchY!==1)for(let o=0;o<mats.length;o+=12){
     mats[o+3]*=stretchY;mats[o+4]*=stretchY;mats[o+5]*=stretchY;mats[o+10]*=stretchY;
@@ -1202,7 +1212,7 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
   light.position.set(-0.4, 0.7, 1);
   scene.add(light);
   const motif = null;
-  let rigs, meshes;
+  let rigs, meshes,pose;
   if (look === "bones") {
     const [doc, bin] = await Promise.all([
       fetch(asset("anatomy/upper-limb.json")).then((r) => {
@@ -1216,6 +1226,7 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
     ]);
     const bones = decodeAsset(doc, bin).filter((p) => p.system === "skeletal");
     rigs = { Right: buildRig(bones, "right"), Left: buildRig(bones, "left") };
+    if(base2)pose=await makeAnatomyModule().createIvoryPose(base2,rigs.Right.rest,canvas);
   } else {
     const [Right, Left] = await Promise.all([
       loadMesh(look === "godot" ? "/assets/godot-glove/Hand_Glove_low_R.gltf" : "/assets/generic-hand/right.glb", look === "godot", "Right"),
@@ -1264,14 +1275,16 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
   let size = { width: 0, height: 0 };
   const gl = renderer.getContext();
   return {
-    draw(requested) {
+    draw(requested,_scale,displayFrame) {
+      const fitted=pose&&displayFrame?pose.update(displayFrame):null;
       const inputs = requested.map(inCanvas);
       if (inputs.length > 2) throw Error("GPU skin supports at most two hands");
       for (const input of inputs) validate(input);
+      // The hand canvas is sized by skinDrawing. Camera and rig remain in CSS pixels.
+      if(gpuCanvas.width!==canvas.width||gpuCanvas.height!==canvas.height)
+        renderer.setSize(canvas.width,canvas.height,false);
       if (inputs[0] && (size.width !== inputs[0].size.width || size.height !== inputs[0].size.height)) {
         size = inputs[0].size;
-        resize(canvas, size);
-        renderer.setSize(size.width, size.height, false);
         camera.right = size.width;
         camera.top = size.height;
         camera.updateProjectionMatrix();
@@ -1290,7 +1303,8 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
         const color = ink(input, t);
         const rig = rigs?.[sides2[i]], data = meshes?.[sides2[i]];
         const tint = new T.Color(look === "bones" ? anatomyMaterialColor(t, input.state, color, variant) : color);
-        const mats = rig ? solve(rig.rest, { stretchY:input.stretchY, hand: OBSERVED.map((j) => {
+        const corrected=fitted?.get(input.pointerId);
+        const mats = rig ? solve(rig.rest, { stretchY:input.stretchY, fitted:!!corrected, hand: corrected??OBSERVED.map((j) => {
           const p = input.hand.joints[j].position;
           return [p.x, p.y, p.z];
         }) }) : null;
@@ -1312,10 +1326,10 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
         });
       });
       renderer.render(scene, camera);
-      output.clearRect(0, 0, size.width, size.height);
+      output.clearRect(0, 0, canvas.width, canvas.height);
       output.save();
       output.shadowColor = t.colors.outline;
-      output.shadowBlur = 2 * (look === "bones" ? a.outline : t.widths.meshOutline);
+      output.shadowBlur = 2 * (look === "bones" ? a.outline : t.widths.meshOutline) * canvas.width / Math.max(1,size.width);
       output.drawImage(gpuCanvas, 0, 0);
       output.restore();
       if (look === "glass") {
@@ -1338,6 +1352,7 @@ async function createGpu(canvas, look, t, variant = 0, base2, serpent = false) {
       return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     },
     dispose() {
+      pose?.dispose();
       slots.forEach(release);
       motif?.dispose();
       renderer.dispose();
@@ -2150,6 +2165,7 @@ function createMediaPipeSource({
           input = frameCanvas;
         }
         const result = landmarker.detectForVideo(input, now);
+        if(!Array.isArray(result?.landmarks))throw Error("Missing hand model result");
         if (result?.landmarks?.length) gpuSawHand = true;
         else if (activeDelegate === "GPU" && gpuCheck && !gpuSawHand && !checking && now - lastCheck >= 2e3) crossCheck(now);
         const poseResult = poseLandmarker?.detectForVideo(input, now) ?? null;
@@ -2306,17 +2322,24 @@ function createMediaPipeSource({
       running2 = true;
       startNow = null;
       lastVideoTime2 = -1;
-      const warmed = new Promise((resolve) => {
-        firstDetect = resolve;
+      let timeout,complete;
+      const warmed = new Promise((resolve,reject) => {
+        firstDetect=complete=resolve;
+        timeout=setTimeout(()=>reject(namedError("TimeoutError","No tracking result received. Check the camera and retry.")),20000);
       });
-      schedule();
-      await Promise.race([warmed, new Promise((resolve) => setTimeout(resolve, 2e4))]);
-      firstDetect = null;
+      try{
+        schedule();
+        await warmed;
+        alive();
+      }finally{
+        clearTimeout(timeout);
+        if(firstDetect===complete)firstDetect=null;
+      }
       if (!running2) throw namedError("AbortError", "camera stopped while the hand model was warming up");
       return { ok: true };
     } catch (err) {
       if (gen !== generation) {
-        for (const track of own2?.getTracks?.() ?? []) track.stop();
+        for (const track of own2?.getTracks?.() ?? []) if(track.readyState!=="ended")track.stop();
         return describeCameraError(namedError("AbortError", "the camera was stopped while it was starting"));
       }
       stop3();
@@ -2325,6 +2348,8 @@ function createMediaPipeSource({
   }
   function stop3() {
     generation++;
+    firstDetect?.();
+    firstDetect=null;
     const tracks = stream?.getTracks?.() ?? [];
     const modelErrors = [];
     running2 = false;
@@ -4006,7 +4031,31 @@ var presets_default = {
 var none_default = { kind: "skin", id: "none", port: "skin@1" };
 
 
+// BEGIN layered anatomy
+// Adapted from MyoHub/myo_sim (Apache-2.0) and BodyParts3D (CC BY 4.0).
+function makeAnatomyModule(){
+"use strict";var anatomyModule=(()=>{var C0=Object.defineProperty;var r9=Object.getOwnPropertyDescriptor;var m9=Object.getOwnPropertyNames;var d9=Object.prototype.hasOwnProperty;var a9=(p,i)=>{for(var e in i)C0(p,e,{get:i[e],enumerable:!0})},F9=(p,i,e,t)=>{if(i&&typeof i=="object"||typeof i=="function")for(let n of m9(i))!d9.call(p,n)&&n!==e&&C0(p,n,{get:()=>i[n],enumerable:!(t=r9(i,n))||t.enumerable});return p};var l9=p=>F9(C0({},"__esModule",{value:!0}),p);var B9={};a9(B9,{createAnatomy:()=>L9,createIvoryPose:()=>N9});function f9(p){let i=p.toLowerCase();if($0.some(e=>i.includes(e)))return"palm";if(i.includes("radius")||i.includes("ulna"))return"forearm";if(i.includes("humerus"))return"upperarm";if(i.includes("first metacarpal"))return"mc1";if(i.includes("phalanx")&&i.includes("thumb"))return i.includes("proximal")?"pp1":"dp1";for(let[e,t]of l0.entries()){if(i.includes(t.mc))return`mc${e+2}`;if(i.includes("phalanx")&&i.includes(`${t.key} finger`))return(i.includes("proximal")?"pp":i.includes("middle phalanx")?"mp":"dp")+(e+2)}return null}function L0(p,i){let e=i instanceof ArrayBuffer?i:i.buffer.slice(i.byteOffset,i.byteOffset+i.byteLength);return p.parts.map(t=>{let n=new Int16Array(e,t.positions,t.vertexCount*3),r=new Float32Array(n.length);for(let D=0;D<n.length;D++)r[D]=n[D]*p.quant;let o=t.index32?new Uint32Array(e,t.indices,t.indexCount):new Uint16Array(e,t.indices,t.indexCount);return{id:t.id,name:t.name,system:t.system,positions:r,indices:o}})}function u9(p){return p.map(i=>{let e=i.positions.slice();for(let n=0;n<e.length;n+=3)e[n]=-e[n];let t=i.indices.slice();for(let n=0;n<t.length;n+=3){let r=t[n+1];t[n+1]=t[n+2],t[n+2]=r}return{...i,positions:e,indices:t}})}function S0(p){let i=[0,0,0],e=p.length/3;for(let t=0;t<p.length;t+=3)i[0]+=p[t],i[1]+=p[t+1],i[2]+=p[t+2];return O(i,1/e)}function R0(p){let i=S0(p),e=[0,0,0,0,0,0,0,0,0];for(let o=0;o<p.length;o+=3){let D=[p[o]-i[0],p[o+1]-i[1],p[o+2]-i[2]];for(let u=0;u<3;u++)for(let F=0;F<3;F++)e[u*3+F]+=D[u]*D[F]}let t=[.3,.9,.2];for(let o=0;o<60;o++)t=H([V(e.slice(0,3),t),V(e.slice(3,6),t),V(e.slice(6,9),t)]);let n=1/0,r=-1/0;for(let o=0;o<p.length;o+=3){let D=(p[o]-i[0])*t[0]+(p[o+1]-i[1])*t[1]+(p[o+2]-i[2])*t[2];D<n&&(n=D),D>r&&(r=D)}return{c:i,axis:t,ends:[i0(i,O(t,n)),i0(i,O(t,r))]}}function E9(p){let i=a=>p.find(f=>f.system==="skeletal"&&a.every(E=>f.name.toLowerCase().includes(E))),e=a=>{let f=i(a);if(!f)throw new Error(`rest skeleton: no bone named ${a.join(" ")}`);return f},t=S0(e(["lunate"]).positions),n=S0(e(["capitate"]).positions),r=a=>{let{ends:[f,E]}=R0(e(a).positions);return U(R(f,t))<=U(R(E,t))?[f,E]:[E,f]},o={},D=r(["radius"]),u=r(["ulna"]);o[0]=q0($(D[0],u[0]),n,.35);let F=r(["first metacarpal"]),s=r(["proximal phalanx","thumb"]),d=r(["distal phalanx","thumb"]);o[1]=F[0],o[2]=$(F[1],s[0]),o[3]=$(s[1],d[0]),o[4]=d[1];for(let a of l0){let f=r([a.mc]),E=r(["proximal phalanx",`${a.key} finger`]),h=r(["middle phalanx",`${a.key} finger`]),S=r(["distal phalanx",`${a.key} finger`]),[g,b,l,m]=a.joints;o[g]=$(f[1],E[0]),o[b]=$(E[1],h[0]),o[l]=$(h[1],S[0]),o[m]=S[1]}let c=i(["humerus"]);if(c){let{ends:[a,f]}=R0(c.positions),[E,h]=U(R(a,t))>U(R(f,t))?[a,f]:[f,a];o.elbow=$(h,D[1]),o.shoulder=E}else o.elbow=$(D[1],u[1]);return o}function j0(p){let i=H(R(p[5],p[17])),e=H(t0(R(p[5],p[0]),R(p[17],p[0])));return{lat:i,nrm:e}}function U0(p,i,e){let t=R(i,O(p,V(i,p)));return U(t)<.2&&(t=R(e,O(p,V(e,p)))),t=H(t),[p,t,t0(p,t)]}function N0(p){return U(R(p[0],p[5]))+U(R(p[0],p[17]))+U(R(p[5],p[17]))+U(R(p[0],p[9]))}function C9(p,i,e,t,n){let[r,o]=[U0(...i),U0(...e)],D=[];for(let s=0;s<3;s++)for(let d=0;d<3;d++)D[s*3+d]=o[0][s]*r[0][d]+o[1][s]*r[1][d]+o[2][s]*r[2][d];let u=i[0],F=new Float64Array(12);for(let s=0;s<3;s++)for(let d=0;d<3;d++){let c=0;for(let a=0;a<3;a++)c+=D[s*3+a]*((a===d?1:0)+(n-1)*u[a]*u[d]);F[s*3+d]=t*c}return F}function S9(p,i,e){let t=h0(p,i);return p[9]+=e[0]-t[0],p[10]+=e[1]-t[1],p[11]+=e[2]-t[2],p}function P0(p,i){let e=i?.hand;if(!Array.isArray(e)||e.length<21||!e.slice(0,21).every(F0))return null;let t=N0(e)/N0(p);if(!(t>1e-6)||!Number.isFinite(t))return null;let n=j0(p),r=j0(e),o=new Float64Array(o0.length*12),D=F0(i.elbow)?i.elbow:null,u=D&&F0(i.shoulder)?i.shoulder:null;i={...i,elbow:D,shoulder:u};let F={forearm:!!D,upperarm:!!u},s={...e,elbow:i.elbow,shoulder:i.shoulder};return o0.forEach((d,c)=>{let a;if(d.id==="forearm"&&!F.forearm||d.id==="upperarm"&&!F.upperarm)a=o.slice(q[d.id==="forearm"?"palm":"forearm"]*12,q[d.id==="forearm"?"palm":"forearm"]*12+12);else{let f=p[d.a],E=p[d.b],h=s[d.a],S=s[d.b],g=H(R(E,f)),b=H(R(S,h)),l,m;d.ref==="arm"?(l=t0(g,H(R(p[0],p.elbow))),m=t0(b,H(R(e[0],i.elbow))),(U(m)<.15||U(l)<.15)&&(l=n.nrm,m=r.nrm)):(l=n[d.ref],m=r[d.ref]);let P=d.ref==="lat"?"nrm":"lat",y=d.id==="forearm"||d.id==="upperarm"?V0:H0,C=d.stretch?Math.max(y[0],Math.min(y[1],U(R(S,h))/(t*U(R(E,f))||1))):1;a=C9(d,[g,l,n[P]],[b,m,r[P]],t,C);let k=d.anchor==="a"?f:E,w=d.anchor==="a"?h:S;a[9]=a[10]=a[11]=0,S9(a,k,w)}o.set(a,c*12),d.id==="palm"&&(s[1]=h0(a,p[1]))}),o.every(Number.isFinite)?{mats:o,scale:t,has:F}:null}function P9(p,i,e){let t=R(e,i),n=Math.max(0,Math.min(1,V(R(p,i),t)/(V(t,t)||1)));return U(R(p,i0(i,O(t,n))))}function B0(p,i="right"){let e=i==="left"?u9(p):p,t=E9(e),n=o0.map(o=>[t[o.a],t[o.b]]).map(o=>o[0]&&o[1]?o:null),r=e.map(o=>{let D=h9(o.positions,o.indices),u=o.system==="skeletal"?f9(o.name):null;if(u)return{...o,normals:D,seg:q[u]};let F=o.positions.length/3,s={s:new Uint8Array(F*2),w:new Float32Array(F*2)},d=0;for(let c=0;c<F;c++){let a=[o.positions[c*3],o.positions[c*3+1],o.positions[c*3+2]],f=-1,E=1/0,h=-1,S=1/0;n.forEach((l,m)=>{if(!l)return;let P=P9(a,l[0],l[1]);P<E?(h=f,S=E,f=m,E=P):P<S&&(h=m,S=P)});let g=1/(E+.002)**4,b=h>=0?1/(S+.002)**4:0;s.s[c*2]=f,s.s[c*2+1]=Math.max(0,h),s.w[c*2]=g/(g+b),s.w[c*2+1]=b/(g+b),f===q.upperarm&&d++}return{...o,normals:D,bind:s,upperShare:d/F}});return{side:i,rest:t,parts:r}}function h9(p,i){let e=new Float32Array(p.length);for(let t=0;t<i.length;t+=3){let[n,r,o]=[i[t]*3,i[t+1]*3,i[t+2]*3],D=[p[r]-p[n],p[r+1]-p[n+1],p[r+2]-p[n+2]],u=[p[o]-p[n],p[o+1]-p[n+1],p[o+2]-p[n+2]],F=t0(D,u);for(let s of[n,r,o])e[s]+=F[0],e[s+1]+=F[1],e[s+2]+=F[2]}for(let t=0;t<e.length;t+=3){let n=Math.hypot(e[t],e[t+1],e[t+2])||1;e[t]/=n,e[t+1]/=n,e[t+2]/=n}return e}function O0(p,i,e,t){let n=p.positions,r=p.normals,o=n.length/3;for(let D=0;D<o;D++){let u=n[D*3],F=n[D*3+1],s=n[D*3+2],d=r[D*3],c=r[D*3+1],a=r[D*3+2],f=0,E=0,h=0,S=0,g=0,b=0,l=p.bind?2:1;for(let P=0;P<l;P++){let y=p.bind?p.bind.w[D*2+P]:1;if(!y)continue;let C=(p.bind?p.bind.s[D*2+P]:p.seg)*12;f+=y*(i[C]*u+i[C+1]*F+i[C+2]*s+i[C+9]),E+=y*(i[C+3]*u+i[C+4]*F+i[C+5]*s+i[C+10]),h+=y*(i[C+6]*u+i[C+7]*F+i[C+8]*s+i[C+11]),S+=y*(i[C]*d+i[C+1]*c+i[C+2]*a),g+=y*(i[C+3]*d+i[C+4]*c+i[C+5]*a),b+=y*(i[C+6]*d+i[C+7]*c+i[C+8]*a)}let m=Math.hypot(S,g,b)||1;e[D*3]=f,e[D*3+1]=E,e[D*3+2]=h,t[D*3]=S/m,t[D*3+1]=g/m,t[D*3+2]=b/m}}var R,i0,O,V,t0,U,H,$,q0,l0,$0,o0,q,H0,V0,h0,F0,y9;R=(p,i)=>[p[0]-i[0],p[1]-i[1],p[2]-i[2]];i0=(p,i)=>[p[0]+i[0],p[1]+i[1],p[2]+i[2]];O=(p,i)=>[p[0]*i,p[1]*i,p[2]*i];V=(p,i)=>p[0]*i[0]+p[1]*i[1]+p[2]*i[2];t0=(p,i)=>[p[1]*i[2]-p[2]*i[1],p[2]*i[0]-p[0]*i[2],p[0]*i[1]-p[1]*i[0]];U=p=>Math.hypot(p[0],p[1],p[2]);H=p=>{let i=U(p);return i>1e-12?O(p,1/i):[0,0,0]};$=(p,i)=>O(i0(p,i),.5);q0=(p,i,e)=>i0(p,O(R(i,p),e));l0=[{key:"index",mc:"second metacarpal",joints:[5,6,7,8]},{key:"middle",mc:"third metacarpal",joints:[9,10,11,12]},{key:"ring",mc:"fourth metacarpal",joints:[13,14,15,16]},{key:"little",mc:"fifth metacarpal",joints:[17,18,19,20]}];$0=["capitate","hamate","lunate","pisiform","scaphoid","trapezium","trapezoid","triquetral"];o0=[{id:"palm",a:0,b:9,anchor:"a",ref:"lat",stretch:!1},{id:"mc1",a:1,b:2,anchor:"b",ref:"nrm",stretch:!0},{id:"pp1",a:2,b:3,anchor:"a",ref:"nrm",stretch:!0},{id:"dp1",a:3,b:4,anchor:"a",ref:"nrm",stretch:!0},...l0.flatMap((p,i)=>[{id:`mc${i+2}`,a:0,b:p.joints[0],anchor:"b",ref:"lat",stretch:!1},{id:`pp${i+2}`,a:p.joints[0],b:p.joints[1],anchor:"a",ref:"lat",stretch:!0},{id:`mp${i+2}`,a:p.joints[1],b:p.joints[2],anchor:"a",ref:"lat",stretch:!0},{id:`dp${i+2}`,a:p.joints[2],b:p.joints[3],anchor:"a",ref:"lat",stretch:!0}]),{id:"forearm",a:"elbow",b:0,anchor:"b",ref:"lat",stretch:!0},{id:"upperarm",a:"shoulder",b:"elbow",anchor:"b",ref:"arm",stretch:!0}];q=Object.fromEntries(o0.map((p,i)=>[p.id,i]));H0=[.7,1.4];V0=[.75,1.25];h0=(p,i)=>[p[0]*i[0]+p[1]*i[1]+p[2]*i[2]+p[9],p[3]*i[0]+p[4]*i[1]+p[5]*i[2]+p[10],p[6]*i[0]+p[7]*i[1]+p[8]*i[2]+p[11]];F0=p=>Array.isArray(p)&&p.length>=3&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]);y9=(p,i,e)=>[p.x*i,-p.y*e,-(p.z||0)*i];var Z=Object.freeze(["thumb","index","middle","ring","little"]),X0=Object.freeze([1,5,9,13,17]),g9=[[0,1.5708],[0,1.5708],[0,1.5708]],b9=[[-.7,.78],[-.698132,.785398],[-.436332,1.309]],W0=Object.freeze(Object.fromEntries(Z.map((p,i)=>[p,Object.freeze((i?g9:b9).map(e=>Object.freeze([...e])))]))),Y=(p,i)=>[p[0]-i[0],p[1]-i[1],p[2]-i[2]],u0=(p,i)=>p[0]*i[0]+p[1]*i[1]+p[2]*i[2],G0=(p,i)=>[p[1]*i[2]-p[2]*i[1],p[2]*i[0]-p[0]*i[2],p[0]*i[1]-p[1]*i[0]],g0=(p,i)=>[p[0]*i,p[1]*i,p[2]*i],G=p=>Math.sqrt(u0(p,p)),s0=p=>G(p)>1e-7?g0(p,1/G(p)):null,f0=(p,i)=>Y(p,g0(i,u0(p,i))),Y0=(p,[i,e])=>Math.max(i,Math.min(e,p)),y0=p=>Math.atan2(Math.sin(p),Math.cos(p)),Z0=(p,i,e)=>Y0(e,W0[p][i]),x9=p=>Number.isSafeInteger(p)&&p>=0||typeof p=="string"&&p.length>0&&p.length<=96;function w9(p,i,e){let{landmarks:t,handedness:n}=p;if(!["Right","Left"].includes(n)||!Array.isArray(t)||t.length!==21)return null;let r=[];for(let c of t){if(![c?.x,c?.y,c?.z].every(Number.isFinite)||Math.max(Math.abs(c.x),Math.abs(c.y),Math.abs(c.z))>4)return null;r.push([c.x,c.y/i,c.z])}let o=Y(r[9],r[0]),D=Y(r[5],r[17]),u=G(o),F=s0(G0(o,D));if(!F||u<.004||G(D)<.12*u||G(G0(o,D))<.08*u*G(D))return null;let s=g0(F,(n==="Right"?1:-1)*(e?1:-1)),d=[];for(let c=0;c<5;c++){let a=X0[c],f=[0,1,2].map(m=>Y(r[a+m+1],r[a+m])),E=f.map(G);if(E.some(m=>m<.008*u||m>2*u))return null;let h,S;if(c===0){if(h=s0(Y(r[1],r[0])),!h)return null;S=s0(f0(Y(r[17],r[1]),h))??s0(f0(s,h))}else{let m=f0(f[0],s);h=s0(G(m)>.16*E[0]?m:f0(Y(r[a],r[0]),s)),S=s}if(!h||!S)return null;let g=[],b=0,l=0;for(let m=0;m<3;m++){let P=u0(f[m],h),y=u0(f[m],S);if(Math.hypot(P,y)<.025*E[m])return null;let C=Math.atan2(y,P),k=y0(C-b);g[m]=Z0(Z[c],m,k),l+=+(Math.abs(k-g[m])>1e-6),b=C}d.push({x:h,y:S,root:r[a],lengths:E,target:g,clipped:l})}return d}function M9(p,i){let e=new p.World({x:0,y:0});e.numSolverIterations=6;let t=e.createRigidBody(p.RigidBodyDesc.fixed()),n=Z.map((o,D)=>{let u=t,F=0,s=D*3,d=0,c,a=[],f=[];for(let E=0;E<3;E++){let h=[1,.67,.47][E];d+=i[D].target[E];let S=Math.cos(d)*h/2,g=Math.sin(d)*h/2,b=e.createRigidBody(p.RigidBodyDesc.dynamic().setTranslation(F+S,s+g).setRotation(d).setAngularDamping(1.8).setCanSleep(!1));e.createCollider(p.ColliderDesc.cuboid(h/2,.04).setMass(h).setSensor(!0),b);let l=e.createImpulseJoint(p.JointData.revolute(E?{x:c/2,y:0}:{x:F,y:s},{x:-h/2,y:0}),u,b,!0);l.setLimits(...W0[o][E]),l.configureMotorModel(p.MotorModel.ForceBased),l.setMotorMaxForce([6e3,3e3,1500][E]),u=b,c=h,F+=2*S,s+=2*g,a.push(b),f.push(l)}return{bodies:a,joints:f}});function r(o,D,u,F){let s=o?Math.ceil(o*.18-1e-8):1;e.timestep=o?o/(1e3*s):1/180;let d={},c={},a=0,f=0,E=0;for(let S=0;S<5;S++){let g=n[S],b=D[S].target,l=0;f+=D[S].clipped,d[Z[S]]=g.bodies.map((m,P)=>{let y=m.rotation(),C=b[P]-y0(y-l);return l=y,g.joints[P].configureMotorPosition(b[P],8e3,350),Y0(C*4,[-1,1])})}for(let S=0;S<s;S++)e.step();let h=F.landmarks.map(({x:S,y:g,z:b})=>({x:S,y:g,z:b}));for(let S=0;S<5;S++){let{x:g,y:b,root:l,lengths:m}=D[S],P=Z[S],y=0,C=0,k=[...l];c[P]=n[S].bodies.map((w,A)=>{let M=w.rotation();if(!Number.isFinite(M))throw Error("nonfinite physics");let _=y0(M-y),x=Z0(P,A,_);y=M,C+=x;let I=Math.abs(_-x);a+=+(I>1e-6),E=Math.max(E,I);for(let z=0;z<3;z++)k[z]+=m[A]*(Math.cos(C)*g[z]+Math.sin(C)*b[z]);return h[X0[S]+A+1]={x:k[0],y:k[1]*u,z:k[2]},x})}return{id:F.id,handedness:F.handedness,landmarks:h,angles:c,drive:d,inputClamps:f,clamps:a,peakRawExcess:E,substeps:s,joints:e.impulseJoints.len(),fresh:!o}}return{step:r,dispose:()=>e.free()}}function K0(p){if(p.version()!=="0.21.0")throw Error("Initialize pinned Rapier2D 0.21.0 first");let i=new Map,e=-1/0,t=!1;function n(D){i.get(D)?.rig.dispose(),i.delete(D)}function r(){for(let D of i.keys())n(D);e=-1/0}function o({t:D,aspect:u=1,hands:F=[],mirrored:s=!0}={}){if(t)throw Error("disposed");let d={t:D,hands:[],actionable:!1};if(!Number.isFinite(D)||D<0||D<=e||!Number.isFinite(u)||u<=0||u>16||typeof s!="boolean"||!Array.isArray(F)||F.length>2||!F.every(c=>x9(c?.id))||new Set(F.map(c=>c.id)).size!==F.length){for(let c of i.keys())n(c);return d}e=D;for(let c of i.keys())F.some(a=>a.id===c)||n(c);for(let c of F){let a=w9(c,u,s);if(!a){n(c.id);continue}let f=i.get(c.id);f&&(f.side!==c.handedness||f.aspect!==u||f.mirror!==s||D-f.t>150)&&(n(c.id),f=null),f||(f={side:c.handedness,aspect:u,mirror:s,t:D,rig:M9(p,a)},i.set(c.id,f));try{d.hands.push(f.rig.step(D-f.t,a,u,c)),f.t=D}catch(E){throw n(c.id),E}}return d}return{update:o,reset:r,dispose(){r(),t=!0}}}function Q0(p){let i=["FDS2","FDP2","EDC2"],e=Math.PI/12;if(p?.commit!=="5cd36ee4d823bced6cbd7c02424458ed0fefb2b2"||p?.rows?.length!==343||p?.grid?.length!==7||!p.grid.every((n,r)=>Number.isFinite(n)&&Math.abs(n-r*e)<1e-8))throw Error("Wrong donor or range");let t=p.rows.map(({mcp:n,pip:r,dip:o,...D},u)=>{if(![n,r,o].every((F,s)=>Number.isFinite(F)&&Math.abs(F-e*(Math.floor(u/[49,7,1][s])%7))<=1e-8)||!i.every(F=>Number.isFinite(D[F])&&D[F]>0))throw Error("Invalid table data or order");return i.map(F=>D[F])});return n=>{if(!Array.isArray(n)||n.length!==3||![...n].every(s=>Number.isFinite(s)&&s>=0&&s<=1.5708))return null;let r=n.map(s=>Math.min(6,s/e)),o=r.map(s=>Math.min(5,Math.floor(s))),D=r.map((s,d)=>s-o[d]),u=o[0]*49+o[1]*7+o[2],F=[0,0,0];for(let s=0;s<2;s++)for(let d=0;d<2;d++)for(let c=0;c<2;c++){let a=(s?D[0]:1-D[0])*(d?D[1]:1-D[1])*(c?D[2]:1-D[2]),f=t[u+49*s+7*d+c];for(let E=0;E<3;E++)F[E]+=(f[E]-t[0][E])*a*1e3}return{FDS2:F[0],FDP2:F[1],EDC2:F[2]}}}var J0=[[.5205500750215075,.005743134618993817,.17106334290594452],[.5455211422823623,.033081286844058956,.16290685176250339],[.5745936129261068,.0506968461998989,.1514760373011671],[.600395506717344,.06557259398883028,.1424320113997324],[.6203133403474326,.0762731073183473,.13516710135425078],[.6017155289792845,.026495378069672962,.18295773190209416],[.6431256224524143,.03312407012054858,.19036013051614503],[.6680428752458013,.03625275746167282,.19152274040425865],[.6860489577112169,.03819566430502659,.19144459152900403],[.6013166597751175,.009065089934402122,.18171014027042767],[.645623452750677,.009965800128034078,.1873885853364642],[.6747021427885823,.011051884276880747,.189019461451027],[.6936929495396289,.01309259183621916,.18793098931005917],[.5998471214889779,-.0048667727612723794,.1744811310676086],[.6401028845093804,-.008617044895012641,.17484145948459617],[.6648877354264764,-.011043555407521513,.17478497276040023],[.6828965140555356,-.012185887170521357,.17540057850499818],[.5915770014414933,-.01350489379882137,.1646341812687701],[.6270700700602385,-.01856093029924837,.1606893078954679],[.6476986109337246,-.02124615484216498,.15784943297127949],[.664646903821844,-.021984234165272978,.1545012085028001]],b0=[{name:"ECRL_tendon_r",points:[["palm",.5156217323189309,.028908707973605535,.18473476014623325],["palm",.530260793521869,.027309850683493477,.18600074732015923],["palm",.530260793521869,.027309850683493477,.18600074732015923],["mc2",.5570311533106791,.02589911289239251,.18074348508990093]]},{name:"ECRB_tendon_r",points:[["palm",.5068426566823704,.021745256864612206,.18736207801368132],["palm",.5301268107078461,.016614573163310924,.18871411713641786],["palm",.5301268107078461,.016614573163310924,.18871411713641786],["mc2",.5471407625317293,.01351305537127373,.18230271545235588]]},{name:"ECU_tendon_r",points:[["palm",.5055667230558999,-.02723889443891153,.1778135223923145],["palm",.5194619026354121,-.02661991969079615,.17659874485525848],["palm",.5194619026354121,-.02661991969079615,.17659874485525848],["mc5",.5495219504467023,-.01284438276615294,.16976023208799326]]},{name:"FCR_tendon_r",points:[["palm",.49760662642175196,.011266172902174786,.1481470994425648],["palm",.5242453798682543,.011750145512282876,.1534665620169151],["palm",.5242453798682543,.011750145512282876,.1534665620169151],["mc2",.5540554789347326,.02104036528216197,.17024644104557995]]},{name:"FCU_tendon_r",points:[["palm",.5015906582783038,.0001646355496131794,.15540956173683246],["palm",.5270717584966271,-.004532430781385772,.14922686907538127],["mc5",.5531362688650753,-.010142113956446689,.16374571251859305]]},{name:"PL_tendon_r",points:[["palm",.5173594968253012,.0158049393344682,.14418304721111347],["mc1",.5544247399962233,.02030307062343153,.1567651246464046],["mc3",.5666740999015153,.01112699306498997,.17824618517776777]]},{name:"PQ_tendon_r",points:[["palm",.4785332258402839,.020722142746203848,.167787110251311],["palm",.4765426238197181,-.009444786313582408,.16183421511822269],["palm",.4765426238197181,-.009444786313582408,.16183421511822269],["palm",.4765551473293264,-.009685532467911151,.16143097199940165]]},{name:"FDS5_tendon_r",points:[["mc5",.5493332692393352,.00840352701819911,.1593608495006459],["mc5",.5674769303008743,-.004649753247652895,.1630070918931798],["mc5",.5831116472970448,-.011192401827729494,.1569308285833996],["pp5",.6063605226954736,-.01452226857308521,.15716943426021024],["pp5",.6173816022999211,-.015517629839894631,.15860994121991823],["mp5",.645202690463883,-.017052104928079855,.1559415164829633]]},{name:"FDS4_tendon_r",points:[["mc5",.5488430046771575,.00997665810298781,.1597281358319247],["mc4",.569401205466053,.0011179986363283635,.16875076913807321],["mc4",.5898869519447165,-.00044524018044921933,.16922183241795138],["pp4",.6124323270342603,-.004047344684539673,.16683318108019],["pp4",.6359300048420093,-.004263614473444032,.17298723381165282],["mp4",.6519741416481133,-.008467363749665889,.172866402649766]]},{name:"FDS3_tendon_r",points:[["mc2",.5492684499142025,.017577342593166734,.16008673258460004],["mc3",.5684642081094567,.011337478378275959,.17110327200898628],["pp3",.6157840088589722,.01050756432199686,.17278965384159312],["pp3",.6388988834386637,.013655061411469126,.1794900892928825],["mp3",.6562411401580508,.010679079975519245,.18187080081924464]]},{name:"FDS2_tendon_r",points:[["mc1",.5491786967748321,.019656942104193092,.16039851816430523],["mc2",.5735168481735136,.019851466289417027,.1742528891654089],["mc2",.587214662392143,.028358771780540356,.17902422429434445],["pp2",.6099380623859771,.02897180781208565,.17102009226493317],["pp2",.6385724103428464,.03253602175266745,.1853180115565889],["mp2",.651861581525463,.033313797923010986,.18612491830953828]]},{name:"FDP5_tendon_r",points:[["mc5",.5457687309799677,.009714556501241554,.16145733911237742],["mc5",.5671497700175708,-.009220902639081981,.16848135525826063],["mc5",.583048667772889,-.010175665333016087,.1578586703168623],["pp5",.6051938818152967,-.014023498076332084,.1592479378200505],["pp5",.6205501154735228,-.013275028610663405,.15617452257102787],["mp5",.6360041980437537,-.019177719669655834,.15647019329087114],["mp5",.6430033340806033,-.019195989075990412,.15636174530118552],["dp5",.661522918739916,-.021098944431191473,.15282879130167426]]},{name:"FDP4_tendon_r",points:[["mc2",.5472783651590585,.011690485882123588,.1617343007109576],["mc4",.5701381478294965,-.00045840352750653283,.1713949839876683],["mc4",.5952247449469129,-.004393484137114355,.17175331161767193],["mc4",.5952247449469129,-.004393484137114355,.17175331161767193],["mc4",.5896716356316304,-.003001445919879706,.16866554912409684],["pp4",.6117073177969805,-.00520840937928893,.16542027967511397],["mp4",.6471206441552158,-.0057447433915111205,.16899330305489396],["mp4",.6597778486621171,-.00923438626461558,.1731727248676174],["dp4",.678853502868334,-.010660202299926461,.17239952098875483]]},{name:"FDP3_tendon_r",points:[["mc2",.5482938523498632,.013936079828766188,.1623475654108333],["mc3",.5687700432922035,.008639392797604728,.17193200540421558],["mc3",.590004956919702,.011607222092539253,.17351643984867982],["pp3",.616994882558994,.010533639247784643,.17347748011387454],["mp3",.6570513999661853,.012039788575764012,.1822973581407639],["mp3",.6669977109698656,.012210189851047028,.18517865313146709],["dp3",.6786746661472081,.012038220005182945,.1870481167332652]]},{name:"FDP2_tendon_r",points:[["mc1",.547206632949605,.01958091706429814,.16223023442577686],["mc2",.5667517073129501,.019439280729331734,.17662627750295348],["mc2",.5893580362081728,.027908513049520245,.17542794625171507],["mc2",.6020369761663222,.028687780516189934,.17382585789422023],["pp2",.6043358558637149,.028851173915373722,.1739428985837642],["pp2",.6218509761133298,.03022802171139439,.17800181219370687],["pp2",.636028362052788,.03273424310521317,.18246169809458126],["mp2",.6518391442646362,.03428045012272321,.18451399308032432],["mp2",.6626880241195093,.03770260642301422,.18700611108533644],["dp2",.6735844813407648,.03733624432218129,.18752691031385568]]},{name:"EDC5_tendon_r",points:[["palm",.5016884941802074,-.0033909115945285253,.18168690012263713],["palm",.5335503562386532,-.006530863160413711,.18075507445074984],["palm",.5335503562386532,-.006530863160413711,.18075507445074984],["mc5",.5884566692652937,-.01392351809523516,.17187284598048497],["pp5",.6039522585773766,-.01864682469483827,.17025944192774028],["pp5",.6237781068031211,-.021700006647201578,.16582956358906026],["mp5",.6370783801969264,-.023762564005469368,.1620222501275907],["dp5",.6480467179584235,-.023590451810215966,.15986217046656848],["dp5",.6546894428856287,-.023254309565285104,.15754026759765685]]},{name:"EDC4_tendon_r",points:[["palm",.5024838456581802,-.0051498856251509986,.18813154335450671],["mc4",.5970109959334197,-.004407475758624509,.18429394860878748],["pp4",.6083711208095954,-.007762194920002043,.18290478621872017],["pp4",.637899384639004,-.0092287026700512,.17828623771947374],["mp4",.6460276199348439,-.011406187008407327,.18331543118678784],["dp4",.6661739810798726,-.013267137110592526,.18000620207243842],["dp4",.6729280528707313,-.012360609280965412,.1775451655960653]]},{name:"EDC3_tendon_r",points:[["palm",.5019980674330439,.0004833445981490287,.18810439989705302],["pp3",.601465520507344,.007183748769427351,.19098894298971061],["pp3",.6136723010741632,.006764924025429124,.19204538893122508],["pp3",.6428898294114005,.009513801832495884,.19248094451269998],["mp3",.6499185393943587,.00973026963430359,.19353161033314045],["mp3",.6747017174059028,.010472455292743137,.19212333191729825],["dp3",.6805668729607319,.011421017307670448,.1930886973514705]]},{name:"EDC2_tendon_r",points:[["palm",.5018987861553876,.001399136108456647,.18799730583766858],["mc2",.5364514677846345,.010311107587030561,.1901066915212149],["mc2",.5364514677846345,.010311107587030561,.1901066915212149],["pp2",.6031037459826781,.02521152005854369,.19163262741493742],["pp2",.6118286648685901,.027756289816324876,.189967338456787],["pp2",.6399217306836605,.03215587232707393,.1950094934366775],["mp2",.6478334448208328,.03147357744742087,.19756028902018996],["mp2",.6681077363365793,.035561940177838175,.19505062893980768],["dp2",.673693701864891,.03589674579060914,.1948184063780877]]},{name:"EDM_tendon_r",points:[["palm",.5050747448862474,-.008832722040202898,.18168918686561478],["mc5",.545906057448946,-.011446388184877743,.1749823895903578],["mc5",.588701728136509,-.017752539391264477,.1689696508330323],["pp5",.6239520967260931,-.018972186469437064,.16368976813517105],["mp5",.6301068525785568,-.02085987725513177,.16342660488893992],["mp5",.647550330125549,-.02340502361573398,.1592249223364354],["dp5",.6478719055231668,-.023437089419954586,.15913627636880706],["dp5",.6509977453137606,-.023603382055302692,.15816438091635499]]},{name:"EIP_tendon_r",points:[["palm",.506497699502983,-.0025481550473602874,.1821007908879276],["palm",.5294093940010751,.0038985986221422523,.18536779931603864],["palm",.532712377015341,.004832308156359302,.1855874930560915],["mc2",.5581667091265248,.012061040842007134,.18536065683431788],["mc2",.5996156365358926,.026473915965151463,.19221524998764253],["pp2",.6121652629565106,.027205997466311603,.1924196598176052],["mp2",.6432535584022238,.032035891547315926,.19705754828611458],["mp2",.6522204078399872,.033692048286852225,.19631011199146006],["dp2",.6691996307805647,.03663434043446146,.1943380812482191],["dp2",.6720919904682304,.03693602856577708,.1945456209036811],["dp2",.6803930636354184,.038536397712475676,.19427915727147604]]},{name:"EPL_tendon_r",points:[["palm",.4974918446379415,.01342296817383956,.18555879626719746],["palm",.5064371802719342,.019382408074065327,.19386458018389172],["palm",.5166045436345468,.028254606312630527,.1901823497907464],["mc1",.5357473872917867,.03300686324956684,.18205445340116255],["mc1",.5449128662683994,.03273373134219128,.17534546926863964],["mc1",.5499677181418491,.038843441767846584,.17136176357517766],["mc1",.5697275324131107,.05504106466295808,.1594270766285919],["mc1",.5720250855551428,.057917295719230835,.15787828750605082],["pp1",.5742468360311972,.05978868008176932,.15650562504521082],["pp1",.5782651607563357,.061968634066848945,.15416611812017952],["dp1",.6010124775968991,.07077485305271089,.14264613184726815],["dp1",.6074473509023313,.07138864284970398,.1382877298891939]]},{name:"EPB_tendon_r",points:[["palm",.47604141631898816,.024721933390276944,.18702593974047602],["palm",.5148239380622046,.03978373930497946,.1765967494639123],["mc1",.5331339134071358,.04082235231350141,.17343425126050677],["mc1",.5489199028904777,.04780122993796784,.1603200194059701],["mc1",.5684356667498499,.05575619567719546,.15338723633761042],["mc1",.5700747525623799,.057800157683196136,.1523754131180267],["pp1",.5756983758981263,.06053934967042662,.14932944182486876],["pp1",.5807466088666523,.06049593098335129,.14674226730650722]]},{name:"FPL_tendon_r",points:[["palm",.5101949860532576,.02659264772012576,.16407764781487744],["palm",.5266979201497781,.029626760258112454,.16013888705637314],["mc1",.5411587348417697,.029249265110426033,.15546151120474905],["mc1",.5440226114018188,.02911271498472185,.15482957607320774],["mc1",.5615513838297213,.027913715934822253,.15269227556809684],["mc1",.568381560841296,.03607458043658159,.15321090122739234],["pp1",.5792953111806279,.04421677259600046,.14985570627311864],["pp1",.5792953111806279,.04421677259600046,.14985570627311864],["pp1",.5928953810617118,.04668367601661741,.1456657233517688],["pp1",.6004467105399225,.05761370809550506,.14062272604203394],["dp1",.6053968570030973,.059691375807975774,.13935216042972148],["dp1",.607521493166249,.0615406500790478,.13891013803669477],["dp1",.6116419525425537,.06834264791513726,.13841900036735605]]},{name:"APL_tendon_r",points:[["palm",.5094853849556581,.04271577785018962,.17365685138779063],["mc1",.5393703599115879,.034101052646955864,.15305150022465286],["mc1",.542258296587259,.039950200044477774,.15771918664078843],["mc1",.5513639622910025,.04192637619614589,.1576794385685583]]},{name:"OP_tendon_r",points:[["mc2",.5450228960420892,.015124990374149716,.1595942745530215],["mc1",.5753206753933573,.04555392872946459,.1476287291433745]]},{name:"RI2_tendon_r",points:[["mc2",.5735168481735136,.019851466289417027,.1742528891654089],["mc2",.5933676961235643,.0329430741225442,.17517138794470655],["mc2",.5959547925501473,.032922008169009385,.18222098070669435],["pp2",.6060968843366731,.03346829123921215,.18521842879366912],["pp2",.6084422511113289,.033452531309762515,.18345695945759877]]},{name:"LU_RB2_tendon_r",points:[["mc2",.5735168481735136,.019851466289417027,.1742528891654089],["mc2",.5999457073449901,.03352853450527803,.18005575121037853],["pp2",.6100493817226054,.034831234104089816,.18367215658400235],["pp2",.6358006945450921,.03670589405150031,.19291799553998687],["pp2",.6418998850801424,.03757208115578181,.19346539986899453],["mp2",.6430590686490467,.03774172241249692,.19340620190014937],["mp2",.6511646996118546,.038972436118204674,.19183317280407344],["mp2",.6641782473999226,.038838096589550876,.19262660009041535]]},{name:"UI_UB2_tendon_r",points:[["mc2",.5735168481735136,.019851466289417027,.1742528891654089],["mc2",.6027877816149114,.02009928092604024,.17855649734635817],["pp2",.6176320782646154,.021934641472231925,.1846674513341631],["pp2",.6412830085742386,.02627293206350815,.19349030406074708],["mp2",.6497653631904834,.028646019382413762,.19362676556125136],["mp2",.6661723926320064,.03375775283603041,.19308865218642077]]},{name:"RI3_tendon_r",points:[["mc3",.5684642081094567,.011337478378275959,.17110327200898628],["mc2",.5776687626778748,.01909982224817711,.17647097103579665],["pp3",.6130543473907466,.016545912814868887,.1827890186087928]]},{name:"LU_RB3_tendon_r",points:[["mc3",.5684642081094567,.011337478378275959,.17110327200898628],["mc2",.5982293328898076,.019241642057103173,.18019291134993082],["pp3",.6234527900759241,.015040284269698903,.18931400691583566],["mp3",.6461503820116962,.013955973347125693,.18916041609461404],["mp3",.6572953990671457,.014459306928833529,.19118253655078418]]},{name:"UI_UB3_tendon_r",points:[["mc3",.5684642081094567,.011337478378275959,.17110327200898628],["mc3",.5997345172908685,.006265796477230034,.17624679282585048],["pp3",.6194685023707538,.008757216166272098,.17205427033933693],["pp3",.6441980742832624,.003982298778043647,.18747984770161616],["mp3",.6533909951082295,.0039705496386932835,.1926963397857287]]},{name:"RI4_tendon_r",points:[["mc4",.569401205466053,.0011179986363283635,.16875076913807321],["mc3",.5905977430003733,.004851014957254542,.1754751881244137],["pp4",.6241585088633842,-.0018559125225052113,.17451525663237807]]},{name:"LU_RB4_tendon_r",points:[["mc4",.569401205466053,.0011179986363283635,.16875076913807321],["mc4",.5985696648687628,.0002041104568709308,.17438214636464194],["pp4",.6144552412918242,-.004766135370082554,.17487190970211283],["pp4",.640209669578265,-.00409021047536386,.17806605265058573],["mp4",.6446853377386962,-.0047823017963354465,.17948105728702268]]},{name:"UI_UB4_tendon_r",points:[["mc4",.569401205466053,.0011179986363283635,.16875076913807321],["pp4",.6001816904615366,-.007398389393864283,.16997154895524108],["pp4",.6209437287356399,-.008548603657099748,.16825961325162336],["pp4",.6386326536105621,-.014003766266480967,.17477752224719598],["mp4",.6441298267594199,-.014739548120449348,.17757983315693604]]},{name:"RI5_tendon_r",points:[["mc4",.569401205466053,.0011179986363283635,.16875076913807321],["mc5",.5850014284964458,-.005317278939543321,.160430208224079],["pp5",.6059296013572639,-.009096929543304882,.16717243397090792]]},{name:"LU_RB5_tendon_r",points:[["mc5",.5494036739321974,.0011701969401414457,.16906062053717505],["mc5",.590097786042705,-.0059729565550185,.16671966182715542],["pp5",.6047202213269468,-.010257605645794834,.1667721454157644],["mp5",.6288060956608438,-.017097072107414,.16682068500899164],["mp5",.6437908613560821,-.01947167381680524,.16205154307562872]]},{name:"UI_UB5_tendon_r",points:[["mc5",.5492822400096887,-.009272119146302552,.16298252144673098],["mc5",.5897391808978151,-.01637275367528221,.1582369958424892],["pp5",.6091422424179022,-.015842167552428687,.1561896883389736],["mp5",.6273796563589087,-.02392316217920756,.15982070177689342],["mp5",.643017030492836,-.023376580971912097,.1579499719248277]]}],T0={commit:"5cd36ee4d823bced6cbd7c02424458ed0fefb2b2",grid:[0,.2617993877991494,.5235987755982988,.7853981633974483,1.0471975511965976,1.3089969389957472,1.5707963267948966],rows:[{mcp:0,pip:0,dip:0,FDS2:.3739026208176238,FDP2:.3889156158111703,EDC2:.41628330530010965},{mcp:0,pip:0,dip:.2617993877991494,FDS2:.3739026208176238,FDP2:.3876938607679887,EDC2:.4172058188314448},{mcp:0,pip:0,dip:.5235987755982988,FDS2:.3739026208176238,FDP2:.38631314546232765,EDC2:.4180729644079944},{mcp:0,pip:0,dip:.7853981633974483,FDS2:.3739026208176238,FDP2:.38480127100714606,EDC2:.41885211554317014},{mcp:0,pip:0,dip:1.0471975511965976,FDS2:.3739026208176238,FDP2:.38319372928254297,EDC2:.4195198323688832},{mcp:0,pip:0,dip:1.3089969389957472,FDS2:.3739026208176238,FDP2:.38154612516413605,EDC2:.42007931350857536},{mcp:0,pip:0,dip:1.5707963267948966,FDS2:.3739026208176238,FDP2:.3800097749104019,EDC2:.42065247388236904},{mcp:0,pip:.2617993877991494,dip:0,FDS2:.3725555925809751,FDP2:.3869874191400851,EDC2:.4175984863293044},{mcp:0,pip:.2617993877991494,dip:.2617993877991494,FDS2:.3725555925809751,FDP2:.38576566409690355,EDC2:.4185209998606395},{mcp:0,pip:.2617993877991494,dip:.5235987755982988,FDS2:.3725555925809751,FDP2:.38438494879124246,EDC2:.41938814543718916},{mcp:0,pip:.2617993877991494,dip:.7853981633974483,FDS2:.3725555925809751,FDP2:.3828730743360609,EDC2:.4201672965723649},{mcp:0,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.3725555925809751,FDP2:.3812655326114579,EDC2:.4208350133980779},{mcp:0,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.3725555925809751,FDP2:.37961792849305087,EDC2:.42139449453777017},{mcp:0,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.3725555925809751,FDP2:.37808157823931676,EDC2:.4219676549115638},{mcp:0,pip:.5235987755982988,dip:0,FDS2:.37102767642323664,FDP2:.3848182923801693,EDC2:.41878690492813475},{mcp:0,pip:.5235987755982988,dip:.2617993877991494,FDS2:.37102767642323664,FDP2:.38359653733698773,EDC2:.41970941845946996},{mcp:0,pip:.5235987755982988,dip:.5235987755982988,FDS2:.37102767642323664,FDP2:.3822158220313267,EDC2:.4205765640360196},{mcp:0,pip:.5235987755982988,dip:.7853981633974483,FDS2:.37102767642323664,FDP2:.3807039475761451,EDC2:.42135571517119536},{mcp:0,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.37102767642323664,FDP2:.37909640585154214,EDC2:.42202343199690834},{mcp:0,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.37102767642323664,FDP2:.37744880173313516,EDC2:.4225829131366006},{mcp:0,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.37102767642323664,FDP2:.375912451479401,EDC2:.42315607351039425},{mcp:0,pip:.7853981633974483,dip:0,FDS2:.36935759748190067,FDP2:.38244545437800515,EDC2:.4198167528465683},{mcp:0,pip:.7853981633974483,dip:.2617993877991494,FDS2:.36935759748190067,FDP2:.38122369933482364,EDC2:.42073926637790343},{mcp:0,pip:.7853981633974483,dip:.5235987755982988,FDS2:.36935759748190067,FDP2:.3798429840291625,EDC2:.42160641195445303},{mcp:0,pip:.7853981633974483,dip:.7853981633974483,FDS2:.36935759748190067,FDP2:.378331109573981,EDC2:.42238556308962877},{mcp:0,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.36935759748190067,FDP2:.37672356784937794,EDC2:.42305327991534175},{mcp:0,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.36935759748190067,FDP2:.3750759637309709,EDC2:.423612761055034},{mcp:0,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.36935759748190067,FDP2:.37353961347723674,EDC2:.4241859214288277},{mcp:0,pip:1.0471975511965976,dip:0,FDS2:.36760006788112654,FDP2:.37990976614638106,EDC2:.420663896074916},{mcp:0,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.36760006788112654,FDP2:.3786880111031995,EDC2:.42158640960625116},{mcp:0,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.36760006788112654,FDP2:.3773072957975384,EDC2:.42245355518280076},{mcp:0,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.36760006788112654,FDP2:.37579542134235683,EDC2:.4232327063179765},{mcp:0,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.36760006788112654,FDP2:.37418787961775385,EDC2:.4239004231436895},{mcp:0,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.36760006788112654,FDP2:.3725402754993469,EDC2:.4244599042833817},{mcp:0,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.36760006788112654,FDP2:.3710039252456127,EDC2:.4250330646571754},{mcp:0,pip:1.3089969389957472,dip:0,FDS2:.3658480371153806,FDP2:.37725551618800357,EDC2:.4213610519475928},{mcp:0,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3658480371153806,FDP2:.37603376114482207,EDC2:.42228356547892804},{mcp:0,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3658480371153806,FDP2:.3746530458391609,EDC2:.4231507110554776},{mcp:0,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3658480371153806,FDP2:.37314117138397934,EDC2:.4239298621906533},{mcp:0,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3658480371153806,FDP2:.37153362965937636,EDC2:.42459757901636636},{mcp:0,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3658480371153806,FDP2:.36988602554096933,EDC2:.42515706015605864},{mcp:0,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3658480371153806,FDP2:.36834967528723517,EDC2:.4257302205298522},{mcp:0,pip:1.5707963267948966,dip:0,FDS2:.364311419854255,FDP2:.37453500857847416,EDC2:.4220669360831629},{mcp:0,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.364311419854255,FDP2:.3733132535352926,EDC2:.4229894496144981},{mcp:0,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.364311419854255,FDP2:.3719325382296315,EDC2:.42385659519104774},{mcp:0,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.364311419854255,FDP2:.37042066377444993,EDC2:.4246357463262235},{mcp:0,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.364311419854255,FDP2:.3688131220498469,EDC2:.42530346315193646},{mcp:0,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.364311419854255,FDP2:.3671655179314399,EDC2:.4258629442916287},{mcp:0,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.364311419854255,FDP2:.36562916767770576,EDC2:.4264361046654223},{mcp:.2617993877991494,pip:0,dip:0,FDS2:.3714527570285506,FDP2:.38643492142449476,EDC2:.4185387872406668},{mcp:.2617993877991494,pip:0,dip:.2617993877991494,FDS2:.3714527570285506,FDP2:.3852131663813133,EDC2:.419461300772002},{mcp:.2617993877991494,pip:0,dip:.5235987755982988,FDS2:.3714527570285506,FDP2:.38383245107565217,EDC2:.42032844634855165},{mcp:.2617993877991494,pip:0,dip:.7853981633974483,FDS2:.3714527570285506,FDP2:.38232057662047053,EDC2:.4211075974837274},{mcp:.2617993877991494,pip:0,dip:1.0471975511965976,FDS2:.3714527570285506,FDP2:.3807130348958676,EDC2:.4217753143094404},{mcp:.2617993877991494,pip:0,dip:1.3089969389957472,FDS2:.3714527570285506,FDP2:.37906543077746063,EDC2:.4223347954491326},{mcp:.2617993877991494,pip:0,dip:1.5707963267948966,FDS2:.3714527570285506,FDP2:.3775290805237264,EDC2:.4229079558229263},{mcp:.2617993877991494,pip:.2617993877991494,dip:0,FDS2:.37010572879190196,FDP2:.3845067247534097,EDC2:.41985396826986154},{mcp:.2617993877991494,pip:.2617993877991494,dip:.2617993877991494,FDS2:.37010572879190196,FDP2:.3832849697102282,EDC2:.42077648180119676},{mcp:.2617993877991494,pip:.2617993877991494,dip:.5235987755982988,FDS2:.37010572879190196,FDP2:.3819042544045671,EDC2:.4216436273777464},{mcp:.2617993877991494,pip:.2617993877991494,dip:.7853981633974483,FDS2:.37010572879190196,FDP2:.38039237994938546,EDC2:.42242277851292215},{mcp:.2617993877991494,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.37010572879190196,FDP2:.3787848382247824,EDC2:.42309049533863513},{mcp:.2617993877991494,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.37010572879190196,FDP2:.3771372341063755,EDC2:.4236499764783274},{mcp:.2617993877991494,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.37010572879190196,FDP2:.37560088385264134,EDC2:.4242231368521211},{mcp:.2617993877991494,pip:.5235987755982988,dip:0,FDS2:.36857781263416334,FDP2:.3823375979934939,EDC2:.42104238686869205},{mcp:.2617993877991494,pip:.5235987755982988,dip:.2617993877991494,FDS2:.36857781263416334,FDP2:.38111584295031237,EDC2:.4219649004000272},{mcp:.2617993877991494,pip:.5235987755982988,dip:.5235987755982988,FDS2:.36857781263416334,FDP2:.3797351276446513,EDC2:.4228320459765768},{mcp:.2617993877991494,pip:.5235987755982988,dip:.7853981633974483,FDS2:.36857781263416334,FDP2:.3782232531894697,EDC2:.42361119711175255},{mcp:.2617993877991494,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.36857781263416334,FDP2:.37661571146486666,EDC2:.4242789139374656},{mcp:.2617993877991494,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.36857781263416334,FDP2:.37496810734645974,EDC2:.42483839507715787},{mcp:.2617993877991494,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.36857781263416334,FDP2:.3734317570927256,EDC2:.4254115554509515},{mcp:.2617993877991494,pip:.7853981633974483,dip:0,FDS2:.3669077336928274,FDP2:.3799647599913298,EDC2:.4220722347871254},{mcp:.2617993877991494,pip:.7853981633974483,dip:.2617993877991494,FDS2:.3669077336928274,FDP2:.3787430049481482,EDC2:.4229947483184606},{mcp:.2617993877991494,pip:.7853981633974483,dip:.5235987755982988,FDS2:.3669077336928274,FDP2:.3773622896424871,EDC2:.4238618938950102},{mcp:.2617993877991494,pip:.7853981633974483,dip:.7853981633974483,FDS2:.3669077336928274,FDP2:.3758504151873055,EDC2:.42464104503018596},{mcp:.2617993877991494,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.3669077336928274,FDP2:.3742428734627025,EDC2:.425308761855899},{mcp:.2617993877991494,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.3669077336928274,FDP2:.37259526934429554,EDC2:.42586824299559123},{mcp:.2617993877991494,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.3669077336928274,FDP2:.3710589190905614,EDC2:.4264414033693849},{mcp:.2617993877991494,pip:1.0471975511965976,dip:0,FDS2:.36515020409205334,FDP2:.37742907175970564,EDC2:.4229193780154732},{mcp:.2617993877991494,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.36515020409205334,FDP2:.3762073167165241,EDC2:.4238418915468084},{mcp:.2617993877991494,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.36515020409205334,FDP2:.374826601410863,EDC2:.424709037123358},{mcp:.2617993877991494,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.36515020409205334,FDP2:.3733147269556814,EDC2:.42548818825853374},{mcp:.2617993877991494,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.36515020409205334,FDP2:.3717071852310784,EDC2:.4261559050842468},{mcp:.2617993877991494,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.36515020409205334,FDP2:.3700595811126714,EDC2:.42671538622393895},{mcp:.2617993877991494,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.36515020409205334,FDP2:.36852323085893723,EDC2:.42728854659773274},{mcp:.2617993877991494,pip:1.3089969389957472,dip:0,FDS2:.3633981733263074,FDP2:.3747748218013281,EDC2:.42361653388815007},{mcp:.2617993877991494,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3633981733263074,FDP2:.3735530667581466,EDC2:.4245390474194852},{mcp:.2617993877991494,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3633981733263074,FDP2:.37217235145248545,EDC2:.4254061929960348},{mcp:.2617993877991494,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3633981733263074,FDP2:.3706604769973039,EDC2:.42618534413121056},{mcp:.2617993877991494,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3633981733263074,FDP2:.3690529352727009,EDC2:.4268530609569236},{mcp:.2617993877991494,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3633981733263074,FDP2:.3674053311542939,EDC2:.42741254209661583},{mcp:.2617993877991494,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3633981733263074,FDP2:.36586898090055975,EDC2:.4279857024704094},{mcp:.2617993877991494,pip:1.5707963267948966,dip:0,FDS2:.36186155606518183,FDP2:.37205431419179874,EDC2:.4243224180237201},{mcp:.2617993877991494,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.36186155606518183,FDP2:.3708325591486172,EDC2:.4252449315550553},{mcp:.2617993877991494,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.36186155606518183,FDP2:.3694518438429561,EDC2:.4261120771316049},{mcp:.2617993877991494,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.36186155606518183,FDP2:.3679399693877745,EDC2:.4268912282667806},{mcp:.2617993877991494,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.36186155606518183,FDP2:.3663324276631715,EDC2:.4275589450924937},{mcp:.2617993877991494,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.36186155606518183,FDP2:.3646848235447645,EDC2:.4281184262321859},{mcp:.2617993877991494,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.36186155606518183,FDP2:.36314847329103034,EDC2:.4286915866059796},{mcp:.5235987755982988,pip:0,dip:0,FDS2:.3686410537583187,FDP2:.3838951690824925,EDC2:.420673386055902},{mcp:.5235987755982988,pip:0,dip:.2617993877991494,FDS2:.3686410537583187,FDP2:.382673414039311,EDC2:.4215958995872372},{mcp:.5235987755982988,pip:0,dip:.5235987755982988,FDS2:.3686410537583187,FDP2:.38129269873364985,EDC2:.42246304516378685},{mcp:.5235987755982988,pip:0,dip:.7853981633974483,FDS2:.3686410537583187,FDP2:.37978082427846827,EDC2:.42324219629896254},{mcp:.5235987755982988,pip:0,dip:1.0471975511965976,FDS2:.3686410537583187,FDP2:.37817328255386523,EDC2:.4239099131246756},{mcp:.5235987755982988,pip:0,dip:1.3089969389957472,FDS2:.3686410537583187,FDP2:.3765256784354583,EDC2:.4244693942643678},{mcp:.5235987755982988,pip:0,dip:1.5707963267948966,FDS2:.3686410537583187,FDP2:.37498932818172415,EDC2:.4250425546381615},{mcp:.5235987755982988,pip:.2617993877991494,dip:0,FDS2:.36729402552166995,FDP2:.3819669724114074,EDC2:.4219885670850968},{mcp:.5235987755982988,pip:.2617993877991494,dip:.2617993877991494,FDS2:.36729402552166995,FDP2:.38074521736822586,EDC2:.422911080616432},{mcp:.5235987755982988,pip:.2617993877991494,dip:.5235987755982988,FDS2:.36729402552166995,FDP2:.3793645020625648,EDC2:.4237782261929816},{mcp:.5235987755982988,pip:.2617993877991494,dip:.7853981633974483,FDS2:.36729402552166995,FDP2:.3778526276073832,EDC2:.42455737732815735},{mcp:.5235987755982988,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.36729402552166995,FDP2:.37624508588278016,EDC2:.42522509415387033},{mcp:.5235987755982988,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.36729402552166995,FDP2:.3745974817643732,EDC2:.42578457529356256},{mcp:.5235987755982988,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.36729402552166995,FDP2:.37306113151063897,EDC2:.42635773566735624},{mcp:.5235987755982988,pip:.5235987755982988,dip:0,FDS2:.3657661093639315,FDP2:.3797978456514916,EDC2:.42317698568392725},{mcp:.5235987755982988,pip:.5235987755982988,dip:.2617993877991494,FDS2:.3657661093639315,FDP2:.3785760906083101,EDC2:.42409949921526247},{mcp:.5235987755982988,pip:.5235987755982988,dip:.5235987755982988,FDS2:.3657661093639315,FDP2:.37719537530264896,EDC2:.42496664479181206},{mcp:.5235987755982988,pip:.5235987755982988,dip:.7853981633974483,FDS2:.3657661093639315,FDP2:.3756835008474674,EDC2:.42574579592698775},{mcp:.5235987755982988,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.3657661093639315,FDP2:.37407595912286434,EDC2:.4264135127527008},{mcp:.5235987755982988,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.3657661093639315,FDP2:.37242835500445737,EDC2:.426972993892393},{mcp:.5235987755982988,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.3657661093639315,FDP2:.3708920047507232,EDC2:.42754615426618664},{mcp:.5235987755982988,pip:.7853981633974483,dip:0,FDS2:.36409603042259553,FDP2:.3774250076493274,EDC2:.42420683360236067},{mcp:.5235987755982988,pip:.7853981633974483,dip:.2617993877991494,FDS2:.36409603042259553,FDP2:.3762032526061459,EDC2:.4251293471336958},{mcp:.5235987755982988,pip:.7853981633974483,dip:.5235987755982988,FDS2:.36409603042259553,FDP2:.3748225373004848,EDC2:.4259964927102454},{mcp:.5235987755982988,pip:.7853981633974483,dip:.7853981633974483,FDS2:.36409603042259553,FDP2:.37331066284530323,EDC2:.42677564384542116},{mcp:.5235987755982988,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.36409603042259553,FDP2:.3717031211207002,EDC2:.4274433606711342},{mcp:.5235987755982988,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.36409603042259553,FDP2:.3700555170022932,EDC2:.42800284181082643},{mcp:.5235987755982988,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.36409603042259553,FDP2:.36851916674855906,EDC2:.4285760021846201},{mcp:.5235987755982988,pip:1.0471975511965976,dip:0,FDS2:.36233850082182145,FDP2:.37488931941770326,EDC2:.4250539768307084},{mcp:.5235987755982988,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.36233850082182145,FDP2:.37366756437452175,EDC2:.42597649036204355},{mcp:.5235987755982988,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.36233850082182145,FDP2:.3722868490688606,EDC2:.42684363593859315},{mcp:.5235987755982988,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.36233850082182145,FDP2:.37077497461367903,EDC2:.42762278707376894},{mcp:.5235987755982988,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.36233850082182145,FDP2:.36916743288907605,EDC2:.4282905038994819},{mcp:.5235987755982988,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.36233850082182145,FDP2:.3675198287706691,EDC2:.4288499850391742},{mcp:.5235987755982988,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.36233850082182145,FDP2:.3659834785169349,EDC2:.42942314541296783},{mcp:.5235987755982988,pip:1.3089969389957472,dip:0,FDS2:.3605864700560755,FDP2:.3722350694593258,EDC2:.42575113270338516},{mcp:.5235987755982988,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3605864700560755,FDP2:.3710133144161442,EDC2:.4266736462347203},{mcp:.5235987755982988,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3605864700560755,FDP2:.3696325991104831,EDC2:.4275407918112699},{mcp:.5235987755982988,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3605864700560755,FDP2:.3681207246553015,EDC2:.42831994294644565},{mcp:.5235987755982988,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3605864700560755,FDP2:.3665131829306985,EDC2:.42898765977215864},{mcp:.5235987755982988,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3605864700560755,FDP2:.3648655788122915,EDC2:.4295471409118508},{mcp:.5235987755982988,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3605864700560755,FDP2:.36332922855855737,EDC2:.4301203012856446},{mcp:.5235987755982988,pip:1.5707963267948966,dip:0,FDS2:.35904985279494994,FDP2:.3695145618497964,EDC2:.4264570168389553},{mcp:.5235987755982988,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.35904985279494994,FDP2:.3682928068066149,EDC2:.4273795303702905},{mcp:.5235987755982988,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.35904985279494994,FDP2:.36691209150095383,EDC2:.42824667594684007},{mcp:.5235987755982988,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.35904985279494994,FDP2:.36540021704577225,EDC2:.4290258270820158},{mcp:.5235987755982988,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.35904985279494994,FDP2:.3637926753211692,EDC2:.4296935439077289},{mcp:.5235987755982988,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.35904985279494994,FDP2:.36214507120276224,EDC2:.43025302504742113},{mcp:.5235987755982988,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.35904985279494994,FDP2:.36060872094902807,EDC2:.4308261854212149},{mcp:.7853981633974483,pip:0,dip:0,FDS2:.3655202071214985,FDP2:.3809398933802874,EDC2:.42261962148006343},{mcp:.7853981633974483,pip:0,dip:.2617993877991494,FDS2:.3655202071214985,FDP2:.3797181383371059,EDC2:.4235421350113986},{mcp:.7853981633974483,pip:0,dip:.5235987755982988,FDS2:.3655202071214985,FDP2:.37833742303144474,EDC2:.42440928058794825},{mcp:.7853981633974483,pip:0,dip:.7853981633974483,FDS2:.3655202071214985,FDP2:.37682554857626316,EDC2:.425188431723124},{mcp:.7853981633974483,pip:0,dip:1.0471975511965976,FDS2:.3655202071214985,FDP2:.3752180068516601,EDC2:.425856148548837},{mcp:.7853981633974483,pip:0,dip:1.3089969389957472,FDS2:.3655202071214985,FDP2:.37357040273325315,EDC2:.4264156296885293},{mcp:.7853981633974483,pip:0,dip:1.5707963267948966,FDS2:.3655202071214985,FDP2:.372034052479519,EDC2:.426988790062323},{mcp:.7853981633974483,pip:.2617993877991494,dip:0,FDS2:.36417317888484985,FDP2:.3790116967092023,EDC2:.4239348025092582},{mcp:.7853981633974483,pip:.2617993877991494,dip:.2617993877991494,FDS2:.36417317888484985,FDP2:.3777899416660207,EDC2:.42485731604059335},{mcp:.7853981633974483,pip:.2617993877991494,dip:.5235987755982988,FDS2:.36417317888484985,FDP2:.3764092263603596,EDC2:.42572446161714295},{mcp:.7853981633974483,pip:.2617993877991494,dip:.7853981633974483,FDS2:.36417317888484985,FDP2:.37489735190517803,EDC2:.4265036127523187},{mcp:.7853981633974483,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.36417317888484985,FDP2:.373289810180575,EDC2:.4271713295780317},{mcp:.7853981633974483,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.36417317888484985,FDP2:.371642206062168,EDC2:.427730810717724},{mcp:.7853981633974483,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.36417317888484985,FDP2:.37010585580843386,EDC2:.42830397109151763},{mcp:.7853981633974483,pip:.5235987755982988,dip:0,FDS2:.36264526272711134,FDP2:.3768425699492865,EDC2:.4251232211080887},{mcp:.7853981633974483,pip:.5235987755982988,dip:.2617993877991494,FDS2:.36264526272711134,FDP2:.37562081490610494,EDC2:.42604573463942386},{mcp:.7853981633974483,pip:.5235987755982988,dip:.5235987755982988,FDS2:.36264526272711134,FDP2:.37424009960044385,EDC2:.42691288021597346},{mcp:.7853981633974483,pip:.5235987755982988,dip:.7853981633974483,FDS2:.36264526272711134,FDP2:.37272822514526227,EDC2:.4276920313511492},{mcp:.7853981633974483,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.36264526272711134,FDP2:.37112068342065924,EDC2:.42835974817686223},{mcp:.7853981633974483,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.36264526272711134,FDP2:.36947307930225226,EDC2:.42891922931655446},{mcp:.7853981633974483,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.36264526272711134,FDP2:.3679367290485181,EDC2:.42949238969034825},{mcp:.7853981633974483,pip:.7853981633974483,dip:0,FDS2:.3609751837857753,FDP2:.3744697319471223,EDC2:.42615306902652206},{mcp:.7853981633974483,pip:.7853981633974483,dip:.2617993877991494,FDS2:.3609751837857753,FDP2:.37324797690394074,EDC2:.4270755825578572},{mcp:.7853981633974483,pip:.7853981633974483,dip:.5235987755982988,FDS2:.3609751837857753,FDP2:.3718672615982796,EDC2:.4279427281344068},{mcp:.7853981633974483,pip:.7853981633974483,dip:.7853981633974483,FDS2:.3609751837857753,FDP2:.37035538714309807,EDC2:.4287218792695826},{mcp:.7853981633974483,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.3609751837857753,FDP2:.36874784541849503,EDC2:.42938959609529553},{mcp:.7853981633974483,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.3609751837857753,FDP2:.36710024130008806,EDC2:.4299490772349878},{mcp:.7853981633974483,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.3609751837857753,FDP2:.36556389104635384,EDC2:.43052223760878144},{mcp:.7853981633974483,pip:1.0471975511965976,dip:0,FDS2:.3592176541850013,FDP2:.3719340437154982,EDC2:.4270002122548698},{mcp:.7853981633974483,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.3592176541850013,FDP2:.37071228867231665,EDC2:.427922725786205},{mcp:.7853981633974483,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.3592176541850013,FDP2:.36933157336665556,EDC2:.4287898713627546},{mcp:.7853981633974483,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.3592176541850013,FDP2:.367819698911474,EDC2:.4295690224979304},{mcp:.7853981633974483,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.3592176541850013,FDP2:.36621215718687095,EDC2:.43023673932364337},{mcp:.7853981633974483,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.3592176541850013,FDP2:.364564553068464,EDC2:.43079622046333554},{mcp:.7853981633974483,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.3592176541850013,FDP2:.3630282028147298,EDC2:.43136938083712945},{mcp:.7853981633974483,pip:1.3089969389957472,dip:0,FDS2:.3574656234192553,FDP2:.3692797937571207,EDC2:.42769736812754655},{mcp:.7853981633974483,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3574656234192553,FDP2:.3680580387139392,EDC2:.4286198816588817},{mcp:.7853981633974483,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3574656234192553,FDP2:.36667732340827813,EDC2:.42948702723543136},{mcp:.7853981633974483,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3574656234192553,FDP2:.3651654489530965,EDC2:.4302661783706071},{mcp:.7853981633974483,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3574656234192553,FDP2:.36355790722849346,EDC2:.43093389519632014},{mcp:.7853981633974483,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3574656234192553,FDP2:.36191030311008654,EDC2:.4314933763360123},{mcp:.7853981633974483,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3574656234192553,FDP2:.3603739528563523,EDC2:.43206653670980605},{mcp:.7853981633974483,pip:1.5707963267948966,dip:0,FDS2:.35592900615812967,FDP2:.36655928614759126,EDC2:.4284032522631167},{mcp:.7853981633974483,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.35592900615812967,FDP2:.36533753110440975,EDC2:.4293257657944519},{mcp:.7853981633974483,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.35592900615812967,FDP2:.36395681579874867,EDC2:.4301929113710015},{mcp:.7853981633974483,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.35592900615812967,FDP2:.36244494134356703,EDC2:.43097206250617726},{mcp:.7853981633974483,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.35592900615812967,FDP2:.36083739961896405,EDC2:.4316397793318903},{mcp:.7853981633974483,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.35592900615812967,FDP2:.3591897955005571,EDC2:.4321992604715826},{mcp:.7853981633974483,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.35592900615812967,FDP2:.3576534452468229,EDC2:.43277242084537626},{mcp:1.0471975511965976,pip:0,dip:0,FDS2:.36215355550326034,FDP2:.3776141866945298,EDC2:.4243368270529823},{mcp:1.0471975511965976,pip:0,dip:.2617993877991494,FDS2:.36215355550326034,FDP2:.3763924316513483,EDC2:.4252593405843175},{mcp:1.0471975511965976,pip:0,dip:.5235987755982988,FDS2:.36215355550326034,FDP2:.3750117163456872,EDC2:.4261264861608672},{mcp:1.0471975511965976,pip:0,dip:.7853981633974483,FDS2:.36215355550326034,FDP2:.3734998418905056,EDC2:.4269056372960429},{mcp:1.0471975511965976,pip:0,dip:1.0471975511965976,FDS2:.36215355550326034,FDP2:.3718923001659026,EDC2:.42757335412175596},{mcp:1.0471975511965976,pip:0,dip:1.3089969389957472,FDS2:.36215355550326034,FDP2:.3702446960474956,EDC2:.4281328352614482},{mcp:1.0471975511965976,pip:0,dip:1.5707963267948966,FDS2:.36215355550326034,FDP2:.36870834579376144,EDC2:.4287059956352418},{mcp:1.0471975511965976,pip:.2617993877991494,dip:0,FDS2:.36080652726661167,FDP2:.3756859900234447,EDC2:.42565200808217707},{mcp:1.0471975511965976,pip:.2617993877991494,dip:.2617993877991494,FDS2:.36080652726661167,FDP2:.37446423498026316,EDC2:.4265745216135122},{mcp:1.0471975511965976,pip:.2617993877991494,dip:.5235987755982988,FDS2:.36080652726661167,FDP2:.37308351967460207,EDC2:.4274416671900618},{mcp:1.0471975511965976,pip:.2617993877991494,dip:.7853981633974483,FDS2:.36080652726661167,FDP2:.3715716452194205,EDC2:.42822081832523756},{mcp:1.0471975511965976,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.36080652726661167,FDP2:.36996410349481745,EDC2:.4288885351509506},{mcp:1.0471975511965976,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.36080652726661167,FDP2:.3683164993764105,EDC2:.42944801629064283},{mcp:1.0471975511965976,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.36080652726661167,FDP2:.3667801491226763,EDC2:.4300211766644365},{mcp:1.0471975511965976,pip:.5235987755982988,dip:0,FDS2:.35927861110887316,FDP2:.3735168632635289,EDC2:.42684042668100763},{mcp:1.0471975511965976,pip:.5235987755982988,dip:.2617993877991494,FDS2:.35927861110887316,FDP2:.37229510822034734,EDC2:.4277629402123428},{mcp:1.0471975511965976,pip:.5235987755982988,dip:.5235987755982988,FDS2:.35927861110887316,FDP2:.37091439291468625,EDC2:.4286300857888924},{mcp:1.0471975511965976,pip:.5235987755982988,dip:.7853981633974483,FDS2:.35927861110887316,FDP2:.36940251845950467,EDC2:.4294092369240681},{mcp:1.0471975511965976,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.35927861110887316,FDP2:.3677949767349017,EDC2:.43007695374978117},{mcp:1.0471975511965976,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.35927861110887316,FDP2:.36614737261649466,EDC2:.43063643488947334},{mcp:1.0471975511965976,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.35927861110887316,FDP2:.3646110223627605,EDC2:.4312095952632671},{mcp:1.0471975511965976,pip:.7853981633974483,dip:0,FDS2:.3576085321675372,FDP2:.3711440252613647,EDC2:.42787027459944094},{mcp:1.0471975511965976,pip:.7853981633974483,dip:.2617993877991494,FDS2:.3576085321675372,FDP2:.36992227021818314,EDC2:.42879278813077615},{mcp:1.0471975511965976,pip:.7853981633974483,dip:.5235987755982988,FDS2:.3576085321675372,FDP2:.36854155491252205,EDC2:.42965993370732575},{mcp:1.0471975511965976,pip:.7853981633974483,dip:.7853981633974483,FDS2:.3576085321675372,FDP2:.36702968045734047,EDC2:.43043908484250143},{mcp:1.0471975511965976,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.3576085321675372,FDP2:.36542213873273743,EDC2:.43110680166821447},{mcp:1.0471975511965976,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.3576085321675372,FDP2:.36377453461433046,EDC2:.43166628280790664},{mcp:1.0471975511965976,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.3576085321675372,FDP2:.3622381843605963,EDC2:.43223944318170027},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:0,FDS2:.3558510025667631,FDP2:.3686083370297406,EDC2:.42871741782778866},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.3558510025667631,FDP2:.36738658198655905,EDC2:.42963993135912387},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.3558510025667631,FDP2:.36600586668089796,EDC2:.43050707693567347},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.3558510025667631,FDP2:.3644939922257164,EDC2:.4312862280708492},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.3558510025667631,FDP2:.3628864505011134,EDC2:.4319539448965623},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.3558510025667631,FDP2:.3612388463827064,EDC2:.43251342603625453},{mcp:1.0471975511965976,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.3558510025667631,FDP2:.3597024961289722,EDC2:.43308658641004816},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:0,FDS2:.3540989718010172,FDP2:.3659540870713632,EDC2:.42941457370046554},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3540989718010172,FDP2:.36473233202818167,EDC2:.43033708723180075},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3540989718010172,FDP2:.36335161672252053,EDC2:.4312042328083504},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3540989718010172,FDP2:.36183974226733895,EDC2:.43198338394352614},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3540989718010172,FDP2:.36023220054273597,EDC2:.4326511007692392},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3540989718010172,FDP2:.358584596424329,EDC2:.4332105819089314},{mcp:1.0471975511965976,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3540989718010172,FDP2:.3570482461705948,EDC2:.43378374228272504},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:0,FDS2:.3525623545398916,FDP2:.3632335794618337,EDC2:.4301204578360357},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.3525623545398916,FDP2:.36201182441865215,EDC2:.4310429713673709},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.3525623545398916,FDP2:.36063110911299107,EDC2:.43191011694392056},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.3525623545398916,FDP2:.35911923465780954,EDC2:.43268926807909625},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.3525623545398916,FDP2:.3575116929332065,EDC2:.43335698490480923},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.3525623545398916,FDP2:.35586408881479953,EDC2:.43391646604450146},{mcp:1.0471975511965976,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.3525623545398916,FDP2:.35432773856106536,EDC2:.4344896264182951},{mcp:1.3089969389957472,pip:0,dip:0,FDS2:.3586250626059175,FDP2:.3740078162671907,EDC2:.4261409466314733},{mcp:1.3089969389957472,pip:0,dip:.2617993877991494,FDS2:.3586250626059175,FDP2:.3727860612240092,EDC2:.42706346016280844},{mcp:1.3089969389957472,pip:0,dip:.5235987755982988,FDS2:.3586250626059175,FDP2:.37140534591834806,EDC2:.42793060573935804},{mcp:1.3089969389957472,pip:0,dip:.7853981633974483,FDS2:.3586250626059175,FDP2:.36989347146316653,EDC2:.4287097568745338},{mcp:1.3089969389957472,pip:0,dip:1.0471975511965976,FDS2:.3586250626059175,FDP2:.3682859297385635,EDC2:.4293774737002468},{mcp:1.3089969389957472,pip:0,dip:1.3089969389957472,FDS2:.3586250626059175,FDP2:.3666383256201565,EDC2:.4299369548399391},{mcp:1.3089969389957472,pip:0,dip:1.5707963267948966,FDS2:.3586250626059175,FDP2:.36510197536642236,EDC2:.4305101152137328},{mcp:1.3089969389957472,pip:.2617993877991494,dip:0,FDS2:.35727803436926875,FDP2:.37207961959610564,EDC2:.42745612766066804},{mcp:1.3089969389957472,pip:.2617993877991494,dip:.2617993877991494,FDS2:.35727803436926875,FDP2:.3708578645529241,EDC2:.42837864119200325},{mcp:1.3089969389957472,pip:.2617993877991494,dip:.5235987755982988,FDS2:.35727803436926875,FDP2:.36947714924726294,EDC2:.42924578676855285},{mcp:1.3089969389957472,pip:.2617993877991494,dip:.7853981633974483,FDS2:.35727803436926875,FDP2:.3679652747920814,EDC2:.4300249379037286},{mcp:1.3089969389957472,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.35727803436926875,FDP2:.3663577330674784,EDC2:.4306926547294416},{mcp:1.3089969389957472,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.35727803436926875,FDP2:.3647101289490714,EDC2:.43125213586913397},{mcp:1.3089969389957472,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.35727803436926875,FDP2:.36317377869533723,EDC2:.43182529624292754},{mcp:1.3089969389957472,pip:.5235987755982988,dip:0,FDS2:.3557501182115303,FDP2:.3699104928361898,EDC2:.4286445462594986},{mcp:1.3089969389957472,pip:.5235987755982988,dip:.2617993877991494,FDS2:.3557501182115303,FDP2:.36868873779300826,EDC2:.42956705979083376},{mcp:1.3089969389957472,pip:.5235987755982988,dip:.5235987755982988,FDS2:.3557501182115303,FDP2:.3673080224873471,EDC2:.4304342053673834},{mcp:1.3089969389957472,pip:.5235987755982988,dip:.7853981633974483,FDS2:.3557501182115303,FDP2:.3657961480321656,EDC2:.4312133565025591},{mcp:1.3089969389957472,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.3557501182115303,FDP2:.36418860630756256,EDC2:.4318810733282721},{mcp:1.3089969389957472,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.3557501182115303,FDP2:.36254100218915564,EDC2:.43244055446796437},{mcp:1.3089969389957472,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.3557501182115303,FDP2:.3610046519354214,EDC2:.43301371484175816},{mcp:1.3089969389957472,pip:.7853981633974483,dip:0,FDS2:.3540800392701943,FDP2:.3675376548340257,EDC2:.42967439417793196},{mcp:1.3089969389957472,pip:.7853981633974483,dip:.2617993877991494,FDS2:.3540800392701943,FDP2:.3663158997908441,EDC2:.4305969077092672},{mcp:1.3089969389957472,pip:.7853981633974483,dip:.5235987755982988,FDS2:.3540800392701943,FDP2:.36493518448518303,EDC2:.4314640532858168},{mcp:1.3089969389957472,pip:.7853981633974483,dip:.7853981633974483,FDS2:.3540800392701943,FDP2:.3634233100300015,EDC2:.4322432044209925},{mcp:1.3089969389957472,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.3540800392701943,FDP2:.36181576830539847,EDC2:.43291092124670555},{mcp:1.3089969389957472,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.3540800392701943,FDP2:.3601681641869915,EDC2:.4334704023863978},{mcp:1.3089969389957472,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.3540800392701943,FDP2:.3586318139332573,EDC2:.4340435627601914},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:0,FDS2:.35232250966942025,FDP2:.3650019666024016,EDC2:.4305215374062797},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.35232250966942025,FDP2:.36378021155922,EDC2:.4314440509376148},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.35232250966942025,FDP2:.362399496253559,EDC2:.4323111965141645},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.35232250966942025,FDP2:.36088762179837736,EDC2:.4330903476493402},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.35232250966942025,FDP2:.3592800800737744,EDC2:.4337580644750532},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.35232250966942025,FDP2:.3576324759553674,EDC2:.4343175456147454},{mcp:1.3089969389957472,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.35232250966942025,FDP2:.35609612570163324,EDC2:.43489070598853913},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:0,FDS2:.3505704789036743,FDP2:.36234771664402404,EDC2:.43121869327895646},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3505704789036743,FDP2:.36112596160084254,EDC2:.43214120681029167},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3505704789036743,FDP2:.35974524629518145,EDC2:.4330083523868413},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3505704789036743,FDP2:.3582333718399999,EDC2:.433787503522017},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3505704789036743,FDP2:.3566258301153969,EDC2:.43445522034773004},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3505704789036743,FDP2:.35497822599698986,EDC2:.43501470148742233},{mcp:1.3089969389957472,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3505704789036743,FDP2:.3534418757432557,EDC2:.43558786186121595},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:0,FDS2:.3490338616425488,FDP2:.3596272090344946,EDC2:.43192457741452656},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.3490338616425488,FDP2:.35840545399131307,EDC2:.43284709094586177},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.3490338616425488,FDP2:.357024738685652,EDC2:.4337142365224113},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.3490338616425488,FDP2:.35551286423047035,EDC2:.43449338765758705},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.3490338616425488,FDP2:.3539053225058674,EDC2:.43516110448330014},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.3490338616425488,FDP2:.35225771838746045,EDC2:.43572058562299243},{mcp:1.3089969389957472,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.3490338616425488,FDP2:.35072136813372623,EDC2:.43629374599678605},{mcp:1.5707963267948966,pip:0,dip:0,FDS2:.3550944554139175,FDP2:.37025188292961037,EDC2:.42820880310112647},{mcp:1.5707963267948966,pip:0,dip:.2617993877991494,FDS2:.3550944554139175,FDP2:.3690301278864288,EDC2:.4291313166324617},{mcp:1.5707963267948966,pip:0,dip:.5235987755982988,FDS2:.3550944554139175,FDP2:.3676494125807677,EDC2:.4299984622090113},{mcp:1.5707963267948966,pip:0,dip:.7853981633974483,FDS2:.3550944554139175,FDP2:.36613753812558614,EDC2:.430777613344187},{mcp:1.5707963267948966,pip:0,dip:1.0471975511965976,FDS2:.3550944554139175,FDP2:.36452999640098305,EDC2:.43144533016990005},{mcp:1.5707963267948966,pip:0,dip:1.3089969389957472,FDS2:.3550944554139175,FDP2:.3628823922825761,EDC2:.4320048113095923},{mcp:1.5707963267948966,pip:0,dip:1.5707963267948966,FDS2:.3550944554139175,FDP2:.3613460420288419,EDC2:.43257797168338596},{mcp:1.5707963267948966,pip:.2617993877991494,dip:0,FDS2:.3537474271772688,FDP2:.3683236862585252,EDC2:.42952398413032117},{mcp:1.5707963267948966,pip:.2617993877991494,dip:.2617993877991494,FDS2:.3537474271772688,FDP2:.3671019312153436,EDC2:.4304464976616563},{mcp:1.5707963267948966,pip:.2617993877991494,dip:.5235987755982988,FDS2:.3537474271772688,FDP2:.36572121590968254,EDC2:.431313643238206},{mcp:1.5707963267948966,pip:.2617993877991494,dip:.7853981633974483,FDS2:.3537474271772688,FDP2:.364209341454501,EDC2:.4320927943733817},{mcp:1.5707963267948966,pip:.2617993877991494,dip:1.0471975511965976,FDS2:.3537474271772688,FDP2:.36260179972989803,EDC2:.43276051119909476},{mcp:1.5707963267948966,pip:.2617993877991494,dip:1.3089969389957472,FDS2:.3537474271772688,FDP2:.360954195611491,EDC2:.4333199923387871},{mcp:1.5707963267948966,pip:.2617993877991494,dip:1.5707963267948966,FDS2:.3537474271772688,FDP2:.35941784535775684,EDC2:.4338931527125807},{mcp:1.5707963267948966,pip:.5235987755982988,dip:0,FDS2:.3522195110195303,FDP2:.3661545594986094,EDC2:.4307124027291516},{mcp:1.5707963267948966,pip:.5235987755982988,dip:.2617993877991494,FDS2:.3522195110195303,FDP2:.3649328044554279,EDC2:.4316349162604868},{mcp:1.5707963267948966,pip:.5235987755982988,dip:.5235987755982988,FDS2:.3522195110195303,FDP2:.36355208914976683,EDC2:.43250206183703643},{mcp:1.5707963267948966,pip:.5235987755982988,dip:.7853981633974483,FDS2:.3522195110195303,FDP2:.36204021469458525,EDC2:.43328121297221217},{mcp:1.5707963267948966,pip:.5235987755982988,dip:1.0471975511965976,FDS2:.3522195110195303,FDP2:.3604326729699822,EDC2:.4339489297979252},{mcp:1.5707963267948966,pip:.5235987755982988,dip:1.3089969389957472,FDS2:.3522195110195303,FDP2:.35878506885157524,EDC2:.43450841093761733},{mcp:1.5707963267948966,pip:.5235987755982988,dip:1.5707963267948966,FDS2:.3522195110195303,FDP2:.3572487185978411,EDC2:.43508157131141106},{mcp:1.5707963267948966,pip:.7853981633974483,dip:0,FDS2:.3505494320781943,FDP2:.3637817214964453,EDC2:.43174225064758504},{mcp:1.5707963267948966,pip:.7853981633974483,dip:.2617993877991494,FDS2:.3505494320781943,FDP2:.3625599664532637,EDC2:.43266476417892025},{mcp:1.5707963267948966,pip:.7853981633974483,dip:.5235987755982988,FDS2:.3505494320781943,FDP2:.36117925114760263,EDC2:.43353190975546985},{mcp:1.5707963267948966,pip:.7853981633974483,dip:.7853981633974483,FDS2:.3505494320781943,FDP2:.35966737669242105,EDC2:.4343110608906456},{mcp:1.5707963267948966,pip:.7853981633974483,dip:1.0471975511965976,FDS2:.3505494320781943,FDP2:.35805983496781807,EDC2:.4349787777163586},{mcp:1.5707963267948966,pip:.7853981633974483,dip:1.3089969389957472,FDS2:.3505494320781943,FDP2:.3564122308494111,EDC2:.4355382588560509},{mcp:1.5707963267948966,pip:.7853981633974483,dip:1.5707963267948966,FDS2:.3505494320781943,FDP2:.3548758805956769,EDC2:.4361114192298446},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:0,FDS2:.3487919024774202,FDP2:.3612460332648212,EDC2:.43258939387593276},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:.2617993877991494,FDS2:.3487919024774202,FDP2:.3600242782216397,EDC2:.4335119074072679},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:.5235987755982988,FDS2:.3487919024774202,FDP2:.35864356291597854,EDC2:.43437905298381757},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:.7853981633974483,FDS2:.3487919024774202,FDP2:.35713168846079696,EDC2:.43515820411899336},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:1.0471975511965976,FDS2:.3487919024774202,FDP2:.3555241467361939,EDC2:.43582592094470635},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:1.3089969389957472,FDS2:.3487919024774202,FDP2:.353876542617787,EDC2:.43638540208439863},{mcp:1.5707963267948966,pip:1.0471975511965976,dip:1.5707963267948966,FDS2:.3487919024774202,FDP2:.35234019236405284,EDC2:.4369585624581922},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:0,FDS2:.3470398717116743,FDP2:.3585917833064436,EDC2:.43328654974860953},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:.2617993877991494,FDS2:.3470398717116743,FDP2:.357370028263262,EDC2:.4342090632799447},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:.5235987755982988,FDS2:.3470398717116743,FDP2:.3559893129576009,EDC2:.4350762088564943},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:.7853981633974483,FDS2:.3470398717116743,FDP2:.3544774385024193,EDC2:.4358553599916701},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:1.0471975511965976,FDS2:.3470398717116743,FDP2:.3528698967778163,EDC2:.4365230768173831},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:1.3089969389957472,FDS2:.3470398717116743,FDP2:.3512222926594093,EDC2:.43708255795707546},{mcp:1.5707963267948966,pip:1.3089969389957472,dip:1.5707963267948966,FDS2:.3470398717116743,FDP2:.3496859424056752,EDC2:.4376557183308691},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:0,FDS2:.3455032544505487,FDP2:.35587127569691424,EDC2:.4339924338841796},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:.2617993877991494,FDS2:.3455032544505487,FDP2:.3546495206537327,EDC2:.43491494741551473},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:.5235987755982988,FDS2:.3455032544505487,FDP2:.3532688053480715,EDC2:.43578209299206433},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:.7853981633974483,FDS2:.3455032544505487,FDP2:.35175693089289,EDC2:.43656124412724007},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:1.0471975511965976,FDS2:.3455032544505487,FDP2:.3501493891682869,EDC2:.4372289609529531},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:1.3089969389957472,FDS2:.3455032544505487,FDP2:.34850178504988,EDC2:.43778844209264534},{mcp:1.5707963267948966,pip:1.5707963267948966,dip:1.5707963267948966,FDS2:.3455032544505487,FDP2:.34696543479614583,EDC2:.4383616024664391}]};function p9(p,i,e,t){let n=l=>Array.isArray(l)&&l.length>=3&&l.slice(0,3).every(Number.isFinite);if(!Array.isArray(p)||p.length!==21||!p.every(n))return p;let r=p.map(l=>l.slice()),o=(l,m)=>[l[0]-m[0],l[1]-m[1],l[2]-m[2]],D=(l,m)=>l[0]*m[0]+l[1]*m[1]+l[2]*m[2],u=(l,m,P)=>[l[0]+P*m[0],l[1]+P*m[1],l[2]+P*m[2]],F=(l,m)=>[m*l[0],m*l[1],m*l[2]],s=l=>Math.sqrt(D(l,l)),d=l=>F(l,1/s(l)),c=(l,m)=>u(l,m,-D(l,m)),a=(l,m,P)=>Math.max(m,Math.min(P,l)),f=(l,m)=>Math.acos(a(D(d(l),d(m)),-1,1)),E=l=>{t&&(t[l]=(t[l]??0)+1)},h=o(p[5],p[17]),S=["thumb","index","middle","ring","little"];function g(l){let m=1+l*4,P=p[m],y=p[m+3],C=o(y,P),k=[0,1,2].map(v=>o(p[m+v+1],p[m+v])),w=s(C),A=i?.[l];if(!n(A)||!A.slice(0,3).every(v=>v>0))return!1;let[M,_,x]=A,I=M+_+x;if(!(w>I*.01&&w<=I*1.25))return!1;let z=d(C),N=k.map(s).every((v,j)=>v>.48*A[j]&&v<1.6*A[j]),B=l?Math.PI/2:Math.PI/4,K=l?Math.PI/2:Math.PI*5/12,e0=N?f(k[0],k[1]):0,X=N?f(k[1],k[2]):0,Q=N&&e0+X>.07?a(X/(e0+X),.15,.85):l?.4:.55,n0=e?.[S[l]],r0=!1;if(n(n0)){let v=a(n0[1],0,B),j=a(n0[2],0,K);v+j>.07&&(Q+=(N?.18:.45)*(a(j/(v+j),.15,.85)-Q),r0=!0)}function m0(v,j){return Math.sqrt(Math.max(0,M*M+_*_+x*x+2*(M*_*Math.cos(v)+_*x*Math.cos(j)+M*x*Math.cos(v+j))))}let J=m0(B,K);if(w<J*.86)return!1;let d0=c(h,z),T=l&&s(d0)>.25*s(h)?d(d0):null,a0=v=>T?u(v,T,-.85*D(v,T)):v,p0=k.reduce((v,j)=>v+s(a0(j)),0),c0=a((p0/w-1-.02)/.1,0,1),w0=1-(1-c0*c0*(3-2*c0))*Math.max(0,1-p0/I);if(w0<.86&&p0/w<1.02)return!1;let E0=a(w0,Math.max(.86,w/I),Math.min(1.25,w/J)),M0=w/E0;if(M0>=I*(1-1e-8))return r[m+1]=u(P,C,M/I),r[m+2]=u(P,C,(M+_)/I),!0;let D9=c(o(p[m+1],P),z),o9=c(o(p[m+2],P),z),_0=a0(u(D9,o9,1));if(s(_0)<1e-6*I)return!1;let s9=d(_0),k0=0,A0=B+K,W=0,D0=0;for(let v=0;v<19;v++){let j=(k0+A0)/2;D0=a(j*Q,Math.max(0,j-B),Math.min(j,K)),W=j-D0,m0(W,D0)>M0?k0=j:A0=j}let I0=Math.atan2(_*Math.sin(W)+x*Math.sin(W+D0),M+_*Math.cos(W)+x*Math.cos(W+D0)),z0=(v,j,v0)=>u(u(v0,z,v*Math.cos(j)),s9,v*Math.sin(j));return r[m+1]=z0(E0*M,I0,P),r[m+2]=z0(E0*_,I0-W,r[m+1]),r0?"guided":!0}let b=s(o(p[9],p[0]));for(let l=0;l<5;l++){let m=1+4*l,P=o(p[m+3],p[m]),y=g(l);if(!y||!(b>0)){E("skipped");continue}let C=d(P),k=c(h,C),w=l&&s(k)>.55*s(h)?d(k):null,A=i[l],M=0;for(let _=1;_<=2;_++){let x=p[m+_],I=o(r[m+_],x),z=s(I);if(r[m+_]=x.slice(),z<1e-8*b)continue;let L=o(x,p[m+_-1]),N=o(p[m+_+1],x),B=Math.min(A[_-1],A[_]),K=s(L)>0&&s(N)>0?f(L,N):0,e0=Math.max(0,K-(Math.PI/2+.12))*B,X=0;if(w){let p0=D(o(x,p[m]),w),c0=D(o(p[m+3-_],p[m]),w);p0*D(I,w)<0&&(X=Math.max(0,Math.abs(p0)-Math.abs(c0)-.14*B))}let Q=Math.max(X,e0);if(!Q)continue;let n0=w?Math.max(0,-D(L,w)*D(N,w)):0,r0=Math.max(0,s(L)+s(N)-1.15*(A[_-1]+A[_])),m0=Math.max(Math.min(X,Math.sqrt(n0)),Math.min(e0,r0)),J=a((m0/B-.26)/.42,0,1),d0=J*J*(3-2*J),T=Math.min(.04*b,.78*Q,.65*z),a0=T+d0*(Math.min(.68*b,z)-T);r[m+_]=u(x,I,a0/z),M++}M&&y==="guided"&&E("motor"),E(M?"fit":"skipped")}return r}var _9=Q0(T0),k9={bones:!0,muscles:!0,tendons:!0,vessels:!0},e9={skeletal:["bones",16772305],muscular:["muscles",14836823],arterial:["vessels",15215943],venous:["vessels",2453725]},x0;async function n9(p){try{if(p.version()==="0.21.0")return}catch{}x0??=p.init().catch(i=>{throw x0=void 0,i}),await x0}var A9={FJ1498:["Right flexor pollicis longus",2,0],FJ1514:["Superficial head of right flexor pollicis brevis",1,0],FJ1470:["Flexor digiti minimi brevis of right hand",0,4],FJ1497:["Right flexor digitorum profundus",2],FJ1475:["Right flexor digitorum superficialis",1],FJ1510:["Set of lumbricals of right hand",0]};function I9(p,i,e,t,n){let r=new p.Color(n),o=new p.Color(16761740),D=new p.Color,u=new p.BufferAttribute(new Float32Array(t),3).setUsage(p.DynamicDrawUsage),F=Array.from({length:15},()=>[]),s=0;for(let d of i){let c=A9[d.id];if(c&&d.name!==c[0])throw Error("Unexpected muscle asset");for(let a=0;a<d.positions.length/3;a++,s++){if(u.setXYZ(s,r.r,r.g,r.b),!c)continue;let f=d.bind.s[2*a],E=c[2]??(f>=q.mc2&&f<=q.dp5?Math.floor(f/4):-1);E>=0&&F[3*E+c[1]].push(s)}}return e.setAttribute("color",u),d=>{F.forEach((c,a)=>{if(!c.length)return;let f=d[Z[Math.floor(a/3)]][a%3];D.copy(r).lerp(o,Math.max(0,Math.min(1,f/(Math.PI/2))));for(let E of c)u.setXYZ(E,D.r,D.g,D.b)}),u.needsUpdate=!0}}async function i9(p,i){let[e,t]=await Promise.all(["json","bin"].map(o=>fetch(new URL("anatomy/"+i+"."+o,p))));if(!e.ok||!t.ok)throw Error("Missing local anatomy surface");let[n,r]=await Promise.all([e.json(),t.arrayBuffer()]);if(r.byteLength!==n.bytes)throw Error("Incomplete anatomy surface");return L0(n,r)}function z9(p){let i=B0(p),e=Object.fromEntries(Object.keys(e9).map(n=>[n,{items:[],indices:[],length:0}])),t=i.rest[0][1]+.025;for(let n of i.parts){let r=e[n.system];if(!r||n.seg===q.upperarm)continue;let o=r.indices.length,D=r.length/3;for(let u=0;u<n.indices.length;u+=3){let F=n.indices[u],s=n.indices[u+1],d=n.indices[u+2];Math.max(n.positions[F*3+1],n.positions[s*3+1],n.positions[d*3+1])<t&&r.indices.push(D+F,D+s,D+d)}o!==r.indices.length&&(r.items.push(n),r.length+=n.positions.length)}if(Object.values(e).some(n=>!n.length))throw Error("Incomplete anatomy layers");return{rest:i.rest,groups:e}}function v9(p,i,e,t){let[n,r]=e9[e],o=new p.BufferGeometry,D=()=>new p.BufferAttribute(new Float32Array(t.length),3).setUsage(p.DynamicDrawUsage),u=D(),F=D();o.setAttribute("position",u),o.setAttribute("normal",F),o.setIndex(t.indices);let s=e==="muscular"?I9(p,t.items,o,t.length,r):null,d=new p.Mesh(o,new p.MeshPhongMaterial({color:s?16777215:r,vertexColors:!!s,shininess:18,side:p.DoubleSide}));d.frustumCulled=!1,i.add(d);let c=0,a=t.items.map(f=>{let E=c;return c+=f.positions.length,{part:f,p:u.array.subarray(E,c),n:F.array.subarray(E,c)}});return(f,E,h)=>{if(d.visible=E[n],!!d.visible){s?.(h);for(let S of a)O0(S.part,f,S.p,S.n);u.needsUpdate=F.needsUpdate=!0}}}function R9(p,i){if(!Number.isFinite(i))return 0;let e=Math.abs(i);return p!=="FDP2"?Math.min(1,e/15):e<=20?.8*e/20:1-.2*Math.exp(-(e-20)/5)}function j9(p,i){let e=new p.BufferGeometry,t=[],n=4,r=0,o=b0.map(({name:b,points:l})=>{let m=r,P=b.split("_")[0],y=l.map(([C,k,w,A])=>({o:q[C]*12,x:k,y:w,z:A,p:new p.Vector3}));for(let C=1;C<l.length;C++){let k=m+(C-1)*n;for(let w=0;w<n;w++){let A=k+w,M=k+(w+1)%n;t.push(A,M,A+n,M,M+n,A+n)}}return r+=l.length*n,{anchors:y,offset:m,key:P}}),D=()=>new p.BufferAttribute(new Float32Array(r*3),3).setUsage(p.DynamicDrawUsage),u=D(),F=D();e.setAttribute("position",u),e.setAttribute("color",F),e.setIndex(t);let s=new p.MeshBasicMaterial({vertexColors:!0,side:p.DoubleSide}),d=new p.Mesh(e,s);d.frustumCulled=!1,i.add(d);let c=new p.Vector3,a=new p.Vector3,f=new p.Vector3,E=new p.Color(968376),h=new p.Color(16757291),S=new p.Color(10980346),g=new p.Color;return(b,l,m)=>{if(d.visible=m,!m)return;let P=P0(J0,{hand:b});if(!P){d.visible=!1;return}let y=P.mats;for(let{anchors:C,offset:k,key:w}of o){let A=l?.[w],M=R9(w,A);g.copy(E).lerp(A<0?h:S,M);let _=.78+.5*M;for(let{o:x,x:I,y:z,z:L,p:N}of C)N.set(y[x]*I+y[x+1]*z+y[x+2]*L+y[x+9],y[x+3]*I+y[x+4]*z+y[x+5]*L+y[x+10],y[x+6]*I+y[x+7]*z+y[x+8]*L+y[x+11]);for(let x=0;x<C.length;x++){let I=C[x].p;c.subVectors(C[Math.min(x+1,C.length-1)].p,C[Math.max(x-1,0)].p).normalize(),a.set(c.y,-c.x,0),a.lengthSq()<1e-8&&a.set(1,0,0),a.setLength(_),f.crossVectors(c,a);for(let z=0;z<n;z++){let L=k+x*n+z,N=z%2?f:a,B=z<2?1:-1;u.setXYZ(L,I.x+B*N.x,I.y+B*N.y,I.z+B*N.z),F.setXYZ(L,g.r,g.g,g.b)}}}u.needsUpdate=F.needsUpdate=!0}}function t9(p,i,e){let t=new p.Group;t.visible=!1,i.add(t);let n=Object.entries(e.groups).map(([F,s])=>v9(p,t,F,s)),r=j9(p,t),o=new p.Plane,D=new p.MeshBasicMaterial({color:9474192,transparent:!0,opacity:.46,side:p.DoubleSide,clippingPlanes:[o]}),u=new Map;return t.traverse(F=>{F.isMesh&&(F.material.clippingPlanes=[o],u.set(F,F.material))}),{group:t,dispose(){D.dispose();for(let[F,s]of u)F.geometry.dispose(),s.dispose();u.clear()},paint(F,s,d,c,a,f){let{hand:E,scale:h,sign:S,stretch:g}=F,b=F.landmarks[0],l=P0(e.rest,{hand:E,elbow:E[9].map(m=>-2.72*m)});if(!l)return!1;t.position.set(b.x*s,(1-b.y)*d,0),t.scale.set(S*h,g*h,h),t.updateMatrixWorld(!0),o.set(new p.Vector3(...E[9]).normalize(),18).applyMatrix4(t.matrixWorld);for(let[m,P]of u)m.material=F.inactive?D:P;for(let m of n)m(l.mats,c,f);return r(E,a,c.tendons),t.visible=!0,!0}}}function U9(p,i){let e=new Map;for(let t of p){let n=t.pointerId,r=t.meshSide??t.handedness;if(!Number.isSafeInteger(n)||n<0||t.absent||t.ignored||t.inCrop===!1||!["Right","Left"].includes(r)||!Array.isArray(t.landmarks)||t.landmarks.length!==21)continue;if(e.has(n)){e.set(n,null);continue}let o=t.stretchY??1;!Number.isFinite(o)||o<=0||!t.landmarks.every(D=>[D?.x,D?.y,D?.z].every(Number.isFinite))||e.set(n,{id:n,stretch:o,handedness:r,sourceSide:t.handedness,inactive:t.armed===!1||t.dwellOff===!0,landmarks:t.landmarks.map(D=>({x:D.x,y:D.y,z:-D.z/i}))})}return[...e.values()].filter(Boolean).sort((t,n)=>t.id-n.id).slice(0,2)}function c9(p,i,e){let t=K0(p),n=-1/0,r=[],o="",D=(c,a,f)=>Math.hypot(c[a][0]-c[f][0],c[a][1]-c[f][1],c[a][2]-c[f][2]),u=c=>D(c,0,5)+D(c,0,17)+D(c,5,17)+D(c,0,9),F=u(i),s=[1,5,9,13,17].map(c=>[0,1,2].map(a=>D(i,c+a,c+a+1)/F));function d({t:c,cursors:a,size:{width:f,height:E}}){let h=[],S={fit:0,skipped:0,motor:0},g=U9(a,f),b=g.map(m=>m.id+":"+m.handedness).join(",");if((!g.length||!Number.isFinite(c)||c<0||c<n||c===n&&b!==o)&&(t.reset(),r=[],n=-1/0),g.length&&Number.isFinite(c)&&c>=0){c!==n&&(r=t.update({t:c,hands:g,aspect:f*g[0].stretch/E,mirrored:!1}).hands,n=c,o=b);for(let m of g){let P=r.find(I=>I.id===m.id);if(!P)continue;let{landmarks:y,stretch:C}=m,k=m.handedness==="Right"?1:-1,w=y[0],A=y.map(I=>[k*(I.x-w.x)*f,(w.y-I.y)*E/C,(w.z-I.z)*f]),M=Math.hypot(...A[9])/82;if(!(M>0))continue;for(let I of A)for(let z=0;z<3;z++)I[z]/=M;let _=u(A),x=p9(A,s.map(I=>I.map(z=>_*z)),P.angles,S);h.push({...m,solved:P,hand:x,scale:M,sign:k})}}let l=S.fit+"/"+S.skipped+"/"+S.motor;return e.dataset.ikCounts!==l&&(e.dataset.ikCounts=l),h}return{update:d,dispose(){t.dispose(),r=[]}}}async function N9(p,i,e){let{default:t}=await import(new URL("rapier2d-compat-0.21.0.mjs",p).href);await n9(t);let n=c9(t,i,e);return{dispose:n.dispose,update(r){let{width:o,height:D}=r.size,u=new Map;for(let F of n.update(r)){let{hand:s,sign:d,stretch:c,scale:a}=F,f=F.landmarks[0];u.set(F.id,s.map(([E,h,S])=>[f.x*o+d*E*a,(1-f.y)*D+h*a*c,S*a-f.z*o]))}return u}}}async function L9({canvas:p,base:i,layers:e={}}){let[t,{default:n},r,o]=await Promise.all([import(new URL("three-0.170.0.module.min.js",i).href),import(new URL("rapier2d-compat-0.21.0.mjs",i).href),i9(i,"upper-limb"),i9(i,"vessels")]);await n9(n);let D=z9([...r,...o]),u=c9(n,D.rest,p),F=new t.Scene,s=new t.OrthographicCamera(0,1,1,0,1,5e4);s.position.z=25e3,F.add(new t.HemisphereLight(16775405,8427953,1.85));for(let[l,m,P,y,C]of[[-4,5,6,16773852,2.35],[3,1,4,13433599,1.25],[1,3,-4,9894124,1.75]]){let k=new t.DirectionalLight(y,C);k.position.set(l,m,P),F.add(k)}let d=[t9(t,F,D),t9(t,F,D)],c=new t.WebGLRenderer({canvas:p,antialias:!0,alpha:!0});c.setClearColor(0,0),c.autoClear=!1,c.localClippingEnabled=!0;let a={...k9},f=!1,E=[];function h(l){for(let m of Object.keys(a))typeof l?.[m]=="boolean"&&(a[m]=l[m])}h(e),p.dataset.anatomyReady="true",p.dataset.anatomyHands="0";function S({t:l,cursors:m,size:{width:P,height:y},preview:C},k=1){if(f)return;if(!Number.isFinite(P)||!Number.isFinite(y)||P<1||y<1)throw Error("Invalid display dimensions");let w=Math.max(1,Math.round(P*k)),A=Math.max(1,Math.round(y*k));(p.width!==w||p.height!==A)&&c.setSize(w,A,!1),s.right=P,s.top=y,s.updateProjectionMatrix(),c.setViewport(0,0,w,A),c.clear(),E=[];for(let M of d)M.group.visible=!1;for(let M of u.update({t:l,cursors:m,size:{width:P,height:y}})){let{solved:_}=M,x=M.sourceSide==="Right"?_9(_.angles.index):null;d[E.length].paint(M,P,y,a,x,_.angles)&&E.push({id:M.id,side:M.sourceSide,joints:_.joints,excursionMm:x})}if(p.dataset.anatomyHands=String(E.length),!!E.length&&(c.render(F,s),C)){let M=w/P,_=A/y;c.setViewport(C.left*M,(y-C.top-C.height)*_,C.width*M,C.height*_),c.clearDepth(),c.render(F,s)}}function g(){if(!f){f=!0,u.dispose(),c.clear();for(let l of d)l.dispose();c.dispose(),c.forceContextLoss(),E=[],p.dataset.anatomyReady="false",p.dataset.anatomyHands="0"}}function b(){return{actionable:!1,layers:{...a},routes:b0.length,hands:structuredClone(E)}}return{draw:S,dispose:g,setLayers:h,inspect:b}}return l9(B9);})();
+return anatomyModule;
+}
+// END layered anatomy
+const anatomyScene="anatomy-layers";
+const layerNames={bones:"Bones",muscles:"Muscles",tendons:"Tendons",vessels:"Vessels"};
+const layeredHand={
+  id:anatomyScene,
+  label:"Layered anatomy",
+  attribution:"BodyParts3D, DBCLS, CC BY 4.0; MyoHub/myo_sim, Apache 2.0",
+  async create({canvas,base:base2}){
+    const {createAnatomy}=makeAnatomyModule();
+    const visual=await createAnatomy({canvas,base:base2});
+    if(!visual || !["draw","dispose","setLayers"].every(key=>typeof visual[key]==="function")){
+      visual?.dispose?.();
+      throw Error("Layered anatomy unavailable");
+    }
+    return visual;
+  }
+};
 var HAND_LOOKS = [
+  layeredHand,
   (await Promise.resolve().then(() => (init_ribbon(), ribbon_exports))).default,
   (await Promise.resolve().then(() => (init_bones_ivory(), bones_ivory_exports))).default,
   (await Promise.resolve().then(() => (init_openxr(), openxr_exports))).default,
@@ -17343,6 +17392,141 @@ function previewBox(size) {
 }
 var { targets: sides, edgeMarginPx: margin, dragSlopPx } = layout_default.pillSnap;
 var edges = Object.keys(sides);
+// Only a trusted explicit request creates these disposable VIDEO trackers.
+// No input, tracker output or preference leaves this document.
+function createTrackerBackend({
+  now=()=>performance.now(), delay=()=>new Promise(resolve=>setTimeout(resolve,16)),
+  canvas=()=>globalThis.document.createElement("canvas"),open
+}={}){
+  let pending=null,choice="",message="";
+  async function openDelegate({base,kind,numHands},delegate,check){
+    const vision=await import(new URL("tasks-vision/vision_bundle.mjs",base).href);
+    check();
+    const files=await vision.FilesetResolver.forVisionTasks(new URL("tasks-vision/wasm",base).href);
+    check();
+    files.wasmBinaryPath=files.wasmBinaryPath.replace(".wasm","-20261027UTC.wasm");
+    const gesture=kind==="mediapipe";
+    const model=gesture?"models/gesture_recognizer.task":"models/hand_landmarker-20261027UTC.task";
+    const Type=gesture?vision.GestureRecognizer:vision.HandLandmarker;
+    return Type.createFromOptions(files,{
+      baseOptions:{delegate,modelAssetPath:new URL(model,base).href},runningMode:"VIDEO",
+      numHands,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5
+    });
+  }
+  // Match by side and location, allowing different detection order. Agreement is
+  // a selection guard only. It cannot establish ground-truth accuracy.
+  function compare(a,b,gesture){
+    const n=a.landmarks?.length;
+    if(!Number.isInteger(n)||n>2||n!==b.landmarks?.length)return -1;
+    const used=new Set();
+    const side=(r,i)=>(r.handedness||r.handednesses)?.[i]?.[0]?.categoryName;
+    const label=(r,i)=>r.gestures?.[i]?.[0]?.categoryName;
+    for(let i=0;i<n;i++){
+      const x=a.landmarks[i],name=side(a,i);
+      if(!["Left","Right"].includes(name)||x.length!==21)return -1;
+      const j=b.landmarks.findIndex((y,k)=>{
+        if(used.has(k)||side(b,k)!==name||y.length!==21)return false;
+        if(gesture&&(!label(a,i)||label(a,i)!==label(b,k)))return false;
+        let error=0;
+        for(let t=0;t<21;t++){
+          const p=x[t],q=y[t];
+          if(![p.x,p.y,p.z,q.x,q.y,q.z].every(Number.isFinite))return false;
+          error+=(p.x-q.x)**2+(p.y-q.y)**2;
+        }
+        return error/21<=.04**2;
+      });
+      if(j<0)return -1;
+      used.add(j);
+    }
+    return n?1:0;
+  }
+  async function run(session,notify,valid){
+    if(pending||!valid())return;
+    const active=session.processor,input=session.trackerInput;
+    const {width,height}=session.quality.status(),video=input.video;
+    if(!["CPU","GPU"].includes(active)||!(width>0&&height>0))return;
+    const track=video.srcObject?.getVideoTracks()[0],start=now(),tasks={},cost={CPU:[],GPU:[]};
+    const surface=canvas(),limit=15000;
+    let timer,stage="Camera",last=-1;
+    const close=task=>{try{task?.close()}catch{}};
+    function finish(text,pick){
+      if(pending!==finish)return;
+      pending=null;clearTimeout(timer);
+      close(tasks.CPU);close(tasks.GPU);
+      surface.width=surface.height=0;
+      if(pick)choice=pick;
+      message=text;
+      session.holdTest(false);
+      notify();
+    }
+    const timeout=()=>finish("Test timed out. Keeping "+active+".",active);
+    function check(){
+      if(now()-start>=limit)timeout();
+      if(pending!==finish||!valid()||track?.readyState!=="live"||video.srcObject?.getVideoTracks()[0]!==track)
+        throw new Error("Interrupted");
+    }
+    pending=finish;
+    timer=setTimeout(timeout,limit);
+    try{
+      session.holdTest(true);
+      surface.width=width;surface.height=height;
+      const context=surface.getContext("2d",{alpha:false});
+      for(const name of ["CPU","GPU"]){
+        stage=name;
+        message="Preparing "+name+"… Keep your hand in view.";
+        notify();
+        check();
+        const task=await (open||openDelegate)(input,name,check);
+        if(pending!==finish){close(task);return}
+        tasks[name]=task;
+        check();
+      }
+      let seen=0,mismatch=0;
+      for(let i=-2;i<8;i++){
+        stage="Camera";
+        message=i<0?"Warming up…":"Comparing "+(i+1)+" of 8 · Keep your hand in view.";
+        notify();
+        do{await delay();check()}while(video.readyState<2||!Number.isFinite(video.currentTime)||video.currentTime<=last);
+        last=video.currentTime;
+        context.drawImage(video,0,0,width,height);
+        const pair={},stamp=now()-start;
+        for(const name of i%2?["GPU","CPU"]:["CPU","GPU"]){
+          stage=name;
+          const task=tasks[name],before=now();
+          pair[name]=input.kind==="mediapipe"?task.recognizeForVideo(surface,stamp):task.detectForVideo(surface,stamp);
+          const elapsed=now()-before;
+          check();
+          if(i>=0)cost[name].push(elapsed);
+        }
+        if(i>=0){
+          const match=compare(pair.CPU,pair.GPU,input.kind==="mediapipe");
+          if(match>0)seen++;
+          if(match<0)mismatch++;
+        }
+      }
+      const median=a=>{const sorted=[...a].sort((x,y)=>x-y);return (sorted[3]+sorted[4])/2};
+      const cpu=median(cost.CPU),gpu=median(cost.GPU);
+      const faster=cpu<gpu?"CPU":"GPU",slower=faster==="CPU"?"GPU":"CPU";
+      const wins=cost[faster].filter((n,i)=>n<cost[slower][i]).length;
+      const reason=mismatch?"Hand results differed.":seen<6?"Too few hands.":
+        !(cpu>0&&gpu>0&&wins>=6&&Math.abs(cpu-gpu)>=Math.max(1,.15*Math.max(cpu,gpu)))?"No clear lead.":"";
+      const pick=reason?active:faster;
+      finish(width+" × "+height+" median · CPU "+cpu.toFixed(1)+" ms · GPU "+gpu.toFixed(1)+" ms. "+
+        seen+"/8 matched hands. "+(reason?reason+" Keeping "+active+".":pick+" faster."),pick);
+    }catch{
+      finish(stage+" test unavailable. Keeping "+active+".",active);
+    }
+  }
+  function cancel(){pending?.("Test cancelled.")}
+  return {
+    run,cancel,get running(){return !!pending},get next(){return choice||"Default"},get message(){return message},
+    select(cfg){return choice&&!cfg.clip?{...cfg,delegate:choice.toLowerCase()}:cfg},
+    cycle(){if(!pending){choice=choice==="CPU"?"GPU":choice==="GPU"?"":"CPU";message=""}},
+    reset(){cancel();choice="";message=""}
+  };
+}
+
+const trackerBackend=createTrackerBackend();
 const captureChoices={
   auto:{label:"Auto",short:480},
   light:{label:"360p",short:360},
@@ -17360,7 +17544,7 @@ function captureOptions(video,live,cut){
   let cameraShort=heights.includes(cfg.cameraShort)?cfg.cameraShort:1080;
   let cameraFps=rates.includes(cfg.cameraFps)?cfg.cameraFps:60;
   let targetFps=cfg.targetFps===60?60:30,autoShort=480;
-  let changing=false,message="",notify,owner,epoch=0,expiry;
+  let changing=false,message="",notify,owner,epoch=0,expiry,testing=false;
   let due=0,clock=-Infinity,width=0,height=0,start,last,count=0,rate=0,handCount=0,handRate=0;
   let sdkSum=0,prepSum=0,costMs=null;
   const presets=new Map();
@@ -17415,7 +17599,7 @@ function captureOptions(video,live,cut){
     if(tr!==owner){
       owner=tr;epoch++;changing=false;partial=false;message="";reset();clock=-Infinity;due=0;changedAt=-Infinity;autoShort=480;
     }
-    if(changing||now<=clock)return null;
+    if(testing||changing||now<=clock)return null;
     if(now-clock>1600 || sourceW!==w || sourceH!==h){reset();due=0;sourceW=w;sourceH=h}
     const interval=now-clock;clock=now;
     // Fractional deadlines in callback milliseconds. At most one fresh input,
@@ -17522,6 +17706,7 @@ function captureOptions(video,live,cut){
     expiry=setTimeout(()=>notify?.(),Math.max(0,Math.ceil(1601-performance.now()+last)));
   }
   return {plan,capture,available,preset,profile:key=>presets.get(key),initial:{width:Math.round(cameraShort*16/9/2)*2,height:cameraShort,fps:cameraFps},
+    testHold(value){testing=value;reset();},
     stall,get changing(){return changing},status,sample,choose:key=>changeProcessing(key,targetFps),
     pace:fps=>changeProcessing(mode,fps),subscribe(fn){
       notify=fn;fn();
@@ -17791,9 +17976,8 @@ function installShell(look, ops) {
     resume.style.left = px(point4.x);
     resume.style.top = px(point4.y);
   }
-  function positionRecovery(stock) {
-    const note = node("fab-note");
-    if (note.hidden || !["Tracking stalled.", "Open your hand to resume"].includes(note.textContent)) {
+  function positionRecovery(stock, note = node("fab-note")) {
+    if (note.hidden || (note !== notice2 && !["Tracking stalled.", "Open your hand to resume"].includes(note.textContent))) {
       note.style.removeProperty("left");
       note.style.removeProperty("top");
       return;
@@ -17803,6 +17987,19 @@ function installShell(look, ops) {
     if (!anchor.width || !width) return;
     const gap = 10;
     const limits = safeBounds(width, height);
+    // Placement hints must never obscure the grip or the Menu button.
+    // Constrain the search to the roomier side before avoiding stock tools.
+    if (note === notice2) {
+      const above = anchor.top - gap - height;
+      const below = anchor.bottom + gap;
+      const end = limits.y + limits.h;
+      if (above >= limits.y && above - limits.y >= end - below) {
+        limits.h = Math.min(limits.h, above - limits.y);
+      } else if (below <= end) {
+        limits.y = Math.max(limits.y, below);
+        limits.h = end - limits.y;
+      }
+    }
     const boxes = [...(stock ?? ops.obstacles()).boxes, anchor];
     for (const control of [panel, mini, resume, node("carry-cancel")]) {
       const r = control.getBoundingClientRect();
@@ -17838,10 +18035,10 @@ function installShell(look, ops) {
     }
     const camera=reachableCamera();
     dock2.toggleAttribute("data-camera-panel",Boolean(page && page!=="Move toolbar"));
-    const reach=reachableBounds(a,w,h,camera);
+    let reach=reachableBounds(a,w,h,camera);
     const boxSize = touchPreview({ width: innerWidth, height: innerHeight });
     const pa = ops.practice?.()?{x:.5,y:1}:remembered.pill ?? defaultsPill, va = remembered.preview ?? defaultsPreview;
-    const targetP = { x: pa.x * innerWidth - w / 2, y: pa.y * innerHeight - h / 2 };
+    let targetP = { x: pa.x * innerWidth - w / 2, y: pa.y * innerHeight - h / 2 };
     const targetV = { x: va.x * innerWidth - boxSize.width / 2, y: va.y * innerHeight - boxSize.height / 2 };
     const vBounds = safeBounds(boxSize.width, boxSize.height, boxSize.inset);
     const gap = gapAt1280 * Math.max(1 / gapAt1280, Math.min(innerWidth / 1280, innerHeight / 720));
@@ -17852,6 +18049,15 @@ function installShell(look, ops) {
     const draggingP = drag?.target === grip && dragPoint !== void 0;
     const draggingV = drag?.target === mini && dragPoint !== void 0;
     let pp = doP(), pv = doV();
+    // Reserve space for the editor's controls and their touch margins.
+    // Each retry moves one shortcut to More settings. Menu always stays.
+    while (!drag && !pp.clear && bar.fewer()) {
+      w=pill.offsetWidth;
+      h=pill.offsetHeight;
+      reach=reachableBounds(safeBounds(w,h),w,h,camera);
+      targetP={x:pa.x*innerWidth-w/2,y:pa.y*innerHeight-h/2};
+      pp=doP();
+    }
     if (draggingP) pp = { ...fitTarget(dragPoint, reach), clear: false, overlap: 0 };
     else if (draggingV) pv = { ...fitTarget(dragPoint, vBounds), clear: false, overlap: 0 };
     else if (previewVisible) {
@@ -17886,7 +18092,7 @@ function installShell(look, ops) {
     const notes = [profileNote, storageNote];
     if (!stock.known) notes.push("Stock control positions are unverified for this app.");
 
-    if (!drag && (!pp.clear || previewVisible && !pv.clear)) notes.push("Not enough room for the requested clearance. Using the least-overlap position found.");
+    if (!drag && (!pp.clear || previewVisible && !pv.clear)) notes.push("Tight fit. Drag the grip to move the toolbar.");
     if (!fitsViewport(w, h) || previewVisible && !fitsViewport(boxSize.width, boxSize.height)) notes.push("This display is smaller than the controls.");
     else if (!safe(w, h) || previewVisible && !safe(boxSize.width, boxSize.height, boxSize.inset)) notes.push("The controls fit the screen but cannot clear its full safe area.");
     const line = notes.filter(Boolean).join(" ");
@@ -17911,6 +18117,7 @@ function installShell(look, ops) {
     }
     Object.assign(mini.style, { left: px(pv.x), top: px(pv.y), width: px(boxSize.width), height: px(boxSize.height) });
     mini.hidden = !previewVisible;
+    if (!notice2.hidden) positionRecovery(stock, notice2);
     positionRecovery(stock);
   }
   refresh = place;
@@ -17930,7 +18137,7 @@ function installShell(look, ops) {
     if(current)render2(current);
   }
   const p7WireShown=()=> (touchSession?.handScene??cfg.scene)===p7Model?.wireframe;
-  let releaseTrailer,releaseQuality;
+  let releaseTrailer,releaseQuality,motionExpanded=false;
   let refreshControlReadout,lastPalmThreshold,dwellExpanded=false;
   function mountControlReadout(kind,grid,output){
     output.id=kind+"-live";
@@ -17990,6 +18197,7 @@ function installShell(look, ops) {
     panel.dataset.route=route;
     releaseQuality?.();releaseQuality=undefined;
     refreshControlReadout=undefined;
+    if(next!=="More settings")motionExpanded=false;
     if(next!=="Dwell time"){lastPalmThreshold=undefined;dwellExpanded=false}
     releaseTrailer?.(); releaseTrailer=undefined;
     ops.clear();
@@ -18250,6 +18458,58 @@ function installShell(look, ops) {
           shortcut.dataset.overflow=id;
           shortcut.toggleAttribute("disabled",!!face.disabled);
         }
+        const toggle=button("Motion summary",()=>{
+          motionExpanded=!motionExpanded;
+          navigate("REFRESH","Motion summary");
+        },undefined,undefined,"gauge");
+        toggle.id="motion-toggle";
+        toggle.setAttribute("aria-expanded",String(motionExpanded));
+        if(motionExpanded){
+          function taskButton(id,label,action,icon,file=false){
+            const b=button(label,trusted=>{
+              if(file&&!trusted)return;
+              action();update();
+            },undefined,file?"Tap only":undefined,icon);
+            b.id="motion-"+id;
+            if(file){b.dataset.tapOnly="";b.removeAttribute("data-dwell")}
+            return b;
+          }
+          const begin=taskButton("start","Start task",motionTask.start,"play");
+          const end=taskButton("finish","Finish task",motionTask.finish,"check");
+          const save=taskButton("export","Export JSON",motionTask.download,"arrow-down",true);
+          const load=taskButton("import","Load previous",motionTask.load,"upload",true);
+          const wipe=taskButton("clear","Clear",motionTask.clear,"rotate-left");
+          const output=note("");
+          output.id="motion-summary";
+          output.style.whiteSpace="pre-line";
+          output.style.overflowWrap="anywhere";
+          function update(){
+            const s=motionTask.status(),ready=on&&!!touchSession&&running&&!cfg.clip&&cfg.inputProfile==="stock"&&!gmRun;
+            function offer(b,show,enabled=show){
+              b.hidden=!show;
+              b.toggleAttribute("disabled",!show||!enabled);
+            }
+            offer(begin,s.phase==="idle",ready);
+            offer(end,s.phase==="recording");
+            offer(save,s.canExport);
+            offer(load,s.phase==="finished"&&s.canExport,!s.reading);
+            offer(wipe,s.phase!=="idle"||!!s.notice);
+            const detail=s.phase==="idle"?(ready?"Start a task, move your hands, then finish to see a summary.":"Start the camera with Stock input to begin."):
+              (s.phase==="recording"?"Recording":"Finished")+" · "+s.accepted+" accepted · "+s.rejected+" skipped";
+            const result=s.phase==="finished"?s.summary
+              .replace(" · Previous ","\nPrevious ")
+              .replaceAll("index PIP task spread","index PIP")
+              .replace(/\d+\.\d+(?=–|°)/g,v=>String(Math.round(Number(v)))):"";
+            const text=[s.notice,detail,result,s.canExport?"Estimated bend · P05–95 and median.":"",
+              "Stopping or leaving clears the in-memory task. Exported files stay on your device until you remove them."].filter(Boolean).join("\n");
+            if(output.textContent===text)return;
+            Object.assign(output.dataset,{phase:s.phase,accepted:s.accepted,rejected:s.rejected,imported:s.hasImport});
+            output.textContent=text;
+            refreshScroll?.();
+          }
+          refreshControlReadout=update;
+          update();
+        }
         const credits=link("Credits & notices","credits","file");
         credits.id="menu-credits";
         credits.dataset.next="";
@@ -18375,6 +18635,7 @@ case "Camera quality": {
           ops.clear();
           dwell.handoff();
           extras.hidden=!extras.hidden;
+          if(extras.hidden)trackerBackend.cancel();
           advanced.setAttribute("aria-expanded",String(!extras.hidden));
           update();
           place();
@@ -18402,9 +18663,37 @@ case "Camera quality": {
           quality.choose(modes[(modes.indexOf(quality.status().mode)+1)%modes.length]);
         });
         const modelRate=add("model-fps","Model rate",()=>quality.pace(quality.status().targetFps===30?60:30));
+        const renderChoice=add("render","Hand detail",()=>{
+          touchSession?.toggleHandRender();
+          update();
+        },"eye");
         const auto=button("Auto tracking",()=>quality.choose("auto"),false,undefined,"gauge");
         auto.id="quality-auto";
         extras.append(auto);
+        const session=touchSession;
+        const eligible=()=>session===touchSession&&!!session.processor&&running&&!paused&&!globalThis.document.hidden&&
+          !delivery.hasContact?.()&&!gmRun?.live&&motionTask.status().phase!=="recording"&&
+          !session.cursors.some(c=>c.state==="down"||c.early==="commit"||c.early==="lift");
+        const test=add("backend-test","Auto test",trusted=>{
+          if(!trusted)return;
+          if(trackerBackend.running){trackerBackend.cancel();return}
+          if(!eligible()||quality.changing)return;
+          ops.clear();dwell.handoff();
+          void trackerBackend.run(session,update,()=>eligible()&&extras.isConnected&&!extras.hidden&&page==="Camera quality");
+        });
+        const routeChoice=add("backend-next","Next start",trusted=>{
+          if(trusted){trackerBackend.cycle();update()}
+        });
+        for(const b of [test,routeChoice]){
+          b.removeAttribute("data-dwell");
+          b.setAttribute("data-tap-only","");
+        }
+        const report=globalThis.document.createElement("div");
+        report.id="quality-backend-result";
+        report.className="quality-stats";
+        report.style.gridColumn="1/-1";
+        report.setAttribute("role","status");
+        extras.append(report);
         const readout=mountQualityReadout(grid);
         const info=readout.root;
         info.className="quality-stats quality-compact quality-live";
@@ -18416,9 +18705,9 @@ case "Camera quality": {
         help.id="quality-help";
         function update(){
           if(!info.isConnected||page!=="Camera quality")return;
-          const s=quality.status(),busy=s.changing;
+          const s=quality.status(),testing=trackerBackend.running,busy=s.changing||testing;
           const active=touchSession?.processor;
-          readout.update(s,active==="CPU"&&ops.read().delegate==="gpu"?"CPU (fallback)":active);
+          readout.update(s,active==="CPU"&&session.trackerInput.requested==="GPU"?"CPU (fallback)":active);
           for(const [key,choice] of presets){
             choice.setAttribute("aria-pressed",String(key===s.preset));
             choice.toggleAttribute("disabled",busy);
@@ -18436,19 +18725,31 @@ case "Camera quality": {
             const sizesNow=allowedSizes(),ratesNow=allowedRates(short);
             set(cameraSize,sizeLabel(short),!s.supported||!sizesNow.some(n=>n!==short));
             set(cameraRate,fps+" fps",!s.supported||!ratesNow.some(n=>n!==fps));
-            set(apply,busy?"Applying…":!canApply?"Unavailable":sizeLabel(short)+" · "+fps+" fps",!canApply||!changed);
+            set(apply,s.changing?"Applying…":!canApply?"Unavailable":sizeLabel(short)+" · "+fps+" fps",!canApply||!changed);
             set(modelSize,captureChoices[s.mode].label);
             set(modelRate,s.targetFps+" fps");
+            const title=testing?"Cancel test":"Auto test";
+            if(test.dataset.do!==title)test.p7Label(title,testing?"xmark":"gauge");
+            set(test,testing?"Tracking paused":"CPU vs GPU");
+            test.toggleAttribute("disabled",!testing&&(s.changing||!eligible()||!s.width||!s.height));
+            set(routeChoice,trackerBackend.next);
+            const text=trackerBackend.message||
+              (eligible()?"Keep a hand in view. Testing pauses tracking for up to 15 s. Next start applies in this tab.":"Resume tracking and finish any task before testing.");
+            if(report.textContent!==text)report.textContent=text;
+            const hand=touchSession?.handRender;
+            set(renderChoice,hand?.supported?(hand.mode==="auto"?"Auto":"Full")+(hand.size?" · "+hand.size:""):"Full",!hand?.supported);
           }
           refreshScroll?.();
         }
-        releaseQuality=quality.subscribe(update);
+        const unsubscribe=quality.subscribe(update);
+        releaseQuality=()=>{unsubscribe();trackerBackend.cancel()};
         break;
       }
       case "Quality help": {
         grid.hidden=true;
         note("Low reduces work. Medium adjusts detail as you go. High asks for more detail and faster tracking. The camera may supply less.");
         note("Advanced: choose a camera size and rate, then Apply camera. Tracking choices take effect immediately.");
+        note("Hand detail changes the drawing resolution of Ivory and Layered hands only. Auto lowers it during slow draws and restores it when draws stay fast.");
         note("Cost averages frame preparation and recognition time per check.");
         note("Auto tracking starts at 480p and can drop to 360p. Model input and rate change immediately without changing the mirror. The model uses at most the available detail.");
         note("Start at 30 fps. Around 15 checks per second can still work. Try 60 fps on fast devices.");
@@ -18460,6 +18761,7 @@ case "Camera quality": {
       case "Credits & notices": {
         grid.hidden=true;
         note("Hand illustrations adapted from BodyParts3D by DBCLS, licensed under CC BY 4.0.");
+        note("Hand model adapted from MyoHub/myo_sim © 2025 Vikash Kumar and Vittorio Caggiano · Apache 2.0.");
         note("The heart example uses recorded hand motion. It contains no camera footage.");
         note("Camera processing stays on this device. This browser can remember preferences and cache app files. Save a copy of your drawing before leaving.");
         const links=document.createElement("div");
@@ -18523,6 +18825,23 @@ case "Camera quality": {
         for (const row of p7Model.skins) button(row.label,
           ()=>applyHands(row.label,{...p7Appearance,skin:row.scene,wireframe:false},true),
           !p7Appearance.wireframe&&p7Appearance.skin===row.scene,void 0,"palette");
+        if(touchSession?.handLayers){
+          const session=touchSession,shown=session.handLayers;
+          const single=Object.values(shown).filter(Boolean).length===1;
+          for(const [key,label] of Object.entries(layerNames)){
+            const toggleLayer=button(label,()=>{
+              if(session!==touchSession || session.handScene!==anatomyScene || p7DisplayBusy)return;
+              try{
+                if(!session.toggleHandLayer(key))return;
+              }catch{p7DisplayNote="Layer unavailable. Try another skin."}
+              navigate("REFRESH",label);
+            },shown[key],undefined,"eye");
+            toggleLayer.toggleAttribute("disabled",single && shown[key]);
+          }
+          note("Peach shows modeled finger bend. Three right index tendons show estimated motion: gold for shortening, violet for lengthening.");
+        }else if(!touchSession && p7Scene(p7Appearance)===anatomyScene){
+          note("Start the camera to change the visible layers.");
+        }
         if (p7DisplayNote) note(p7DisplayNote);
         break;
       case "Left color":
@@ -19111,6 +19430,271 @@ case "Mirror strength": {
 
 // P2-R5 Public beta: shell display only.
 // Use the same Phaser canvas as the ivory overlay's pointer, never a second clock.
+// BEGIN motion core
+function makeMotionModule(){
+// Voluntary, unstandardized task. Model-estimated unsigned turns, no reference truth.
+// Observer and quantiles match Vár's Live lab (see README.md).
+const digits=['thumb','index','middle','ring','little'],starts=[1,5,9,13,17]
+const finite=Number.isFinite
+const diff=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]]
+function turn(a,b){
+  if(!a||!b||Math.hypot(...a)<1e-9||Math.hypot(...b)<1e-9)return null
+  const [x,y,z]=a,[u,v,w]=b
+  return Math.atan2(Math.hypot(y*w-z*v,z*u-x*w,x*v-y*u),x*u+y*v+z*w)
+}
+// The wrist-to-base ray is a proxy. The measured base turn also contains splay.
+function angles(hand,aspect,world){
+  if(!Array.isArray(hand)||hand.length!==21)return null
+  const xyz=hand.map(p=>finite(p?.x)&&finite(p?.y)&&(!world||finite(p.z))
+    ?[p.x,world?p.y:p.y/aspect,world?p.z:0]:null)
+  const ray=(a,b)=>xyz[a]&&xyz[b]?diff(xyz[b],xyz[a]):null
+  const out={}
+  for(const [d,k] of starts.entries()){
+    const a=ray(0,k),b=ray(k,k+1),c=ray(k+1,k+2),e=ray(k+2,k+3)
+    out[digits[d]]=[turn(a,b),turn(b,c),turn(c,e)]
+  }
+  return out
+}
+function stats(values){
+ const x=values.filter(Number.isFinite).sort((a,b)=>a-b);
+ if(!x.length)return {};
+ const q=f=>{let i=f*(x.length-1),a=Math.floor(i);return x[a]+(i-a)*(x[Math.ceil(i)]-x[a])};
+ return {lo:q(.05),hi:q(.95),mid:q(.5),span:q(.95)-q(.05)}
+}
+
+const header={schema:'posepointer.motion.v1',units:'degrees',observer:'world-3d-ip-pip',
+ protocol:'voluntary-task',quantiles:'linear-n-minus-one',limitations:'model-estimate-no-reference',
+ accuracy:null,uncertainty:null}
+const sides=['Left','Right'],maxSamples=18000,maxSegments=128,maxBytes=256*1024,maxReject=1000000
+const round=n=>Math.round(n*1000)/1000
+const integer=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi
+function validate(text){
+ const bad=()=>{throw Error('Invalid motion comparison')}
+ // The format is entirely ASCII. Reject duplicate fields and alternate escaped keys.
+ if(typeof text!=='string'||text.length>maxBytes||/[^\x09\x0a\x0d\x20-\x7e]|\\/.test(text))bad()
+ let o
+ try{o=JSON.parse(text)}catch{bad()}
+ let count=0
+ function keys(obj,names){
+   if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.keys(obj).length!==names.length||
+      !names.every(k=>Object.hasOwn(obj,k)))bad()
+   count+=names.length
+ }
+ keys(o,[...Object.keys(header),'accepted','rejected','segments'])
+ if(!Object.keys(header).every(k=>o[k]===header[k])||!integer(o.accepted,10,maxSamples)||
+    !integer(o.rejected,0,maxReject)||!Array.isArray(o.segments)||!integer(o.segments.length,1,maxSegments))bad()
+ let sum=0
+ for(const s of o.segments){
+   keys(s,['side','count',...digits])
+   if(!sides.includes(s.side)||!integer(s.count,10,maxSamples))bad()
+   sum+=s.count
+   for(const d of digits){
+     const q=s[d]
+     keys(q,['p05','median','p95'])
+     if(!Object.values(q).every(n=>finite(n)&&n>=0&&n<=180&&round(n)===n)||q.p05>q.median||q.median>q.p95)bad()
+   }
+ }
+ if(sum>o.accepted||count!==(text.match(/:/g)||[]).length)bad()
+ return o
+}
+const invalid=p=>p?.predicted||p?.estimated||p?.synthetic||p?.absent||p?.ignored||p?.origin==='predicted'||p?.observed===false
+function measure(image,world,aspect){
+ if(!Array.isArray(image)||image.length!==21||!Array.isArray(world)||world.length!==21||
+   invalid(world)||invalid(image))return null
+ for(let i=0;i<21;i++){
+   const p=image[i],v=world[i]
+   if(invalid(p)||invalid(v)||![p?.x,p?.y].every(n=>finite(n)&&n>=0&&n<=1)||
+     (p.z!==undefined&&!finite(p.z))||
+     ![v?.x,v?.y,v?.z].every(n=>finite(n)&&Math.abs(n)<=2))return null
+ }
+ // Vár's projected visibility gate only. No image angle enters the result.
+ for(const i of [3,6,10,14,18]){
+   const a=image[i-1],b=image[i],c=image[i+1]
+   if(Math.min(Math.hypot((b.x-a.x)*aspect,b.y-a.y),
+     Math.hypot((c.x-b.x)*aspect,c.y-b.y))<1e-6)return null
+ }
+ const a=angles(world,1,true)
+ const turns=digits.map(d=>a[d][d==='thumb'?2:1])
+ return turns.every(finite)?turns.map(x=>x*180/Math.PI):null
+}
+function longest(segments){
+ return segments.reduce((a,s)=>a&&a.count>=s.count?a:s,null)
+}
+function describe(best){
+ const {side,index:q}=best
+ return side+' index PIP task spread '+q.p05+'–'+q.p95+'° (median '+q.median+'°)'
+}
+function createMotionSession(){
+ let phase='idle',accepted=0,rejected=0,last=-Infinity,segments=[],report='',reference=null
+ const open=new Map()
+ function close(side){
+   const s=open.get(side)
+   if(!s)return
+   open.delete(side)
+   if(s.count<10)return
+   const summary={side,count:s.count}
+   digits.forEach((d,i)=>{
+     const q=stats(s.cols[i])
+     summary[d]={p05:round(q.lo),median:round(q.mid),p95:round(q.hi)}
+   })
+   segments.push(summary)
+ }
+ function cut(){for(const side of sides)close(side)}
+ function reset(){
+   open.clear();last=-Infinity;accepted=rejected=0;segments=[];report='';reference=null
+ }
+ function start(){reset();phase='recording'}
+ function clear(){reset();phase='idle'}
+ function reject(n=1){rejected=Math.min(maxReject,rejected+n)}
+ function observe(frame,cursors){
+   if(phase!=='recording')return
+   const {t,hands,handedness:labels,worldLandmarks:world,imageSize}=frame??{}
+   if(!finite(t)||t<0||t<=last){cut();reject();return}
+   if(t-last>=200)cut()
+   last=t
+   const n=Array.isArray(hands)&&hands.length<=2?hands.length:0
+   const aspect=imageSize?imageSize.width/imageSize.height:1
+   if(!n||invalid(frame)||!finite(aspect)||aspect<=0||aspect>16||
+      !Array.isArray(labels)||labels.length!==n||new Set(labels).size!==n||
+      !labels.every(x=>sides.includes(x))||!Array.isArray(world)||world.length!==n||
+      !Array.isArray(cursors)||cursors.length>10){cut();reject(n||1);return}
+   const visible=cursors.filter(c=>c?.landmarks&&!c.ignored&&!c.absent)
+   if(visible.length!==n||new Set(visible.map(c=>c.pointerId)).size!==n||
+     !labels.every(side=>visible.some(c=>c.handedness===side))){cut();reject(n);return}
+   for(const side of sides)if(!labels.includes(side))close(side)
+   for(let i=0;i<n;i++){
+     const side=labels[i],c=visible.find(v=>v.handedness===side)
+     if(invalid(c)||c.sideConfirmed!==true||c.inCrop!==true||c.state==='cancelled'||
+        !integer(c.pointerId,0,2147483646)||!Array.isArray(c.landmarks)||c.landmarks.length!==21||
+        accepted>=maxSamples){close(side);reject();continue}
+     const values=measure(hands[i],world[i],aspect)
+     if(!values){close(side);reject();continue}
+     const {x,y}=hands[i][0]
+     let s=open.get(side)
+     if(s&&(s.id!==c.pointerId||s.aspect!==aspect||Math.hypot((x-s.x)*aspect,y-s.y)>.28)){
+       close(side);s=null
+     }
+     if(!s){
+       if(segments.length+open.size>=maxSegments){reject();continue}
+       s={id:c.pointerId,aspect,count:0,cols:digits.map(()=>[])}
+       open.set(side,s)
+     }
+     s.x=x;s.y=y;s.count++;accepted++
+     values.forEach((value,k)=>s.cols[k].push(value))
+   }
+ }
+ function finish(){
+   if(phase!=='recording')return
+   cut();last=-Infinity;phase='finished'
+   if(segments.length)report=JSON.stringify({...header,accepted,rejected,segments})
+ }
+ function exportJSON(){
+   if(!report)throw Error('Finish a task with at least 10 consecutive observations')
+   return report
+ }
+ function importJSON(text){
+   if(phase!=='finished')throw Error('Finish the current task before importing')
+   reference=validate(text)
+ }
+ function comparison(){
+   return {current:report?JSON.parse(report):null,previous:reference?JSON.parse(JSON.stringify(reference)):null}
+ }
+ function status(){
+   const matched=reference&&report?segments.filter(s=>reference.segments.some(p=>p.side===s.side)):[]
+   const best=report?longest(matched.length?matched:segments):null
+   const prior=reference&&longest(matched.length?reference.segments.filter(s=>s.side===best.side):reference.segments)
+   const current=phase==='idle'?'Ready':phase==='recording'?accepted+' hand samples':
+     best?'Current · '+describe(best):'No continuous 10-sample segment'
+   return {phase,accepted,rejected,canExport:!!report,hasImport:!!reference,
+      summary:current+(prior?' · Previous '+(best&&prior.side!==best.side?'(different side) ':'')+'· '+describe(prior):'')}
+ }
+ return {start,observe,cut,finish,clear,exportJSON,importJSON,comparison,status}
+}
+return {createMotionSession};
+}
+// END motion core
+
+// Voluntary, session-only summaries. Never route estimates back into touch.
+const motionTask=(()=>{
+  let session,recording=false,reader,picker,notice="";
+  function clear(){
+    recording=false;
+    if(picker)picker.onchange=picker.oncancel=null;
+    picker=null;
+    if(reader){reader.onload=reader.onerror=null;reader.abort();reader=null}
+    try{session?.clear()}catch{/* Drop the only reference even if cleanup fails. */}
+    session=null;
+    notice="";
+  }
+  function fail(){
+    clear();
+    notice="Could not process this task. Start again.";
+  }
+  function observe(frame,cursors){
+    if(!recording)return;
+    try{session.observe(frame,cursors)}catch{fail()}
+  }
+  function cut(){
+    if(recording)try{session.cut()}catch{fail()}
+  }
+  function status(){
+    const state=session?.status()??{phase:"idle",accepted:0,rejected:0,canExport:false,hasImport:false,summary:""};
+    return {...state,notice,reading:!!reader};
+  }
+  function start(){
+    if(session||!touchSession||!running||cfg.clip||cfg.inputProfile!=="stock"||gmRun||document.hidden)return;
+    try{
+      session=makeMotionModule().createMotionSession();
+      session.start();
+      notice="";
+      recording=true;
+    }catch{fail()}
+  }
+  function finish(){
+    if(!recording)return;
+    recording=false;
+    try{session.finish()}catch{fail()}
+  }
+  function download(){
+    if(!session?.status().canExport)return;
+    try{
+      const link=document.createElement("a");
+      const url=URL.createObjectURL(new Blob([session.exportJSON()],{type:"application/json"}));
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      link.href=url;
+      link.download="motion-summary.json";
+      link.click();
+      notice="";
+    }catch{notice="Could not export the summary."}
+  }
+  function load(){
+    if(reader||session?.status().phase!=="finished")return;
+    const input=document.createElement("input");
+    input.type="file";input.accept=".json,application/json";
+    picker=input;
+    input.oncancel=()=>{if(picker===input)picker=null};
+    input.onchange=()=>{
+      if(picker!==input)return;
+      picker=null;
+      const file=input.files?.[0];
+      if(!file)return;
+      if(!file.size||file.size>262144){notice="Choose a nonempty summary up to 256 KiB.";return}
+      const job=reader=new FileReader();
+      job.onerror=()=>{if(reader===job){reader=null;notice="Could not read this file."}};
+      job.onload=()=>{
+        if(reader!==job)return;
+        reader=null;
+        try{session.importJSON(job.result);notice=""}
+        catch{notice="Invalid summary. Choose a previous export."}
+      };
+      notice="Reading summary…";
+      try{job.readAsText(file)}catch{job.onerror()}
+    };
+    try{input.click()}catch{picker=null;notice="Could not open the file picker."}
+  }
+  return {status,start,finish,download,load,observe,cut,clear};
+})();
+
 const makeSessionDisplay = (()=>{
 // Session-local projection estimates. No identity survives reset or leaves this process.
 let sessionSequence=0;
@@ -19334,10 +19918,58 @@ function p2DwellCursor(draw, pos, cue, color, pointerId) {
   draw.fillCircle(x, y, dot);
 }
 p2DwellCursor.showLabels = () => diagnosticsOpen;
+// Render resolution applies only to the optional hand artwork. The clock
+// measures synchronous draw cost, never intervals between camera updates.
+function handBufferPolicy(initial){
+  let mode=initial==="full"?"full":"auto",level=0,scene="",last,begin,n,total,bad,good;
+  function reset(){
+    level=bad=good=n=total=0;
+    last=begin=undefined;
+  }
+  function toggle(){
+    mode=mode==="auto"?"full":"auto";
+    reset();
+  }
+  function ratio(id,w,h){
+    if(scene!==id){scene=id;reset()}
+    if(!level)return 1;
+    return Math.min(1,Math.max(240/Math.min(w,h),level===1?.8:.65));
+  }
+  function sample(at,ms){
+    if(mode!=="auto"||!Number.isFinite(ms)||ms<0)return;
+    if(last!==undefined&&(at-last>500||at<last)){
+      n=total=bad=good=0;begin=undefined;
+    }
+    last=at;
+    begin??=at;
+    total+=Math.min(50,ms);
+    ++n;
+    if(at-begin<1000||n<8)return;
+    const average=total/n;
+    bad=average>16?bad+1:0;
+    good=average<6?good+1:0;
+    if(bad>=2||good>=4){
+      level=Math.max(0,Math.min(2,level+(bad>=2?1:-1)));
+      bad=good=0;
+    }
+    begin=at;n=total=0;
+  }
+  return {ratio,sample,toggle,get mode(){return mode}};
+}
 async function createTouchRenderer(base2, root, handId, cursorId, stallMs) {
   const cursorLook = requireLook(CURSOR_LOOKS, cursorId, "cursor");
   const cursorLayer2 = document.createElement("div");
   cursorLayer2.dataset.touchCursors = cursorLook.id;
+  const buffer=handBufferPolicy(shellLook.cameraQuality?.render);
+  const adaptive=id=>id==="bones-ivory"||id===anatomyScene;
+  let layers={bones:true,muscles:true,tendons:true,vessels:true};
+  function applyLayers(view,next){
+    const enabled=Object.keys(layerNames).filter(key=>next[key]);
+    if(view.id!==anatomyScene || !enabled.length)return false;
+    view.visual.setLayers({...next});
+    view.canvas.dataset.visibleLayers=enabled.join(",");
+    return true;
+  }
   async function handView(id) {
     const handLook=requireLook(HAND_LOOKS,id,"hand");
     const canvas=document.createElement("canvas");
@@ -19346,9 +19978,19 @@ async function createTouchRenderer(base2, root, handId, cursorId, stallMs) {
       canvas,assetsBase:base2.href,frameLocked:true,
       look:{layers:{bones:true,muscles:true,arteries:true,veins:true}}
     })});
-    return {id,canvas,visual};
+    const view={id,canvas,visual};
+    if(id===anatomyScene){
+      try{applyLayers(view,layers)}
+      catch(error){visual.dispose();throw error}
+    }
+    return view;
   }
-  let display=await handView(handId), disposed=false, changeSequence=0;
+  let display,disposed=false,changeSequence=0;
+  try{display=await handView(handId)}
+  catch(error){
+    if(handId!==anatomyScene)throw error;
+    display=await handView("bones-ivory");
+  }
   root.append(display.canvas);
   document.body.append(cursorLayer2);
   const releaseLayer = keepCursorAbove(cursorLayer2);
@@ -19371,6 +20013,19 @@ async function createTouchRenderer(base2, root, handId, cursorId, stallMs) {
   let wireFrames = 0;
   return {
     get handScene(){return display.id;},
+    get handRender(){
+      const {id,canvas}=display;
+      return {mode:buffer.mode,supported:adaptive(id),size:canvas.dataset.handBuffer};
+    },
+    toggleHandRender(){if(adaptive(display.id))buffer.toggle()},
+    get handLayers(){return display.id===anatomyScene?{...layers}:null},
+    toggleHandLayer(key){
+      if(disposed || display.recovering || !Object.hasOwn(layerNames,key))return false;
+      const next={...layers,[key]:!layers[key]};
+      if(!applyLayers(display,next))return false;
+      layers=next;
+      return true;
+    },
     onPresentation(fn){cursor2.onPresentation(fn);},
     flushOverlay(){cursor2.flushOverlay();},
     cursorOnly(rows,map){cursor2.draw(rows,map.pixel);},
@@ -19402,13 +20057,44 @@ async function createTouchRenderer(base2, root, handId, cursorId, stallMs) {
       cursor2.resize(size);
       const frame3 = drawingFrame({ t, size, cursors: cursors2.filter(c=>c.inCrop!==false), preview });
       try {
-        display.visual.draw(frame3);
+        if(!display.recovering){
+          if(adaptive(display.id)){
+            const {canvas,id,visual}=display;
+            const scale=buffer.ratio(id,size.width,size.height);
+            const timed=buffer.mode==="auto"&&frame3.cursors.some(c=>!c.absent&&(c.joints||c.landmarks));
+            const before=timed?performance.now():0;
+            visual.draw(frame3,scale);
+            if(timed)buffer.sample(before,performance.now()-before);
+            const info=canvas.dataset;
+            const applied=canvas.width+"×"+canvas.height;
+            if(info.handBuffer!==applied||info.handRender!==buffer.mode){
+              info.handBuffer=applied;
+              info.handRender=buffer.mode;
+              info.handScale=String(scale);
+            }
+          }else display.visual.draw(frame3);
+        }
+        if(display.recovering)throw Error("Restoring hand display");
         display.canvas.hidden=false;
         delete root.dataset.handSkinFault;
       } catch {
         // Do not present stale hands, and do not cancel delivery for artwork.
         display.canvas.hidden=true;
         root.dataset.handSkinFault="isolated";
+        if(display.id===anatomyScene && !display.recovering){
+          display.recovering=true;
+          const recovery=++changeSequence;
+          void handView("bones-ivory").then(next=>{
+            if(disposed || recovery!==changeSequence){next.visual.dispose();return}
+            const prior=display;
+            display=next;
+            prior.canvas.replaceWith(next.canvas);
+            p7LayerFallback();
+            prior.visual.dispose();
+          }).catch(()=>{
+            if(!disposed && recovery===changeSequence)p7DisplayNote="Hand display unavailable. Try another skin.";
+          });
+        }
       }
       if (cursors2.some((c) => c.joints || c.landmarks)) wireFrames++;
       cursor2.draw(frame3.cursors, mapping.pixel);
@@ -19435,6 +20121,7 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
   const clock=()=>performance.now();
   let latest,prepStart;
   const loadVision = async () => {
+    observe.trackerLoading?.();
     const vision = await import(new URL("tasks-vision/vision_bundle.mjs", base2).href);
     const HandLandmarker = {
       async createFromOptions(fileset, options2) {
@@ -19541,6 +20228,9 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   };
   const pictureEvents = ["loadeddata", "playing", "resize", "pause", "ended", "emptied", "error"];
   for (const name of pictureEvents) video2.addEventListener(name, refreshPicture);
+  video2.addEventListener("playing",()=>{
+    if(!stopped&&busy)startupPhase("tracker",3,"Waiting for a fresh camera frame…");
+  },{once:true});
   const setStrength = (strength) => {
     picture.style.setProperty("--mirror-strength", String(strength / 100));
   };
@@ -19560,6 +20250,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     } : null });
   const handLimit = trackerHands(scheme2);
   const witnesses2 = { frames: 0, stabilized: 0, joints: 0, interpreted: 0, binds: 0 };
+  let lastCapturedAt = -Infinity;
   let lastAt = -Infinity, lastFrameT = 0, stopped = false, stalled = false;
   let cursors2 = [];
   let earlyTimer, scheduledEarly;
@@ -19843,6 +20534,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   }
   let cameraEpoch = 0,zoneNeedsArm=false;
   function cut(reason) {
+    motionTask.cut();
     gmActive?.interrupt();profiles.cut();resetHover();fluidReset();
     cameraEpoch++;
     clearEarlyTimer();
@@ -19965,7 +20657,9 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       if(gmActive)gmActive.update(cursors2,frame4.t);
       if (observeDwellFrames) onCursors(cursors2,frame4,next.events);
       else onCursors(cursors2);
+      if(valid()&&!config.clip&&!mediaJob&&!gmActive&&!document.hidden)motionTask.observe(frame4,cursors2);
       drawOnly(frame4.t, size, profiles.project(frame4,cursors2,mapping.aspect), mapping, preview);
+      lastCapturedAt = frame4.capturedAt;
       lastAt = performance.now();
       stalled = false;
       const hasHands = next.cursors.some((c) => c.landmarks);
@@ -20010,18 +20704,35 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   }, base2, scheme2.source, processor(config.delegate), observe, frame3);
   return {
     start: source.start,
+    startupReady(){
+      refreshPicture();
+      return !stopped && !stalled && source.running && a30MirrorReady(video2) &&
+        video2.srcObject?.getVideoTracks().some(track=>track.readyState==="live") &&
+        performance.now()-lastCapturedAt<safety.stallMs;
+    },
     quality,changeZone,
+    get trackerInput(){return {video:video2,base:base2,numHands:handLimit,kind:scheme2.source,requested:processor(config.delegate)}},
+    holdTest(on){
+      if(stopped||!quality)return;
+      quality.testHold(on);
+      if(on){watchdog.stop();changeZone()}
+    },
     get processor(){ return source.running ? source.delegate : null; },
     setPicture,
     profileControls:shellLook.sessionHand?.enabled===true && config.inputProfile==="stock" ?
       {enabled:profiles.enabled,toggle:profiles.toggle,status:profiles.status}:null,
     setHandLook:renderer.setHandLook,
     get handScene(){return renderer.handScene;},
+    get handRender(){return renderer.handRender},
+    toggleHandRender:renderer.toggleHandRender,
+    get handLayers(){return renderer.handLayers},
+    toggleHandLayer:renderer.toggleHandLayer,
     resetCalibration: engine.resetCalibration,
     stop(reason = "stop") {
       if (stopped) return;
       stopped = true;
       profiles.stop();
+      motionTask.clear();
       needsOpenAfterStall = false;
       watchdog.stop();
       source.stop();
@@ -20239,6 +20950,9 @@ var receiverId = routeQuery.get("tester") ?? primaryReceiver;
 if (!testers.has(receiverId)) refuseReceiver("Choose an available app.");
 if (typeof window.TouchEvent !== "function") refuseReceiver("This browser cannot send touch events.");
 routeQuery.set("tester", receiverId);
+// Warm the real receiver as soon as its same-origin route is validated.
+iframe.inert=true;
+iframe.src=new URL(testers.get(receiverId).url,base).href;
 var chords = wirePinchChords(PLUGINS);
 document.documentElement.dataset.anticipation=activeAnticipation;
 var cfg = configFrom(
@@ -20292,6 +21006,11 @@ try {
   }
 } catch { /* Invalid or unavailable local preference must not gate Start. */ }
 function p7Scene(prefs) { return prefs?.wireframe ? p7Model?.wireframe : prefs?.skin; }
+function p7LayerFallback(){
+  if(p7Appearance)p7Appearance={...p7Appearance,skin:"bones-ivory",wireframe:false};
+  cfg={...cfg,scene:"bones-ivory"};
+  p7DisplayNote="Layered anatomy unavailable. Showing Ivory bones.";
+}
 async function p7ChangeAppearance(prefs, forceVisual=false) {
   if (!p7AppearanceValid(prefs) || p7DisplayBusy) return false;
   const old=p7Appearance;
@@ -21336,6 +22055,16 @@ function gmFinish(success=false){
  }
  iframe.focus()
 }
+let startupPractice=null;
+function practiceFrame(){
+ const board=document.createElement('iframe')
+ board.id='heart-board';board.title='Separate camera practice board'
+ board.src=new URL('./apps/excalidraw/index.html',base).href
+ board.inert=true
+ board.setAttribute("style","position:fixed;inset:0;width:100%;height:100%;visibility:hidden;pointer-events:none")
+ document.body.append(board)
+ return board
+}
 function gmBegin(live,replay=false,permit){
  if(gmRun||gmStage||(busy&&!(live&&!replay&&permit===cameraControl.read()&&permit.matches("starting")))||document.hidden||(running&&!replay))return
  if(replay){
@@ -21355,10 +22084,10 @@ function gmBegin(live,replay=false,permit){
    play.hidden=false
    gmRun={live:false,...gmMount(play,'practice')}
  }else{
-   const board=document.createElement('iframe')
-   board.id='heart-board';board.title='Separate camera practice board'
-   board.src=new URL('./apps/excalidraw/index.html',base).href
-   document.body.append(board)
+   const board=startupPractice??practiceFrame()
+   startupPractice=null
+   board.removeAttribute("style")
+   board.inert=false
    const run=gmRun={live:true,frame:board}
    run.port=createDelivery(board,lab,bindings.safety.tapSlopPx,()=>false,bindings.deliver?.name,reportFallback,()=>true)
    gmStock(board).then(doc=>{
@@ -21679,6 +22408,53 @@ a30Next.addEventListener("click", (e) => a30LessonClick(e, a30Next, () => {
   delivery.release();
   practice(lessonStep + 1);
 }));
+let freePending=false;
+function startupPhase(key,value,text){
+  document.documentElement.dataset.startupPhase=key;
+  progress.max=4;
+  progress.value=value;
+  const help=element("startup-help");
+  if(help.textContent!==text)help.textContent=text;
+}
+function mountedBoard(frame){
+  const doc=frame.contentDocument;
+  if(!doc||doc.readyState==="loading")return false;
+  if(frame===iframe){
+    if(doc!==receiverDocument)return false;
+    if(cfg.tester!=="excalidraw")return !!doc.body?.childElementCount;
+  }
+  const canvas=doc.querySelector(".excalidraw canvas");
+  return !!(canvas?.width&&canvas.height&&canvas.clientWidth&&canvas.clientHeight&&
+    doc.querySelector('[data-testid="toolbar-freedraw"]'));
+}
+async function waitForStartup(id,session){
+  while(id===launched&&!document.hidden&&!tabAway){
+    const board=mountedBoard(iframe);
+    const practice=!startupPractice||mountedBoard(startupPractice);
+    if(!board||!practice){
+      startupPhase("board",session?3:0,board?"Opening practice…":"Preparing the board…");
+    }else if(!session||session.startupReady())return true;
+    else startupPhase("tracker",3,"Waiting for a fresh camera frame…");
+    await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  return false;
+}
+async function startWithoutCamera(){
+  const id=launched;
+  freePending=true;
+  const deadline=setTimeout(()=>{
+    if(freePending&&launched===id){freePending=false;launched++;error="Board unavailable. Try again.";render()}
+  },30000);
+  try{
+    startupPhase("board",0,"Preparing the board…");
+    render();
+    if(!await waitForStartup(id)||id!==launched||!freePending)return;
+    freePending=false;
+    cameraFree=true;
+    render();
+    iframe.focus();
+  }finally{clearTimeout(deadline)}
+}
 function endCamera() {
   stop2("stop");
   cameraStatus.reset();
@@ -21696,13 +22472,13 @@ intro.addEventListener("keydown", (event) => {
 });
 document.addEventListener("freeze", suspendForTab);
 element("startup-cancel").addEventListener("click", (event) => {
-  if (event.isTrusted && busy) endCamera();
+  if (!event.isTrusted)return;
+  if(freePending){freePending=false;launched++;render();start.focus()}
+  else if(busy)endCamera();
 });
 element("camera-free").addEventListener("click", (event) => {
   if (!event.isTrusted || event.button !== 0 || running || busy || document.hidden || cfg.tester === "none" || !sheet.hidden) return;
-  cameraFree = true;
-  render();
-  iframe.focus();
+  if(!freePending)void startWithoutCamera();
 });
 element("camera-free-return").addEventListener("click", (event) => {
   if (!event.isTrusted || !cameraFree) return;
@@ -21920,6 +22696,11 @@ async function toggleCamera(trusted,direct=false,snapshot=cameraControl.read()) 
 }
 
 function stop2(reason) {
+  trackerBackend.cancel();
+  freePending=false;
+  startupPractice?.remove();
+  startupPractice=null;
+  motionTask.clear();
   if (reason !== "pagehide" && reason !== "restart" && reason !== "start-error") tabTicket = null;
   if (reason === "stop" || reason === "camera-off") tabChoice = null;
   gmClearExit();
@@ -21980,7 +22761,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
   const firstStart = trigger === "start" && cfg.touch && !cfg.clip && firstStartAvailable;
   if (firstStart) firstStartAvailable = false;
   stop2("restart");
-  if(heartLive)gmBegin(true,false,permit);
+  if(heartLive)startupPractice=practiceFrame();
   resumingCamera = trigger === "settings";
   const launchId = launched;
   function publishCamera(){
@@ -22009,7 +22790,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
     received.tester = received.settings = diagnostics.frames = bound = 0;
     touchSample = { frames: 0, stabilized: 0, joints: 0, interpreted: 0, binds: 0, wire: 0, phaser: 0 };
     sentSample = 0;
-    progress.value = 1;
+    startupPhase("pending",0,"Preparing the board…");
     lab.dataset.view = cfg.view;
     render();
     if (!cfg.clip && !window.isSecureContext) {
@@ -22036,7 +22817,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
     if (cfg.touch || cfg.predictor === "rapier-desp") wired = await wireRapier();
     if (launchId !== launched) return;
     lastStep = wired?.steps() ?? 0;
-    progress.value = 2;
+    startupPhase("pending",1,"Preparing the hand display…");
     if (cfg.touch) {
       const predictor = PLUGINS.get("predictor", "rapier-desp");
       if (!predictor) throw new Error("The Rapier + DESP predictor is missing");
@@ -22047,7 +22828,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
       let waitingForIntro = true;
       const instance2 = await createTouchSession({
         mediaJob,
-        config: mediaJob ? {...cfg,view:"mirror",picture:100} : cfg,
+        config: mediaJob ? {...cfg,view:"mirror",picture:100} : trackerBackend.select(cfg),
         scheme: selected,
         safety: bindings.safety,
         base: new URL("vendor/", base),
@@ -22064,7 +22845,11 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
           if (!error) a38Play("error");
           error = message(e);
         },
-        observe: cameraStatus.observe,
+        observe: Object.assign(sample=>cameraStatus.observe(sample),{
+          trackerLoading(){
+            if(launchId===launched&&busy)startupPhase("tracker",2,"Starting hand tracking…");
+          }
+        }),
         observeDwellFrames:true,
         onCursors(cursors2, sourceFrame, edges) {
           if(mediaJob)return;
@@ -22112,6 +22897,8 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
         return;
       }
       touchSession = instance2;
+      if(cfg.scene===anatomyScene && instance2.handScene==="bones-ivory")p7LayerFallback();
+      if(!cfg.clip)startupPhase("camera",1,"Allow camera access if asked.");
       const result2 = await instance2.start();
       if (launchId !== launched) return;
       if (!result2.ok) {
@@ -22120,11 +22907,14 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
         if (!cfg.clip && /permission|not.?allowed|no (suitable )?camera|camera.*(denied|not found|unavailable)/i.test(result2.message)) p1CameraFailed = true;
         throw new Error(result2.message);
       }
+      if(!cfg.clip&&(!await waitForStartup(launchId,instance2)||launchId!==launched))return;
       p1ModelExhausted = false;
       tabChoice = !cfg.clip && selectedCamera ? {...selectedCamera} : null;
       tabTicket = null;
+      if(heartLive)gmBegin(true,false,permit);
+      resumingCamera = false;
       publishCamera();
-      progress.value = 3;
+      startupPhase("ready",4,"Ready");
       if (showLesson) showIntro(selected);
       waitingForIntro = false;
       return;
@@ -22160,7 +22950,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
       throw new Error(problem);
     }
     publishCamera();
-    progress.value = 3;
+    startupPhase("ready",4,"Ready");
   } catch (e) {
     if (launchId !== launched) return;
     error = message(e);
@@ -22241,6 +23031,12 @@ function render() {
     pip: "Picture in picture",
     none: "Hidden"
   }[cfg.view]}`);
+  const preparing=busy||freePending;
+  if(!preparing){
+    const phase=running||cameraFree?"ready":error?"error":mountedBoard(iframe)?"idle":"board";
+    if(document.documentElement.dataset.startupPhase!==phase)
+      startupPhase(phase,phase==="ready"?4:0,phase==="board"?"Preparing the board…":"");
+  }
   element("hud").hidden = sheetOpen || board || diagnosticsOpen || cameraFree;
   element("camera-free-return").hidden = !cameraFree;
   iframe.inert = shell.carrying() || !board && !cameraFree;
@@ -22252,17 +23048,17 @@ function render() {
   startError.hidden = !startProblem;
   syncTabCamera(startProblem, sheetOpen || diagnosticsOpen || !element("panel").hidden);
   start.hidden = resumingCamera;
-  start.toggleAttribute("disabled", busy || p1ModelExhausted || !!document.documentElement.dataset.p1Expired);
+  start.toggleAttribute("disabled", preparing || p1ModelExhausted || !!document.documentElement.dataset.p1Expired);
   const launchLabel = startProblem ? "Retry" : "Start camera";
-  element("camera-free").hidden = busy;
+  element("camera-free").hidden = preparing;
 
   if (element("start-label").textContent !== launchLabel) element("start-label").textContent = launchLabel;
-  element("startup-cancel").hidden = !busy;
-  element("camera-free").toggleAttribute("disabled", busy || cfg.tester === "none");
-  element("settings").toggleAttribute("disabled", busy);
-  progress.hidden = !busy;
-  element("startup-help").hidden = !busy || !!cfg.clip;
-  const noteText = busy ? cfg.clip ? "Starting replay." : "Starting camera\u2026" : "On this device only";
+  element("startup-cancel").hidden = !preparing;
+  element("camera-free").toggleAttribute("disabled", preparing || cfg.tester === "none");
+  element("settings").toggleAttribute("disabled", preparing);
+  progress.hidden = !preparing;
+  element("startup-help").hidden = !preparing || !!cfg.clip;
+  const noteText = freePending ? "Opening without camera" : busy ? cfg.clip ? "Starting replay." : "Starting camera\u2026" : "On this device only";
   if (element("start-note").textContent !== noteText) element("start-note").textContent = noteText;
   renderCamera();
   if (cfg.touch) {
@@ -22426,6 +23222,7 @@ function apply2(next, trusted, reason) {
     cameraStatus.reset();
   }
   const a38Unmuted = cfg.cueSounds !== "on" && next.cueSounds === "on";
+  if(cfg.delegate!==next.delegate)trackerBackend.reset();
   cfg = next;
   shellLook.cue = cfg.cueSounds === "on" ? "wood" : "silent"; // Existing settings enum; plays only Kenney originals.
   if (cfg.touch && pictureChanged && p1Opacity.includes(cfg.picture) && cfg.picture!==p1Prefs.picture) {

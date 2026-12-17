@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; font-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"><script>if(location.protocol==="http:"&&location.hostname==="posepointer.com")location.replace("https://posepointer.com"+location.pathname+location.search+location.hash)</script>
   <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data:">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  
   <title>PosePointer Whiteboard · Public beta</title>
+  <link rel="preload" as="image" href="./ui/heart.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./pwa/posepointer-192.png">
   <link rel="stylesheet" href="vendor/webawesome/styles/webawesome.css">
@@ -13,473 +13,10 @@
   <link rel="stylesheet" href="lab.css">
   <link rel="stylesheet" href="ui/study.css">
   <link rel="stylesheet" href="ui/room.css">
-  <style>
-    /* The custom element may upgrade after its children have painted. */
-    #fab-menu:not(:defined), html:not([data-p1-ready]) #lab > :not(#hud) { display:none!important }
-    #lab #hud .anatomy { background:transparent }
-
-    #lab #dock:not([hidden]) { display:contents; transform:none; pointer-events:none }
-    #lab #dock #legacy-actions { display:none!important }
-    #lab #panel, #lab #shade { pointer-events:auto }
-    #lab #pill #grip { --wa-color-fill-normal: var(--pp-look-gripSurface, var(--wa-color-neutral-fill-normal)) }
-    #lab #pill #grip, #lab #mini { touch-action:none }
-    
-    #lab #dock #pill {
-      display:flex; width:max-content; height:max-content; max-width:none; flex-wrap:nowrap;
-      pointer-events:auto; align-items:center; justify-content:center
-    }
-    #lab #dock #pill[data-vertical] { flex-direction:column }
-    #lab #dock #pill > * { flex:none }
-    
-    #lab #dock #pill > wa-button {
-      --wa-form-control-height:var(--pill-target);
-      --wa-form-control-padding-inline:0;
-      width:var(--pill-width); height:var(--pill-target); min-width:0; padding:0;
-      margin:0; border:0; background:transparent; box-shadow:none; color:inherit;
-      font:600 var(--pill-label)/1.05 system-ui,sans-serif; border-radius:var(--pill-icon)
-    }
-    #lab #dock #pill wa-button::part(base) {
-      box-sizing:border-box; min-width:0; min-height:0; padding:0; height:100%;
-      flex-direction:column; background:transparent; color:inherit;
-      border-radius:inherit; font:inherit; white-space:normal; text-wrap:balance
-    }
-    #lab #dock #pill wa-icon[slot=start] {
-      margin-inline:0; font-size:var(--pill-icon); pointer-events:none
-    }
-    #lab #dock #pill wa-button::part(label) { display:flex; max-width:100%; text-align:center }
-    #lab #dock #pill wa-button > span, #lab #panel wa-button > span { pointer-events:none }
-    #lab #dock wa-button::part(label)::before { content:none }
-    #lab #dock #pill wa-button[variant=brand]::part(base) { background:var(--blue); color:var(--wa-color-brand-on-loud) }
-    #lab #dock #pill wa-button:is(:hover,:focus-visible):not(#pill-camera)::part(base),
-    #lab #dock #pill wa-button[aria-pressed=true]:not(#pill-camera)::part(base) { background:var(--mint); color:var(--teal) }
-    #lab #dock #pill:not([data-keyboard]) :is(#menu,#pill-camera)::part(base) { outline:none; box-shadow:none }
-    #lab #dock #pill[data-keyboard] :is(#menu,#pill-camera):focus-within::part(base) { outline:2px solid var(--teal); outline-offset:2px }
-    #lab #dock #pill wa-button[disabled]::part(base) { opacity:var(--pp-look-v127, 1); cursor:default }
-    #lab #dock #pill [hidden] { display:none!important }
-    #lab #pill-state {
-      color:inherit; font-size:var(--pill-state); font-weight:600; text-align:center;
-      max-width:calc(var(--pill-status-width) / 2); line-height:1.1; pointer-events:none
-    }
-    #lab #pill[data-note]:not([data-vertical]) {
-      padding-top:var(--pill-note); min-width:var(--pill-status-width)
-    }
-    #lab #pill[data-note]:not([data-vertical]) #pill-state {
-      position:absolute; top:0; left:0; right:0; max-width:none; line-height:var(--pill-note)
-    }
-    #lab #hud #startup-cancel, #lab #practice-card #gesture-stop, #lab #start-error {
-      color:var(--text); border-color:var(--line); background:var(--selected)
-    }
-    #lab { --placement-top:env(safe-area-inset-top,0px); --placement-right:env(safe-area-inset-right,0px);
-      --placement-bottom:env(safe-area-inset-bottom,0px); --placement-left:env(safe-area-inset-left,0px) }
-    #lab #placement-notice[hidden] { display:none }
-    #lab #placement-notice { position:fixed; left:50%; bottom:calc(4px + var(--placement-bottom)); transform:translateX(-50%);
-      z-index:16; max-width:calc(100% - 16px); margin:0; color:var(--text); background:var(--selected);
-      border-radius:var(--wa-border-radius-m); padding:2px 6px; text-align:center; pointer-events:none; overflow-wrap:anywhere }
-    #lab #pill-notice {
-      position:fixed; z-index:16; top:0; left:50%; transform:translateX(-50%); margin:0;
-      width:max-content; max-width:100%; font:inherit; pointer-events:none;
-      background:var(--selected); color:var(--text); text-align:center
-    }
-    /* Inert normally hides the app behind Start. During transport the
-       destination must stay visible without taking pointer or key input. */
-    body:has(#dock[data-carrying]) #app[inert] { opacity:1; visibility:visible; pointer-events:none }
-    #lab #carry-shield[hidden] { display:none!important }
-    #lab #carry-shield:not([hidden]) {
-      position:fixed; inset:0; z-index:20; pointer-events:auto; touch-action:none;
-      cursor:grabbing; overscroll-behavior:none
-    }
-    #lab #carry-hint {
-      position:absolute; display:flex; align-items:center; gap:var(--wa-space-s); color:var(--teal);
-      border-radius:var(--wa-border-radius-pill); padding:var(--wa-space-2xs) var(--wa-space-xs) var(--wa-space-2xs) var(--wa-space-m);
-      font-size:var(--wa-font-size-s); font-weight:600; white-space:nowrap
-    }
-    #lab #carry-cancel::part(base) {
-      min-height:var(--menu-target); min-width:0; border-radius:var(--wa-border-radius-pill)
-    }
-    #lab #dock[data-carrying] #pill {
-      outline:2px solid var(--teal); box-shadow:0 var(--wa-space-xs) var(--wa-space-l) var(--pp-look-v211, var(--wa-color-shadow));
-      pointer-events:none
-    }
-    #lab #resume-access { position:fixed; z-index:16; pointer-events:auto }
-    #lab #resume-access::part(base) { min-height:var(--resume-target); padding-inline:var(--resume-inset) }
-    #cameraChoice { pointer-events:auto }
-    #cameraChoice wa-button { display:block; flex:none; width:100%; border-radius:var(--wa-border-radius-l) }
-    #cameraChoice wa-button::part(base) {
-      min-height:var(--wa-form-control-height-l); height:auto; box-sizing:border-box;
-      padding:var(--wa-space-m); white-space:normal; font:inherit; border-radius:inherit
-    }
-    #cameraChoice wa-button[variant=brand]::part(base) { background:var(--blue); color:var(--wa-color-brand-on-loud) }
-    body.hand-board.interactions-paused #app { pointer-events:none }
-    #lab #mini:not([hidden]) { display:block!important; background:transparent;
-      pointer-events:auto; z-index:3; border:1px solid var(--pp-look-v212, var(--wa-color-surface-border)) }
-    #lab #panel { z-index:12; overflow-y:auto }
-    #lab #panel header {
-      position:sticky; top:-10px; background:inherit; z-index:1;
-      -webkit-backdrop-filter:blur(var(--pp-look-headerBlur, var(--wa-space-s))); backdrop-filter:blur(var(--pp-look-headerBlur, var(--wa-space-s)))
-    }
-    #lab #panel wa-button { min-width:0; border-radius:var(--wa-border-radius-l) }
-    #lab #panel wa-button::part(base) {
-      box-sizing:border-box; min-width:0; width:100%; min-height:var(--menu-target);
-      height:100%; border-radius:inherit; white-space:normal; overflow-wrap:anywhere; padding:var(--wa-space-xs);
-      font:inherit; line-height:1.16
-    }
-    #lab #panel header wa-button { flex:none; font-size:var(--wa-font-size-s) }
-    #lab #panel header wa-button[hidden] { display:none }
-    #lab #panel header #heading { margin-inline-start:var(--wa-space-xs); min-width:0; overflow-wrap:anywhere }
-    #lab #panel header wa-button::part(base) { min-width:var(--menu-target) }
-    /* P7 follow-on: compact, physical-sized menu controls in the same glass panel. */
-    #lab #panel wa-button { min-width:var(--menu-target); min-height:var(--menu-target); }
-    #lab #panel wa-button::part(base) { min-width:var(--menu-target); min-height:var(--menu-target); }
-    #lab #panel wa-icon[slot=start] { pointer-events:none; }
-    #lab #panel header { display:flex; flex-wrap:wrap; gap:var(--wa-space-2xs); align-items:center; }
-    #lab #panel header h1 { flex:1 1 70px; }
-    #lab #panel .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)); }
-    #lab #panel .reset-actions { margin-block-start:var(--wa-space-s); }
-    #lab #panel .p7-swatch wa-icon { color:var(--p7-swatch); }
-    #lab #panel .p7-color-value::before {
-      content:""; display:inline-block; width:1em; height:1em; margin-inline-end:var(--wa-space-2xs);
-      border:var(--hair); border-radius:50%; background:var(--p7-swatch);
-    }
-    #lab #panel .p7-trailer { position:relative; margin:var(--wa-space-s) 0 0; }
-    #lab #panel .p7-trailer[data-tutorial-placeholder] figcaption {
-      position:absolute; inset:auto 6px 6px auto; padding:4px 8px; border-radius:12px;
-      color:var(--pp-look-v217,var(--wa-color-text-normal)); background:var(--wa-color-surface-default);
-      font:600 11px/1.25 system-ui,sans-serif; pointer-events:none;
-    }
-    #lab #panel .p7-trailer img:not([hidden]) { display:block; width:100%; height:auto; object-fit:contain; }
-    #lab #panel .grid wa-button::part(base) { border:var(--hair); background:transparent; color:inherit }
-    #lab #panel .grid wa-button[aria-pressed=true]::part(base) {
-      background:var(--selected); color:var(--check); box-shadow:inset 0 0 0 var(--pp-look-v014, 0px) var(--teal)
-    }
-    #lab #panel .grid wa-button:not([disabled]):hover::part(base) { background:var(--mint); color:var(--teal) }
-    #lab #panel .reset-actions { margin-top:var(--wa-space-xs) }
-    #lab #panel[data-tight] { padding:5px }
-    #lab #panel[data-tight] header { margin:0; top:-5px }
-    #lab #panel[data-tight] .grid { gap:3px }
-    #lab #panel[data-tight] .grid b { font-size:13px }
-    #lab #panel[data-tight] small { margin:0; font-size:11px }
-    #lab #panel[hidden], #lab #shade[hidden], #lab #mini[hidden] { display:none!important }
-    #lab :is(#dock,#cameraChoice) [data-dwell]::after {
-      opacity:0; background:conic-gradient(var(--teal) calc((1 - var(--dwell-fill, 0)) * 360deg),transparent 0)
-    }
-    #lab :is(#dock,#cameraChoice) [data-dwell][style*="--dwell-fill"]::after { opacity:1 }
-    /* 006 gate 8: picked first-minute board, separate from the pill and Menu.
-       Existing shellLook.opening and reduced-motion preference choose the art. */
-    body:not(.gm-practicing) #lab:has(#hud:not([hidden])) {
-      background:radial-gradient(ellipse at left top,var(--pp-look-v213, var(--wa-color-surface-default)),transparent 65%),
-        radial-gradient(ellipse at right bottom,var(--pp-look-v214, var(--wa-color-surface-default)),transparent 68%),var(--pp-look-v215, var(--wa-color-surface-default));
-    }
-    #lab [hidden]:is(#preview-label, #anatomy-live, wa-button) { display:none!important }
-    #lab #hud, #lab #gesture-intro #practice-card {
-      box-sizing:border-box; width:min(322px,calc(100% - 24px)); padding:16px;
-      border:1px solid var(--pp-look-v216, var(--wa-color-surface-border)); border-radius:26px; color:var(--pp-look-v217, var(--wa-color-text-normal));
-      background:var(--pp-look-v218, var(--wa-color-surface-default)); backdrop-filter:blur(var(--pp-look-v115, 0px)) saturate(var(--pp-look-v219, 100%));
-      box-shadow:0 var(--pp-look-v029, 0px) var(--pp-look-v220, 0px) var(--pp-look-v221, var(--wa-color-shadow)),0 var(--pp-look-v032, 0px) var(--pp-look-v022, 0px) var(--pp-look-v222, var(--wa-color-shadow));
-      font:14px/1.35 system-ui,sans-serif; text-align:center;
-    }
-    #lab #hud { gap:0 }
-    /* Public beta: real model output only. */
-    #lab #hud #tutorial-v2:not([hidden]) { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
-    #lab #hud .anatomy { border-radius:16px; aspect-ratio:800/514; max-height:43dvh }
-    #lab #starter-cues { display:flex; gap:8px; margin-top:8px }
-    #lab #starter-cues span {
-      flex:1 1 0; display:flex; align-items:center; justify-content:center; min-width:0;
-      padding:5px 0; gap:4px; background:var(--pp-look-v223, var(--wa-color-surface-default)); color:var(--pp-look-v073, var(--wa-color-text-normal)); border-radius:12px;
-      font-size:12px; font-weight:600;
-    }
-    #lab #starter-cues img {
-      width:30px; height:34px; object-fit:contain; border-radius:8px;
-      background:radial-gradient(ellipse at 35% 30%,var(--pp-look-v073, var(--wa-color-surface-default)),var(--pp-look-v074, var(--wa-color-surface-default)));
-    }
-    #lab #preview-caption { width:max-content; max-width:calc(100% - 20px); text-align:center }
-    /* Shared Web Awesome host action skin, keeping the established 006 palette. */
-    #lab wa-button.shell-action::part(base) {
-      min-height:46px; padding:0 12px; border:0; border-radius:16px;
-      background:var(--pp-look-v226, var(--wa-color-surface-default)); color:var(--pp-look-v227, var(--wa-color-text-normal)); font:600 15px/1 system-ui,sans-serif;
-    }
-    #lab wa-button.shell-action[appearance=outlined]::part(base) {
-      height:46px; background:var(--pp-look-v154, var(--wa-color-surface-default)); color:var(--pp-look-v049, var(--wa-color-text-normal)); border-color:var(--pp-look-v155, var(--wa-color-surface-border));
-    }
-    #lab wa-button.shell-action[variant=brand]::part(base) { background:var(--pp-look-v228, var(--wa-color-brand-fill-loud)); color:var(--pp-look-v040, var(--wa-color-text-normal)) }
-    #lab wa-button.shell-action[appearance=plain]::part(base) {
-      background:transparent; color:var(--pp-look-v229, var(--wa-color-text-normal)); font-size:14px; min-height:44px;
-    }
-    #lab wa-button.shell-action[appearance=plain]:hover::part(base) { text-decoration:underline }
-    #lab wa-button.shell-action::part(base):focus-visible,
-    #lab wa-button.preview-handle::part(base):focus-visible { outline:3px solid var(--pp-look-v076, var(--wa-color-focus)); outline-offset:2px }
-    #lab wa-button.preview-handle::part(base) {
-      width:100%; height:100%; min-width:0; min-height:0; padding:0; border:0;
-      background:transparent; border-radius:inherit; box-shadow:none; touch-action:none;
-    }
-    #lab wa-button.preview-handle::part(base):not(:focus-visible) { outline:none }
-    /* Native chooser covers the caption; don't leave the illustration showing behind it. */
-    body:has(#cameraChoice[open]) #lab :is(.anatomy,#starter-cues) { visibility:hidden }
-    #lab #start-title, #lab #practice-card #gesture-intro-title {
-      color:var(--pp-look-v230, var(--wa-color-text-normal)); font:700 23px/1.15 system-ui,sans-serif; letter-spacing:-.75px; margin:10px 0 12px;
-    }
-    #lab #hud header { gap:8px; padding:0; margin:0; align-items:center }
-    #lab #hud #start::part(base), #lab #hud #settings::part(base) {
-      min-height:46px; padding:0 12px; border:0; border-radius:16px;
-      background:var(--pp-look-v226, var(--wa-color-surface-default)); color:var(--pp-look-v227, var(--wa-color-text-normal)); font:600 15px/1 system-ui,sans-serif;
-    }
-    #lab #hud #start { flex:1 }
-    #lab #hud #start::part(base) { background:var(--pp-look-v228, var(--wa-color-brand-fill-loud)); color:var(--pp-look-v040, var(--wa-color-text-normal)) }
-    #lab #hud #settings::part(base) { width:46px; padding:0 }
-    #lab #hud wa-icon { font-size:17px }
-    /* P2-R5: keep the one large camera action distinct from the two secondary options. */
-    #lab #hud .p2-actions #start { display:block; width:100%; min-width:0 }
-    #lab #hud .p2-actions #start::part(base) {
-      width:100%; min-height:62px; padding:10px 8px; font:700 16px/1.25 system-ui,sans-serif;
-      white-space:normal; letter-spacing:-.2px
-    }
-    #lab #hud .p2-actions #start::part(label) { white-space:normal; overflow-wrap:anywhere }
-    #lab #hud .p2-actions #start wa-icon { font-size:20px }
-    #lab #hud #p2-secondary {
-      display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap; margin:3px 0
-    }
-    #lab #hud:has(#startup:not([hidden])) #p2-secondary { display:none }
-    #lab #hud #p2-secondary :is(#settings,#camera-free) { display:inline-flex; background:transparent; max-width:100% }
-    #lab #hud #p2-secondary :is(#settings,#camera-free)::part(base) {
-      background:transparent; color:var(--pp-look-v229,var(--wa-color-text-normal));
-      min-height:44px; width:auto; padding:0 7px; font:600 14px/1.25 system-ui,sans-serif; white-space:normal
-    }
-    #lab #hud #p2-secondary #settings wa-icon { font-size:15px }
-    #lab #hud #p2-secondary :is(#settings,#camera-free):hover::part(base) { text-decoration:underline }
-    #lab #hud #start::part(base):focus-visible { outline:3px solid var(--pp-look-v076,var(--wa-color-focus)); outline-offset:2px }
-
-    #lab #start-note, #lab #startup-help { min-height:0; font:12px/1.35 system-ui,sans-serif; color:var(--pp-look-v231, var(--wa-color-text-normal)); margin:0 }
-    #lab #hud #start-error { margin-top:8px; color:var(--pp-look-v060, var(--wa-color-text-normal)); background:transparent }
-    #lab #hud #startup { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
-    #lab #hud:has(#startup:not([hidden])) :is(#camera-free,#start-title,#starter-cues) { display:none }
-    #lab #hud:has(#startup:not([hidden])) #start-note {
-      display:flex; align-items:center; justify-content:center; gap:9px; margin:18px 0 8px;
-      color:var(--pp-look-v217, var(--wa-color-text-normal)); font-size:17px; font-weight:650;
-    }
-    #lab #hud:has(#startup:not([hidden])) #start-note::before {
-      flex:none; box-sizing:border-box; width:19px; height:19px; margin:0; border:3px solid var(--pp-look-v232, var(--wa-color-surface-border));
-      border-top-color:var(--pp-look-v228, var(--wa-color-surface-border)); background:transparent; animation:startup-wait 1s linear infinite;
-    }
-    @media(prefers-reduced-motion:reduce) {
-      #lab #hud:has(#startup:not([hidden])) #start-note::before { animation:none }
-    }
-    #lab #gesture-intro #practice-card { width:min(var(--coach-width, 280px), calc(100% - 16px)); }
-    #lab #practice-card .practice-cue { gap:13px; margin:4px 0 20px }
-    #lab #practice-card #practice-symbol {
-      box-sizing:border-box; flex:none; width:92px; height:102px; padding:6px; border-radius:18px;
-    }
-    #lab #practice-card #gesture-intro-title { margin:4px 0 6px }
-    #lab #practice-card #practice-hint { font:inherit; color:inherit }
-    #lab #practice-card #practice-counter { font-size:13px; font-weight:650; color:var(--pp-look-v064, var(--wa-color-text-normal)) }
-    #lab #practice-card .practice-actions { gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 }
-    #lab #hud #startup-cancel, #lab #practice-card #gesture-stop {
-      margin-top:12px; width:100%;
-    }
-    @media (max-height:490px) {
-      #lab #hud { max-height:calc(100dvh - 12px); padding:10px }
-      #lab #hud .anatomy { max-height:clamp(70px,calc(100dvh - 250px),160px) }
-      #lab #start-title { font-size:20px; margin:6px 0 }
-      #lab #starter-cues { margin-top:5px }
-      #lab #starter-cues img { width:24px; height:26px }
-      #lab #hud:has(#startup:not([hidden])) .anatomy { max-height:calc(100dvh - 192px) }
-    }
-    @media (orientation:landscape) and (max-height:440px) {
-      #lab #gesture-intro #practice-card { padding:10px }
-      #lab #practice-card .practice-cue { gap:8px; margin:0 0 8px }
-      #lab #practice-card #practice-symbol { width:64px; height:72px; padding:4px }
-      #lab #practice-card #gesture-stop { margin-top:6px }
-    }
-    @media (max-height:360px) {
-      #lab #gesture-intro #practice-card { padding:9px }
-      #lab #practice-card .practice-cue { margin:0 0 10px }
-      #lab #practice-card #practice-symbol { width:76px; height:84px }
-      #lab #practice-card #camera-status { margin:0 auto 8px; padding:0 }
-      #lab #practice-card #gesture-stop { margin-top:8px }
-    }
-    #lab .pwa-info { margin:4px 0; font-size:.8rem; }
-    #lab .pwa-info a { color:inherit; display:inline-flex; min-width:44px; min-height:44px; align-items:center; justify-content:center; }
-    #lab .pwa-info { display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px; align-items:center; }
-    #lab #gesture-intro #practice-card .practice-actions { grid-template-columns:minmax(0,1fr); }
-    #lab #gesture-intro #practice-card #gesture-continue { width:100%; }
-    #lab #gesture-intro #practice-card #gesture-continue::part(base) { width:100%; }
-    @media (min-width:601px) and (min-height:441px) {
-      #lab #preview-caption { inset:calc(env(safe-area-inset-top) + 96px) auto auto 50%; translate:-50%; }
-    }
-    #lab #hud:has(#startup:not([hidden])) .pwa-info { display:none; }
-    #lab #hud #p4-boot { display:none; margin:0; color:var(--pp-look-v217,currentColor); font:600 12px/1.35 system-ui,sans-serif }
-    html[data-p4-boot] #lab #hud:has(#startup[hidden]) #p4-boot {
-      display:flex; align-items:center; justify-content:center; gap:8px;
-    }
-    html[data-p4-boot] #lab #hud:has(#startup[hidden]) #start-note { display:none }
-    #lab #hud #p4-boot::before {
-      content:""; display:inline-block; box-sizing:border-box; width:16px; height:16px; border-radius:50%;
-      border:2px solid currentColor; border-right-color:transparent; animation:startup-wait .9s linear infinite
-    }
-    @media(prefers-reduced-motion:reduce) { #lab #hud #p4-boot::before { animation:none } }
-    #lab :is(#start,#apply,#panel [data-do="Undo"])[disabled],
-    #lab :is(#start,#apply,#panel [data-do="Undo"])[disabled]::part(base) {
-      opacity:1!important; --wa-opacity-disabled:1; cursor:default
-    }
-    #lab :is(#start,#apply,#panel [data-do="Undo"])[disabled]::part(base) {
-      outline:1px dashed currentColor; outline-offset:-5px;
-    }
-    #lab #sheet #apply[disabled]::part(base), #lab #sheet #choices .range wa-button::part(base) {
-      background:var(--pp-look-v225, var(--wa-color-surface-default))!important;
-      color:var(--pp-look-v217,var(--wa-color-text-normal))!important;
-      border-color:var(--pp-look-v229,var(--wa-color-surface-border))!important;
-    }
-    #lab #anatomy-live:not([hidden]) { backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur)) }
-    #lab #hud:has(#startup:not([hidden])) .p2-actions { min-height:62px }
-    @media (orientation:landscape) and (max-height:440px) {
-      #lab #hud .anatomy { max-height:clamp(68px,calc(100dvh - 316px),140px) }
-      #lab #hud:has(#startup:not([hidden])) .anatomy { max-height:clamp(74px,calc(100dvh - 245px),168px) }
-      #lab #hud:has(#startup:not([hidden])) #start-note { margin:9px 0 4px; }
-      #lab #hud:has(#startup:not([hidden])) #startup-cancel { margin-top:5px }
-      #lab #hud #starter-cues img { width:22px; height:23px }
-      #lab #hud .pwa-info { margin:0 }
-    }
-    @media (min-height:640px) {
-      #lab #hud:has(#startup:not([hidden])) #starter-cues { display:flex; visibility:hidden; }
-      #lab #hud:has(#startup:not([hidden])) #start-title { display:block; visibility:hidden; }
-      #lab #hud:has(#startup:not([hidden])) #startup-cancel { margin-top:5px; }
-    }
-    @media (max-width:330px) {
-      #lab #hud,#lab #gesture-intro #practice-card { padding:11px }
-      #lab #starter-cues { gap:4px }
-      #lab #starter-cues img { width:24px }
-      #lab #start-title { font-size:21px }
-      #lab #practice-card #practice-symbol { width:76px; height:84px }
-    }
-    /* P5: one visual lesson. Keep the full picture and the primary action in view. */
-    #lab #hud .anatomy { background:var(--wa-color-surface-default); margin-inline:auto; display:grid; place-items:center; }
-    #lab #hud #opening-status { color:var(--pp-look-v217, var(--wa-color-text-normal)); padding:0 12px; font:500 14px/1.35 system-ui,sans-serif; }
-    #lab #hud #p5-sample:not([hidden]) { position:absolute; bottom:6px; right:6px; padding:4px 8px; border-radius:12px; color:var(--pp-look-v217,var(--wa-color-text-normal)); background:var(--wa-color-surface-default); font:600 11px/1.25 system-ui,sans-serif; }
-    #lab #hud #tutorial-v2[hidden], #lab #hud #opening-status[hidden] { display:none!important; }
-    @media (orientation:landscape) and (max-height:440px) and (min-width:655px) {
-      #lab #hud:not([hidden]) { width:min(96dvw,810px); max-width:none; display:grid; grid-template-columns:minmax(0,1.18fr) minmax(285px,1fr); column-gap:18px; align-content:center; padding:16px; }
-      #lab #hud > * { grid-column:2; }
-      #lab #hud .anatomy { grid-column:1; grid-row:1/10; align-self:center; width:100%; max-height:calc(100dvh - 96px)!important; }
-      #lab #hud #start-title { margin-top:0; }
-      #lab #hud .p2-actions { margin-top:8px; }
-    }
-  </style>
   <script type="module" src="vendor/webawesome/components/badge/badge.js"></script>
   <script type="module" src="vendor/webawesome/components/button/button.js"></script>
   <script type="module" src="vendor/webawesome/components/icon/icon.js"></script>
-  <style>
-    html[data-p4-boot] #lab #hud .p2-actions #start:not(:defined),
-    html[data-p4-boot] #lab #hud .p2-actions #start::part(base) {
-      display:flex;align-items:center;justify-content:center;background:#145ebb;color:white;
-      min-height:62px;font:700 16px/1.25 system-ui,sans-serif;border:0;border-radius:16px;
-    }
-    #lab #hud #preview-motion:not([hidden]) {
-      display:grid;place-items:center;position:absolute;bottom:0;right:0;
-      width:44px;height:44px;border:0;border-radius:15px;color:#174878;background:transparent;
-      cursor:pointer;font:700 15px/1 system-ui,sans-serif;pointer-events:auto;
-    }
-    #lab #hud #preview-motion:not([hidden]) { color:#fff; background:radial-gradient(circle,#263955 44%,transparent 47%); z-index:1 }
-    #lab #hud #preview-motion:hover { background:radial-gradient(circle,#006da8 44%,transparent 47%) }
-    #lab #hud #preview-motion:focus-visible { outline:2px solid white; outline-offset:-4px }
-    #lab #hud .anatomy { aspect-ratio:576/370 }
-    #lab #hud #tutorial-v2:not([hidden]), #lab #panel .gm-cover { background-position:center; background-repeat:no-repeat; background-size:contain }
-    #lab #panel .gm-cover { aspect-ratio:576/370; margin-inline:0 }
-    #lab #hud #preview-motion[hidden] { display:none!important }
-  </style>
-<style>
- #lab #hud #start,#lab #hud #camera-free { min-height:44px; align-items:center; justify-content:center }
- #lab #practice-remaining:not([hidden]) {display:block;width:100%;height:10px;margin:4px 0 12px;accent-color:#0072b2}
- #lab #practice-target:not([hidden]){position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:112px;height:92px;border:3px solid #0072b2;border-radius:26px;background:#f6fbffdb;color:#123a5a;box-shadow:0 6px 18px #123a5a24;font:700 21px system-ui;pointer-events:none}
- #lab #gesture-intro #practice-card {max-height:calc(100dvh - 16px);overflow:auto}
- #lab #practice-card .practice-actions {position:sticky;bottom:0}
-</style>
-<style>
-body.hand-board #lab #mini:not([hidden]){display:block!important}
-#media-open,#media-bar button{font:600 14px/1.25 system-ui;min-height:44px;cursor:pointer;border:1px solid #c9daeb;background:#f4f9ff;color:#155888;border-radius:13px;padding:6px 12px}
-#media-open:hover,#media-bar button:hover{background:#e1f1ff}
-#media-bar button:focus-visible,#media-open:focus-visible{outline:3px solid #1c75bd;outline-offset:2px}
-#media-bar[hidden],#media-error[hidden],#media-bar button[hidden],#media-open[hidden]{display:none!important}
-#media-bar{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:calc(100vw - 24px);flex-wrap:wrap;background:#fffffffa;color:#173451;border-radius:20px;padding:8px;box-sizing:border-box;box-shadow:0 3px 30px #17345128;border:1px solid #d4e1ee;font:500 14px/1.3 system-ui}
-#media-copy{padding:0 13px 0 8px;display:grid;text-align:left}
-#media-status{font-size:13px;color:#49627a;font-variant-numeric:tabular-nums}
-#media-bar #media-draw{background:#145e9a;color:white;border-color:#145e9a}
-#media-bar #media-stop{background:white;color:#923346}
-#media-bar button:disabled{opacity:.58;cursor:wait}
-body.file-mode :is(#dock,#mini,#camera-free-return,#startup-help,#startup-cancel,#fab-status,#arm-cue,#fab-note,#start-note){display:none!important}
-#media-error{margin:4px auto;color:#9c2936;max-width:35ch;font:600 14px/1.4 system-ui}
-@media(max-width:630px){
- #media-copy{display:flex;width:100%;align-items:center;justify-content:center;gap:9px}
- #media-bar{bottom:max(6px,env(safe-area-inset-bottom));gap:4px}
- #media-bar button{font-size:13px;padding:4px 9px}
- #media-open{min-height:44px;padding:4px 7px;font-size:13px}
-}
-</style>
-
-<style>
-#tutorial-v2,.gm-cover,#heart-play{position:relative;overflow:hidden;background:#fff;display:block}
-#tutorial-v2>iframe,.gm-cover>iframe,#heart-play>iframe{position:absolute;left:50%;top:50%;border:0;width:1280px!important;height:720px!important;min-width:1280px;min-height:720px;max-width:none!important;max-height:none!important;transform-origin:center;pointer-events:none}
-.gm-cover{width:100%;aspect-ratio:16/9;border-radius:14px}
-#gm-actions{display:flex;justify-content:center;gap:10px;align-items:center;margin-block:4px;flex-wrap:wrap;font:600 13px system-ui;color:#234367}
-#gm-actions button,#heart-skip,.gm-toggle{font:600 14px system-ui;min-height:40px;border:1px solid #b9d5ee;border-radius:12px;padding:7px 14px;background:#edf6ff;color:#145990;cursor:pointer}
-#gm-actions label{display:flex;align-items:center;min-height:36px;cursor:pointer}
-#gm-actions input{width:17px;height:17px;accent-color:#006db2}
-#heart-play:not([hidden]),body.gm-practicing>iframe#heart-board{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:white}
-body.gm-practicing>iframe#heart-board{opacity:.72}
-#heart-play[hidden],#heart-coach[hidden],#heart-complete[hidden],body.gm-practicing #hud,body.gm-stage :is(#lab,#hud,#media-bar,#touch-picture),body.gm-practicing #dock{display:none!important}
-#heart-coach,#heart-complete{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;gap:12px;align-items:center;padding:9px 12px 9px 17px;box-shadow:0 3px 24px #14325228;border-radius:18px;border:1px solid #d1e3f2;background:#fff;color:#163658;width:max-content;max-width:calc(100% - 30px);box-sizing:border-box;font:600 15px system-ui;pointer-events:none}
-#heart-skip{pointer-events:auto}
-#heart-step{display:block}
-#heart-coach small{font-size:11px;color:#426283;font-weight:500}
-body.gm-stage #app{display:block!important;opacity:1!important;visibility:visible!important}
-body.gm-stage #touch-view,body.gm-stage [data-touch-cursors]{visibility:visible!important}
-@media(max-height:680px){#gm-actions{gap:2px;margin:0}#gm-actions button,#gm-actions label{font-size:12px;min-height:34px}#lab #hud{max-height:calc(100dvh - 16px);overflow-y:auto}}
-</style>
-
-<style>
-#heart-coach:not([hidden]){left:auto;right:15px;top:82px;bottom:auto;transform:none;width:min(310px,calc(100vw - 30px));background:#fff;border:1px solid #d5e0ec;border-radius:21px;padding:12px;display:grid;box-shadow:0 8px 28px #142e531e;gap:10px;box-sizing:border-box;color:#152e43;font:500 15px/1.35 system-ui}
-#easy-guide{display:flex;align-items:center;gap:12px}
-#easy-example{display:block;flex:none;width:88px;height:88px;border-radius:15px;background:#101926;object-fit:contain}
-#heart-coach #easy-count{font-size:12px;color:#14655d;font-weight:650}
-#heart-coach #heart-step{font-size:20px;line-height:1.16;margin:5px 0}
-#easy-help{display:block;font-size:14px}
-#easy-actions{display:flex;gap:8px}
-#heart-coach #heart-skip,#heart-stop{pointer-events:auto;flex:1;font:600 14px/1 system-ui;min-height:44px;border:1px solid #cbd9e6;background:#f2f7fb;color:#165b93;cursor:pointer;border-radius:13px}
-#heart-stop{background:#fff;color:#863e43}
-#heart-stop[hidden]{display:none!important}
-@media(max-width:600px){#heart-coach:not([hidden]){top:60px;left:50%;right:auto;transform:translateX(-50%)}#easy-example{width:74px;height:74px}}
-@media(max-height:460px){#heart-coach:not([hidden]){top:auto;right:6px;bottom:6px;left:auto;transform:none;width:250px;padding:8px}#easy-example{width:58px;height:58px}#heart-coach #heart-step{font-size:16px}#easy-help{font-size:12px}}
-#easy-example[hidden]{display:none!important}
-</style>
-
-<style>
-body.gm-practicing:has(#heart-play:not([hidden])) #lab{display:none!important}
-body.gm-practicing #heart-play:not([hidden]){position:fixed!important;inset:0!important;z-index:2147483647!important;isolation:isolate;visibility:visible!important;opacity:1!important}
-body.gm-practicing #heart-coach:not([hidden]){position:fixed!important;z-index:2147483647!important;isolation:isolate}
-</style>
-<style>#tutorial-v2,.gm-cover{background:#101926!important;position:relative;overflow:hidden}</style><style>
-body #touch-picture[data-view="none"],html[data-hand-layer="cursor"] body #touch-view{display:none!important}
-html[data-zone-edit] #app{pointer-events:none!important}
-#lab #panel .zone-size{display:flex;grid-column:1/-1;background:#eaf4fe;color:#124e78;align-items:center;gap:8px;padding:2px 10px;border-radius:12px;min-height:48px;font:600 13px/1.2 system-ui}
-#lab #zone-size{min-width:50px;flex:1;width:80px;height:42px;accent-color:#006cab;touch-action:pan-y}
-#lab #panel .zone-options{display:grid;grid-column:1/-1;grid-template-columns:38% 1fr;align-items:center;gap:10px;background:#eaf4fe;border-radius:12px;padding:8px}
-#lab #panel .zone-options .zone-size{display:flex;grid-column:auto;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-width:0;padding:0}
-#lab #panel .zone-options #zone-size{width:100%;min-height:36px;flex:none;margin:0}
-#lab #zone-map{border-radius:6px;position:relative;width:100%;height:68px;cursor:move;touch-action:none;background:linear-gradient(to right,transparent 49%,#8da3bf 49% 51%,transparent 51%),linear-gradient(to bottom,transparent 49%,#8da3bf 49% 51%,transparent 51%),#d6e4f7;outline-offset:3px;overflow:hidden}
-#lab #zone-selection{position:absolute;box-sizing:border-box;border-radius:6px;border:2px solid #006db2;box-shadow:inset 0 0 0 1px white;background:#0072b233;display:grid;place-items:center;color:#003e6a}
-#lab #zone-selection:after{content:"+";font:600 18px/1 system-ui}
-</style><style>
-#tab-camera[hidden],#lab:has(#panel:not([hidden])) #tab-camera{display:none!important}
-#lab #tab-camera{position:fixed;z-index:10;top:calc(76px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:auto;display:grid;grid-template-columns:max-content 44px;gap:5px;align-items:center;padding:5px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#f6f9fd;color:#132941;border:1px solid #cbd8e5;border-radius:23px;box-shadow:0 6px 22px #08203b29;font:500 14px/1.36 system-ui,sans-serif}
-#lab #tab-camera button{box-sizing:border-box;min-width:44px;height:44px;cursor:pointer;touch-action:manipulation;border:none;border-radius:18px;background:#095ec7;color:white;padding:0 16px;font:600 15px/1 system-ui,sans-serif}
-#lab #tab-camera button:disabled{background:#55667c;cursor:default}
-#lab #tab-camera button:focus-visible{outline:3px solid #182e47;outline-offset:1px}
-#lab #tab-camera #tab-dismiss{font:500 24px/1 system-ui,sans-serif;padding:0;background:#e3eaf3;color:#162d47}
-#lab #tab-camera #tab-status{grid-column:1/-1;max-width:205px;padding:6px 6px 2px;text-align:center}
-@media(max-height:400px){#lab #tab-camera{top:calc(8px + env(safe-area-inset-top,0px))}}
-
-</style>
-<style>
-#lab #dock #pill #grip[data-hand]{position:relative;box-shadow:inset 0 0 0 2px #00735e;background:#d2faef;color:#07463d}
-#lab #dock #pill #grip[data-hand=hold]::before{content:"";pointer-events:none;position:absolute;z-index:2;left:8px;right:8px;bottom:4px;height:4px;border-radius:5px;background:#006a59;transform-origin:left;transform:scaleX(var(--hold-progress,0))}
-</style></head>
+</head>
 <body>
   <iframe id="app" title="Stock input tester"></iframe>
   <div id="pad" aria-hidden="true"></div>
@@ -553,13 +90,22 @@ html[data-zone-edit] #app{pointer-events:none!important}
     </section>
 
     <section id="hud" aria-label="Start hand control">
+      <div class="welcome-brand">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.2">
+          <path d="M6 26V14a9 9 0 1 1 9 9h-3V13a3 3 0 1 1 3 3"/>
+          <circle cx="26" cy="6" r="3.6" fill="#18a797" stroke="none"/>
+        </svg>
+        <span>Pose<span>Pointer</span></span>
+      </div>
       <div class="anatomy">
         <span id="opening-status" role="status" hidden></span>
         <div id="tutorial-v2" role="img" aria-label="Two ivory hands trace a heart together, then move apart to zoom."></div>
         <button id="preview-motion" aria-controls="tutorial-v2" type="button" aria-label="Pause example" hidden>Ⅱ</button>
       </div>
       
+      <div class="welcome-copy">
       <h1 id="start-title">Draw with your hands</h1>
+      <p id="start-error" role="alert" hidden></p>
       <header class="p2-actions">
         <wa-button id="start" variant="brand" type="button" aria-describedby="start-note"><wa-icon slot="start" name="play" library="system" aria-hidden="true"></wa-icon><span id="start-label">Start camera</span></wa-button>
       </header>
@@ -567,13 +113,15 @@ html[data-zone-edit] #app{pointer-events:none!important}
         <wa-button id="settings" class="shell-action" appearance="plain" type="button" aria-label="Settings" aria-controls="sheet" aria-expanded="false" disabled inert><wa-icon slot="start" name="gear" library="system" aria-hidden="true"></wa-icon>Settings</wa-button>
         <wa-button id="camera-free" class="shell-action" appearance="plain" type="button" disabled>Start without camera</wa-button>
       </div>
-      <p id="p4-boot" role="status">Loading</p>
+      <div class="welcome-meta">
+      <p id="p4-boot" role="status">Preparing the board…</p>
       <p id="start-note" role="status">On this device only</p>
-      <p class="pwa-info"><a href="./privacy.html">Privacy</a> · <a href="./credits.html" target="_blank" rel="noopener noreferrer">Credits</a> <span id="pwa-status" role="status"></span></p>
-      <p id="startup-help" hidden>Allow camera access when asked.</p>
-      <wa-button id="startup-cancel" class="shell-action" appearance="outlined" type="button" hidden>Camera off</wa-button>
-      <progress id="startup" aria-label="Camera and tracker startup" max="3" value="0" hidden></progress>
-      <p id="start-error" role="alert" hidden></p>
+      <p class="pwa-info"><a href="./privacy.html">Privacy</a> <a href="./credits.html" target="_blank" rel="noopener noreferrer">Credits</a> <span id="pwa-status" role="status"></span></p>
+      </div>
+      <p id="startup-help" role="status" aria-live="polite" aria-atomic="true" hidden>Preparing the board…</p>
+      <progress id="startup" aria-label="Startup progress" aria-describedby="startup-help" max="4" value="0" hidden></progress>
+      <button id="startup-cancel" class="shell-action" type="button" hidden>Cancel</button>
+      </div>
     </section>
     <wa-button id="camera-free-return" class="shell-action" type="button" hidden>Back to Start</wa-button>
     <section id="diagnostics" aria-label="Diagnostics" hidden>
@@ -611,9 +159,10 @@ html[data-zone-edit] #app{pointer-events:none!important}
   <script>
     {
       const hero = document.getElementById("start");
-      const note = document.getElementById("start-note");
       const bar = document.getElementById("startup");
       const root = document.documentElement;
+      const cancel = document.getElementById("startup-cancel");
+      const phase = document.getElementById("startup-help");
       let queueDeadline;
       const bootTimeout=setTimeout(()=>{
         if (root.dataset.p1Ready || root.dataset.p1Queued || !root.hasAttribute("data-p4-boot")) return;
@@ -621,7 +170,7 @@ html[data-zone-edit] #app{pointer-events:none!important}
         root.dataset.p1Expired="true";
         hero.disabled=true;
         document.getElementById("start-error").hidden=false;
-        document.getElementById("start-error").textContent="Tracking stalled.";
+        document.getElementById("start-error").textContent="The board could not load. Reload this page to try again.";
       },20000);
       document.addEventListener("click", event => {
         if (root.dataset.p1Ready || !event.isTrusted || event.button !== 0 || !event.composedPath().includes(hero)) return;
@@ -635,12 +184,26 @@ html[data-zone-edit] #app{pointer-events:none!important}
           bar.hidden = true;
           hero.disabled = true;
           document.getElementById("start-error").hidden = false;
-          document.getElementById("start-error").textContent = "Tracking stalled.";
+          document.getElementById("start-error").textContent = "The board could not load. Reload this page to try again.";
         }, 20000);
-        note.textContent = "Starting camera…";
-        bar.hidden = false;
+        bar.value = 0;
+        phase.textContent = "Preparing the board…";
+        phase.hidden = bar.hidden = cancel.hidden = false;
+        cancel.focus({preventScroll:true});
       }, true);
-      const invalidate = () => { clearTimeout(queueDeadline); delete root.dataset.p1Queued; };
+      const invalidate = () => {
+        clearTimeout(queueDeadline);
+        if (root.dataset.p1Queued && !root.dataset.p1Ready) {
+          delete root.dataset.p1Queued;
+          phase.hidden = bar.hidden = cancel.hidden = true;
+        }
+      };
+      // The host takes over cancellation only after it accepts the queued launch.
+      cancel.addEventListener("click",event=>{
+        if (!event.isTrusted || root.dataset.p1Ready || !root.dataset.p1Queued) return;
+        invalidate();
+        hero.focus({preventScroll:true});
+      });
       addEventListener("pagehide", invalidate);
       document.addEventListener("visibilitychange", () => { if (document.hidden) invalidate(); });
       import("./host.js").catch(() => import("./host.js?startupRetry=1")).catch(() => {
@@ -650,7 +213,7 @@ html[data-zone-edit] #app{pointer-events:none!important}
         bar.hidden = true;
         hero.disabled = true;
         document.getElementById("start-error").hidden = false;
-        document.getElementById("start-error").textContent = "Tracking stalled.";
+        document.getElementById("start-error").textContent = "The board could not load. Reload this page to try again.";
       });
     }
   </script>

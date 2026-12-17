@@ -47,7 +47,10 @@ function propertyControl(point) {
   const button=point.closest('button:enabled');
   if (button?.matches('.color-picker__button') &&
       button.closest('.selected-shape-actions,.color-picker-container,.color-picker-content--default')) return button;
-  if (!point.closest('.selected-shape-actions .buttonList')) return null;
+  // The phone drawer renders the same property fieldsets outside the
+  // desktop selection panel. Keep the radio and fill-button checks below.
+  if (!point.closest('.selected-shape-actions .buttonList') &&
+      !point.closest('section.App-mobile-menu > .panelColumn > fieldset > .buttonList')) return null;
   if (button) return button.matches('[data-testid="fill-hachure"],[data-testid="fill-cross-hatch"],[data-testid="fill-solid"]') ? button : null;
   const label=point.closest('label');
   const radio=label?.querySelector(':scope > input[type=radio]:enabled:not([aria-disabled=true])');

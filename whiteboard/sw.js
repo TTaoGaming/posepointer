@@ -3,13 +3,18 @@ const BASE = new URL(self.registration.scope);
 const workerDir = new URL('./', self.location.href);
 if (BASE.href !== workerDir.href) throw new Error('Unexpected PosePointer scope');
 const OWN = 'posepointer-static-v1::' + encodeURIComponent(BASE.href) + '::';
-const LIST_DIGEST = '89c3603e3d91d3b502da69af7ab8eb438c7a05760d258f44918f6b50d045c8a7';
-const CACHE = OWN + 'a28823abc3d9879218b2722b93819469be8a88a7c3ec6db4f2b34fd495d874b1';
+const LIST_DIGEST = 'e683171e90e19bc03e4462d734eaa8538a15753174b2adc0508abd93dda5b976';
+const CACHE = OWN + '371a40964c6b5e801a4ae46b9c05ae07534553bc500323405e775451f701e102';
 const OLD_HOST = 'f322ff65af1af1d51d1fbc0cf3fe7b6386f40443b914bfc6fa77c00ac391f9f8';
 const alias=new URL("index.html",BASE);
 const start = new URL('host.html', BASE);
 const validStatic = (url,expected,got)=>got===expected;
 const inventory = new URL('offline-assets.json', BASE);
+// Recheck the small, release-specific shell on use. Large model and editor
+// payloads keep the install-time digest check to avoid rehashing every frame.
+const critical = new Set(['host.html', 'index.html', 'host.js', 'lab.css',
+  'receiver-adapter.js', 'shell-look.json', 'pwa-register.js', 'offline-assets.json']
+  .map(name => new URL(name, BASE).href));
 let memo;
 const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2,'0')).join('');
 const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -37,9 +42,15 @@ function parse(raw) {
 async function inventoryFromCache() {
   if (!memo) {
     const c = await caches.open(CACHE);
-    const r = await c.match(inventory.href) || await read(inventory, LIST_DIGEST, AbortSignal.timeout(5000));
-    const b = await r.arrayBuffer();
-    if (await digest(b) !== LIST_DIGEST) throw new Error('Inventory digest differs');
+    const saved = await c.match(inventory.href);
+    let b = saved && saved.status === 200 ? await saved.arrayBuffer() : null;
+    if (!b || await digest(b) !== LIST_DIGEST) {
+      const fresh = await read(inventory, LIST_DIGEST, AbortSignal.timeout(5000));
+      if (saved) {
+        try { await c.put(inventory.href, fresh.clone()); } catch { /* Read-only cache. */ }
+      }
+      b = await fresh.arrayBuffer();
+    }
     memo = parse(new TextDecoder().decode(b));
   }
   return memo;
@@ -110,7 +121,7 @@ async function navigation(wanted, event) {
       const prior = await request(start, AbortSignal.timeout(1700));
       if (prior.status !== 200 || prior.url !== start.href || prior.redirected || prior.type === 'opaque') throw new Error('Start unavailable');
       const actual = await digest(await prior.clone().arrayBuffer());
-      if (validStatic(start, 'bff51bf036c197627697c3150942f91d4b9cce12e57cdc4aff8b6854b7732567', actual)) {
+      if (validStatic(start, '606673f471844df23552faf825bd5dd79418b58a644f46f59e8be402b48e6d7e', actual)) {
         const c = await caches.open(CACHE);
         // No host refresh into an uncommitted cache; recover using the verified static route.
         if (await c.match(inventory.href)) {
@@ -129,13 +140,26 @@ async function navigation(wanted, event) {
   }
   return verifiedStatic(wanted);
 }
+async function intact(response, expected) {
+  return !!response && response.status === 200 &&
+    await digest(await response.clone().arrayBuffer()) === expected;
+}
 async function verifiedStatic(url) {
   try {
     const map = await inventoryFromCache();
     const expected = url.href === inventory.href ? LIST_DIGEST : map.get(url.href);
     if (!expected) return fetch(url, {cache:'no-store', credentials:'omit', mode:'same-origin', redirect:'error'});
     const c = await caches.open(CACHE);
-    return await c.match(url.href) || await read(url, expected, AbortSignal.timeout(5000));
+    const cached = await c.match(url.href);
+    if (!critical.has(url.href)) return cached || await read(url, expected, AbortSignal.timeout(5000));
+    if (await intact(cached, expected)) return cached;
+    // Never mix a stale cached script with a newer shell. Only a network
+    // response matching this worker's original inventory may repair the entry.
+    const fresh = await read(url, expected, AbortSignal.timeout(5000));
+    if (await c.match(inventory.href)) {
+      try { await c.put(url.href, fresh.clone()); } catch { /* Online response still usable. */ }
+    }
+    return fresh;
   } catch {
     return new Response('Required PosePointer file is not available offline.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
   }
@@ -158,7 +182,7 @@ self.addEventListener('fetch', event => {
   if (nav && (url.pathname === BASE.pathname || url.pathname === start.pathname || url.pathname === alias.pathname)) {
     event.respondWith(navigation(start,event)); return;
   }
-  if (!publicPaths.has(url.pathname) || url.search || r.headers.has('Range')) return;
+  if ((!publicPaths.has(url.pathname) && url.href !== inventory.href) || url.search || r.headers.has('Range')) return;
   event.respondWith(verifiedStatic(url));
 });
 self.addEventListener('message', event => {
@@ -169,8 +193,14 @@ self.addEventListener('message', event => {
     let ready = false;
     try {
       const map = await inventoryFromCache();
-      const keys = new Set((await (await caches.open(CACHE)).keys()).map(k=>k.url));
+      const cache = await caches.open(CACHE);
+      const keys = new Set((await cache.keys()).map(k=>k.url));
       ready = keys.has(inventory.href) && [...map.keys()].every(k=>keys.has(k));
+      if (ready) {
+        const checked = await Promise.all([...critical].map(async key =>
+          intact(await cache.match(key), key === inventory.href ? LIST_DIGEST : map.get(key))));
+        ready = checked.every(Boolean);
+      }
     } catch {}
     event.source.postMessage({type:'posepointer-offline-status',ready});
   })());

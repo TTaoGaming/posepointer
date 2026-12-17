@@ -1,3 +1,16 @@
+/* Presentation. The host validates theme014 from shell-look.json.
+   First paint uses matching defaults while the offline pack is loading. */
+:root {
+  --pp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --pp-ink: var(--pp-look-v034, #142b43);
+  --pp-muted: var(--pp-look-v035, #4e6174);
+  --pp-action: var(--pp-look-v036, #0968d8);
+  --pp-mint: var(--pp-look-v232, #d1f6eb);
+  --pp-slate: var(--pp-look-v224, #344963);
+  --pp-glass: var(--pp-look-v026, rgba(255,255,255,.88));
+  --pp-shadow: 0 16px 48px rgba(28,56,85,.12), 0 2px 6px rgba(28,56,85,.06);
+}
+
 :root {
   color-scheme: dark;
   --panel: var(--pp-look-v001, var(--wa-color-surface-default));
@@ -121,32 +134,12 @@ button[data-dwell], wa-button[data-dwell]::part(base) { min-width: 72px; min-hei
 }
 @media (min-width: 1700px) { #arm-cue { font-size: clamp(.75rem, 1.46vw, 1.75rem); } }
 #arm-cue[data-armed="true"] { color: var(--good); }
-#gesture-intro { position: absolute; inset: 0; pointer-events: none; }
-#gesture-intro #practice-card { position: absolute; inset: var(--coach-y, 8px) auto auto var(--coach-x, 8px);
-  pointer-events: auto; overscroll-behavior: contain; }
 #app[inert] { opacity: 0; }
-#gesture-intro > div { width: min(100%, 1120px); text-align: center; }
-#gesture-intro-title{ width: fit-content; margin-inline: auto; padding: 4px 10px;
-  background: var(--panel); border-radius: 10px; }
-#gesture-intro-title { font-size: clamp(1.5rem, 4vw, 3rem); line-height: 1.1; }
-
-
-
-
-
-
-@media (max-width: 540px) {  }
-#hud, #sheet, #diagnostics {
+#sheet, #diagnostics {
   position: absolute; pointer-events: auto; box-sizing: border-box;
   width: min(620px, calc(100% - 20px)); padding: 12px; background: var(--panel);
   border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 var(--pp-look-v022, 0px) var(--pp-look-v023, 0px) var(--pp-look-v024, var(--wa-color-shadow));
 }
-#hud { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;
-  width: min(580px, calc(100% - 32px)); font-size: clamp(1rem, 1.46vw, 1.75rem); }
-#hud header { justify-content: center; }
-#hud header > :first-child { flex: 0 1 auto; }
-
-#start-error { margin-top: 10px; color: var(--warning); font-size: max(1rem, .85em); }
 #sheet, #diagnostics { top: 50%; left: 50%; transform: translate(-50%, -50%);
   max-height: calc(100% - 20px); overflow: auto; }
 #camera-status { font-size: .85rem; font-variant-numeric: tabular-nums; }
@@ -225,8 +218,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--good); outl
   --wa-color-brand-on-loud: var(--pp-look-v040, var(--wa-color-surface-default));
 }
 #lab { font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
-.glass, #hud, #sheet, #diagnostics, #fab-menu::part(dialog),
-#gesture-intro-title, #binding-notice, #fab-note {
+.glass, #sheet, #diagnostics, #fab-menu::part(dialog),
+#binding-notice, #fab-note {
   background: var(--glass-fill);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--pp-look-v041, 100%));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--pp-look-v041, 100%));
@@ -235,9 +228,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--good); outl
   color: var(--ink);
 }
 /* The pill */
-
-
-
 
 .pill-grip { width: 12px; height: 18px; pointer-events: none; }
 .pill-divider { width: 1px; align-self: stretch; margin: 10px 4px; background: var(--glass-hairline); }
@@ -250,8 +240,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--good); outl
 .pill-seat svg { width: 26px; height: 26px; fill: currentColor; }
 .pill-seat:hover { background: var(--accent-soft); }
 .pill-seat[aria-expanded="true"], .pill-seat:active { background: var(--accent); color: var(--pp-look-v040, var(--wa-color-text-normal)); }
-
-
 
 #sound-toggle[aria-pressed="false"] { color: var(--ink-2); }
 #mirror-toggle[data-view="none"] { color: var(--ink-2); }
@@ -269,11 +257,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--good); outl
 #arm-cue { font-size: .8rem; color: var(--ink-2); }
 #arm-cue[data-armed="true"] { color: var(--accent); }
 /* Start card, settings panel, lesson */
-#hud, #sheet, #diagnostics { border-radius: var(--glass-radius); padding: 16px; }
-#hud { width: min(560px, calc(100% - 32px)); }
+#sheet, #diagnostics { border-radius: var(--glass-radius); padding: 16px; }
 
-
-#hud wa-button::part(base), #sheet wa-button::part(base), #fab-menu wa-button::part(base) { border-radius: 999px; }
+#sheet wa-button::part(base), #fab-menu wa-button::part(base) { border-radius: 999px; }
 wa-button[variant="brand"]::part(base) { background: var(--accent); color: var(--pp-look-v040, var(--wa-color-text-normal)); border-color: transparent; }
 wa-button[appearance="outlined"]::part(base) { color: var(--ink); border-color: var(--glass-hairline); background: var(--pp-look-v043, var(--wa-color-surface-default)); }
 #sheet header, #sheet footer { background: transparent; }
@@ -281,8 +267,6 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 .choice::part(base) { border-radius: 16px; }
 .choice[aria-pressed="true"]::part(base) { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 var(--pp-look-v014, 0px) var(--accent); }
 .choice[aria-pressed="true"]::part(label)::before { content: "✓ "; color: var(--accent); font-weight: 700; }
-#gesture-intro { background: var(--pp-look-v044, var(--wa-color-surface-default)); }
-#gesture-intro-title { border-radius: 18px; }
 
 #preview-label::part(base) { background: var(--glass-fill); color: var(--ink-2); border: 1px solid var(--glass-hairline);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
@@ -309,74 +293,12 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
   #sheet-size { display: none; }
 }
 
-/* R6k welcome and practice geometry, scoped to the live host controls. */
-#lab:has(#hud:not([hidden])) {
-  background: radial-gradient(ellipse at 36% 12%, var(--pp-look-v045, var(--wa-color-surface-default)), var(--pp-look-v046, var(--wa-color-surface-default)));
-  pointer-events: auto;
-}
-#hud {
-  width: min(512px, calc(100% - 28px)); max-height: calc(100dvh - 28px);
-  overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column;
-  padding: clamp(14px, 4.3vw, 24px); border-radius: 32px; gap: 10px;
-  background: linear-gradient(160deg, var(--pp-look-v047, var(--wa-color-surface-default)), var(--pp-look-v048, var(--wa-color-surface-default))); color: var(--pp-look-v049, var(--wa-color-text-normal));
-  box-shadow: 0 var(--pp-look-v050, 0px) var(--pp-look-v051, 0px) var(--pp-look-v052, var(--wa-color-shadow)), 0 var(--pp-look-v022, 0px) var(--pp-look-v053, 0px) var(--pp-look-v054, var(--wa-color-shadow));
-}
-#hud > * { flex-shrink: 0; }
-#hud .anatomy {
-  position: relative; overflow: hidden; display: grid; place-items: center; color: var(--pp-look-v011, var(--wa-color-text-normal));
-  width: 100%; height: auto; aspect-ratio: 3/2; max-height: 43dvh; pointer-events: none;
-  background: var(--pp-look-v055, var(--wa-color-surface-default)); border-radius: 21px;
-}
-#hud .anatomy picture { display: contents; }
-#opening-art { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; }
-#opening-status:not([hidden]) + picture img { visibility: hidden; }
-#start-title { font-size: clamp(23px, 6.5vw, 30px); margin: 8px 0 0; letter-spacing: -.04em; line-height: 1.22; }
-#hud header { display: flex; justify-content: center; gap: 8px; }
-#hud #start { min-width: 0; flex: 1; }
-#hud #start::part(base), #hud button, #hud #settings::part(base) {
-  box-sizing: border-box; min-height: 51px; border-radius: 16px; font: 650 17px/1.3 system-ui, sans-serif;
-  background: var(--pp-look-v056, var(--wa-color-surface-default)); color: var(--pp-look-v011, var(--wa-color-text-normal)); border: 1px solid var(--pp-look-v057, var(--wa-color-surface-border)); cursor: pointer; justify-content: center;
-}
-#hud #start::part(base) { width: 100%; }
-#hud #settings::part(base) { width: 51px; padding: 0; }
-#hud #camera-free, #hud #settings::part(base), #practice-card #gesture-continue { color: var(--pp-look-v058, var(--wa-color-text-normal)); background: var(--pp-look-v059, var(--wa-color-surface-default)); border-color: transparent; }
-#hud #startup-cancel, #practice-card #gesture-stop { color: var(--pp-look-v060, var(--wa-color-text-normal)); background: var(--pp-look-v040, var(--wa-color-surface-default)); border: 1px solid var(--pp-look-v061, var(--wa-color-surface-border)); }
-#hud button:disabled { opacity: var(--pp-look-v062, 1); cursor: default; }
-#start-note { min-height: 18px; margin: 1px 0; font-size: 13px; color: var(--pp-look-v063, var(--wa-color-text-normal)); line-height: 1.35; }
-#start-error { margin: 0; color: var(--pp-look-v060, var(--wa-color-text-normal)); font-size: 15px; overflow-wrap: anywhere; }
-#startup { width: 100%; height: 8px; accent-color: var(--pp-look-v064, var(--wa-color-text-normal)); }
-#hud:has(#startup:not([hidden])) #start-note::before {
-  content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--pp-look-v065, var(--wa-color-surface-border));
-  border-top-color: var(--pp-look-v064, var(--wa-color-surface-border)); animation: startup-wait 1s linear infinite; vertical-align: -2px; margin-right: 7px;
-}
-@keyframes startup-wait { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) {
-  #hud:has(#startup:not([hidden])) #start-note::before { animation: none; background: var(--pp-look-v064, var(--wa-color-surface-default)); }
-}
 #camera-free-return {
   position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; translate: -50%;
   pointer-events: auto; min-height: 48px; padding: 8px 16px; background: var(--pp-look-v040, var(--wa-color-surface-default)); color: var(--pp-look-v058, var(--wa-color-text-normal));
   border: 1px solid var(--pp-look-v066, var(--wa-color-surface-border)); border-radius: 16px; font: 650 16px/1.3 system-ui, sans-serif; cursor: pointer;
 }
-#lab #gesture-intro #practice-card {
-  width: min(var(--coach-width, 280px), calc(100% - 16px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box;
-  padding: 19px 19px 17px; border-radius: 27px; box-shadow: 0 var(--pp-look-v023, 0px) var(--pp-look-v068, 0px) var(--pp-look-v069, var(--wa-color-shadow)), 0 var(--pp-look-v032, 0px) var(--pp-look-v022, 0px) var(--pp-look-v070, var(--wa-color-shadow));
-  background: linear-gradient(136deg, var(--pp-look-v071, var(--wa-color-surface-default)), var(--pp-look-v072, var(--wa-color-surface-default))); color: var(--pp-look-v049, var(--wa-color-text-normal));
-}
-#practice-card .practice-cue { display: flex; align-items: center; gap: 15px; margin: 0; min-height: 84px; }
-#practice-card [role=status] { line-height: 1.25; text-align: left; flex: 1; }
-#practice-symbol { display: grid; place-items: center; background: radial-gradient(ellipse at 35% 30%, var(--pp-look-v073, var(--wa-color-surface-default)), var(--pp-look-v074, var(--wa-color-surface-default)));
-  width: 82px; height: 92px; border-radius: 19px; overflow: hidden; }
-#practice-symbol img { display: block; width: 100%; height: 100%; object-fit: contain; }
-#practice-card #gesture-intro-title { font-size: 26px; letter-spacing: -.035em; font-weight: 680; margin: 0 0 5px;
-  background: none; color: inherit; padding: 0; border: 0; box-shadow: none; }
-#practice-hint { font-size: 15px; color: var(--pp-look-v075, var(--wa-color-text-normal)); }
-#practice-counter { font-size: 13px; letter-spacing: .01em; font-weight: 650; color: var(--pp-look-v064, var(--wa-color-text-normal)); display: block; }
-#practice-card .practice-actions { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 0 0; gap: 10px; }
-#practice-card button { font: 650 16px/1.3 system-ui, sans-serif; min-height: 48px; text-decoration: none; border-radius: 15px;
-  white-space: nowrap; background: var(--pp-look-v056, var(--wa-color-surface-default)); color: var(--pp-look-v040, var(--wa-color-text-normal)); border: none; cursor: pointer; }
-#practice-card #gesture-stop { margin-top: 10px; width: 100%; }
-#lab :is(#hud, #practice-card) button:focus-visible, #camera-free-return:focus-visible { outline: 3px solid var(--pp-look-v076, var(--wa-color-focus)); outline-offset: 2px; }
+#camera-free-return:focus-visible { outline: 3px solid var(--pp-look-v076, var(--wa-color-focus)); outline-offset: 2px; }
 #cameraChoice[open] {
   box-sizing: border-box; width: min(408px, calc(100vw - 32px)); max-height: calc(100dvh - 36px);
   display: flex; flex-direction: column; gap: 14px; margin: auto; padding: 24px;
@@ -394,23 +316,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #cameraChoice button:focus { outline: 3px solid var(--pp-look-v088, var(--wa-color-focus)); outline-offset: 3px; }
 #cameraChoice button:hover { filter: brightness(.95); }
 #cameraChoice button:active { filter: brightness(.88); }
-@media (max-height: 540px) {
-  #hud .anatomy { max-height: 31dvh; }
-  #start-title { font-size: 20px; margin: 7px 0 0; }
-  #hud #start::part(base), #hud button, #hud #settings::part(base) { min-height: 44px; }
-  #hud { gap: 6px; padding: 10px; }
-}
-
-/* 038-P1: retain the existing glass recipe; only layer and control geometry change. */
-#lab #gesture-intro { background: transparent; pointer-events:none; }
-#lab #gesture-intro #practice-card { pointer-events:none; }
-#lab #gesture-intro #gesture-continue { pointer-events:auto; }
-#lab #gesture-intro :is(#gesture-next,#gesture-stop)[hidden] { display:none !important; }
-#lab #gesture-intro .practice-actions { grid-template-columns:1fr; }
-#lab #hud #camera-free[hidden], body.hand-board #lab #mini { display:none !important; }
-#lab #hud:has(#startup:not([hidden])) header { display:flex; }
-#lab #hud:has(#startup:not([hidden])) #settings, body.welcome #lab #hud #settings { display:none; }
-#lab #hud:has(#startup:not([hidden])) #start { display:block; }
+body.hand-board #lab #mini { display:none !important; }
 
 /* A30 live camera layer. Keep the muted inline video mounted before its first frame. */
 #app { z-index: 1; }
@@ -437,7 +343,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
   color:var(--pm-ink); background:var(--pm-bg);
   padding:var(--pm-pad); border:1px solid #ffffffb8; border-radius:25px;
   box-shadow:0 18px 56px #0b223838,0 2px 8px #0b22381c;
-  font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  font:500 15px/1.3 var(--pp-font,system-ui,sans-serif);
   overflow-x:hidden; overscroll-behavior:contain; scroll-padding-block:65px 9px;
 }
 #lab #panel[data-polished].ink{
@@ -447,7 +353,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #lab #panel[data-polished][data-tight]{--pm-unit:46px; --pm-pad:7px; --pm-gap:6px}
 #lab #panel[data-polished] header{
   display:flex; align-items:center; flex-wrap:nowrap; gap:6px; margin:0;
-  position:sticky; top:calc(-1 * var(--pm-pad)); padding:5px 0 10px;
+  position:sticky; top:0; padding:5px 0 10px;
   background:var(--pm-bg); z-index:4; border:0; backdrop-filter:none;
 }
 #lab #panel[data-polished] header #heading{
@@ -479,17 +385,18 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #lab #panel[data-polished] wa-button::part(base),
 #lab #panel[data-polished] .grid wa-button::part(base) {
   width:100%; height:auto; flex:auto; display:flex; align-items:center; justify-content:flex-start;
-  gap:9px; border:1px solid var(--pm-line); box-sizing:border-box;background:var(--pm-tile);
+  gap:8px; border:1px solid var(--pm-line); box-sizing:border-box;background:var(--pm-tile);
   color:var(--pm-ink); border-radius:inherit; font:inherit; padding:9px 12px;min-width:0;
-  min-height:var(--pm-unit); box-shadow:0 1px 2px #16354808;
+  min-height:var(--pm-unit); box-shadow:var(--pm-elevation,none);
   text-align:left; white-space:normal; overflow:visible;
 }
 #lab #panel[data-polished] wa-button::part(label){display:block;flex:1;min-width:0; padding:0; text-align:left; white-space:normal}
-#lab #panel[data-polished] wa-button::part(start){margin:0}
+#lab #panel[data-polished] wa-button::part(start){margin:0;padding:0;flex:none}
+#lab #panel[data-polished] wa-button:not(:has([slot=end]))::part(end){display:none}
 #lab #panel[data-polished] wa-icon[slot=start]{flex:none; margin:0;font-size:17px}
 #lab #panel[data-polished] .grid wa-button:not(.p7-swatch) wa-icon{color:var(--pm-glyph)}
 #lab #panel[data-polished] wa-button>span{display:block;min-width:0;text-align:left;line-height:1.2}
-#lab #panel[data-polished] wa-button b{display:block;color:inherit;font-family:inherit;font-size:15px;line-height:1.17;font-weight:600;letter-spacing:-.15px;overflow-wrap:normal}
+#lab #panel[data-polished] wa-button b{display:block;color:inherit;font-family:inherit;font-size:15px;line-height:1.17;font-weight:600;letter-spacing:-.12px;overflow-wrap:anywhere}
 #lab #panel[data-polished] wa-button small{display:block;margin:2px 0 0;color:var(--pm-sub);font-size:12.5px;line-height:1.2;font-weight:500}
 #lab #panel[data-polished] header wa-button{flex:none;border-radius:14px}
 #lab #panel[data-polished] header wa-button::part(base){background:var(--pm-muted);border:none;min-height:44px;min-width:44px;justify-content:center;padding:0 11px;gap:4px}
@@ -503,7 +410,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
   border:solid var(--pm-sub); border-width:0 2px 2px 0;pointer-events:none
 }
 #lab #panel[data-polished] .grid wa-button:is([data-next],[aria-pressed=true])::part(base){padding-right:30px}
-#lab #panel[data-polished] .grid wa-button[aria-pressed=true]::part(base){background:#344860;color:white;border-color:#344860;box-shadow:none}
+#lab #panel[data-polished] .grid wa-button[aria-pressed=true]::part(base){background:var(--pp-slate,#344963);color:white;border-color:var(--pp-slate,#344963);box-shadow:none}
 #lab #panel[data-polished] .grid wa-button[aria-pressed=true]>span::after{
   transform:translateY(-60%) rotate(45deg); border-color:white; width:6px;height:12px; border-width:0 2.5px 2.5px 0
 }
@@ -519,12 +426,12 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #lab #panel[data-polished] .grid wa-button:not([disabled]):is(:hover,[data-hand])::part(base),
 #lab #panel[data-polished] header wa-button:not([disabled]):is(:hover,[data-hand])::part(base),
 #lab #dock #pill #menu[data-hand]::part(base){
-  background:#d2faef; color:#07463d; border-color:#00735e; box-shadow:inset 0 0 0 2px #00735e
+  background:var(--pp-mint,#d1f6eb); color:#07463d; border-color:#00735e; box-shadow:inset 0 0 0 1px #087760
 }
 #lab #panel[data-polished] .grid wa-button:not([disabled]):is(:hover,[data-hand]) small,
 #lab #panel[data-polished] .grid wa-button:not([disabled]):not(.p7-swatch):is(:hover,[data-hand]) wa-icon{color:#175d53}
 #lab #panel[data-polished] .grid wa-button:not([disabled]):is(:hover,[data-hand])>span::after{border-color:#075e4e}
-#lab #panel[data-polished] wa-button:focus-within::part(base){outline:3px solid #116ce0;outline-offset:-1px}
+#lab #panel[data-polished] wa-button:focus-within::part(base){outline:2px solid var(--pp-action,#0968d8);outline-offset:1px}
 #lab #panel[data-polished] wa-button[data-hand=hold]::before,
 #lab #dock #pill #menu[data-hand=hold]::before{
   content:""; pointer-events:none;position:absolute;z-index:2;left:10px;right:10px;bottom:4px;
@@ -550,7 +457,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 }
 @media(hover:none){
   #lab #panel[data-polished] .grid wa-button:not([disabled]):hover:not([data-hand]):not([aria-pressed=true])::part(base){background:var(--pm-tile);color:var(--pm-ink);border-color:var(--pm-line);box-shadow:none}
-  #lab #panel[data-polished] .grid wa-button:not([disabled]):hover:not([data-hand])[aria-pressed=true]::part(base){background:#344860;color:#fff;border-color:#344860;box-shadow:none}
+  #lab #panel[data-polished] .grid wa-button:not([disabled]):hover:not([data-hand])[aria-pressed=true]::part(base){background:var(--pp-slate,#344963);color:#fff;border-color:var(--pp-slate,#344963);box-shadow:none}
   #lab #panel[data-polished] .grid wa-button:hover:not([data-hand])[aria-pressed=true]>span::after{border-color:#fff}
   #lab #panel[data-polished] .grid wa-button:hover:not([data-hand])[aria-pressed=true] small,
   #lab #panel[data-polished] .grid wa-button:hover:not([data-hand])[aria-pressed=true]:not(.p7-swatch) wa-icon{color:#edf5ff}
@@ -590,7 +497,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
   background:none;color:var(--pm-ink);padding:6px 2px;justify-content:center;
 }
 #lab #panel[data-polished] .menu-presets wa-button[aria-pressed=true]::part(base){
-  background:#344860;color:#fff;box-shadow:0 2px 5px #0b22381f;
+  background:var(--pp-slate,#344963);color:#fff;box-shadow:0 2px 5px #0b22381f;
 }
 #lab #panel[data-polished] .menu-presets wa-button b,
 #lab #panel[data-polished] #menu-credits b{text-align:center;line-height:1.2;font-size:14px}
@@ -598,12 +505,12 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #lab #panel[data-polished] #menu-credits::part(base){color:var(--pm-glyph)}
 #lab #panel[data-polished] .menu-presets wa-button[data-hand]::part(base),
 #lab #panel[data-polished] #menu-credits[data-hand]::part(base){
- background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e;
+ background:var(--pp-mint,#d1f6eb);color:#07463d;box-shadow:inset 0 0 0 1px #087760;
 }
 @media (hover:hover){
  #lab #panel[data-polished] .menu-presets wa-button:hover::part(base),
  #lab #panel[data-polished] #menu-credits:hover::part(base){
-  background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e;
+  background:var(--pp-mint,#d1f6eb);color:#07463d;box-shadow:inset 0 0 0 1px #087760;
  }
 }
 #lab #panel[data-polished] .frame-actions{grid-column:1/-1}
@@ -739,7 +646,7 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
 #lab #panel[data-polished] header #menu-camera{margin-left:auto;flex:0 0 auto;width:auto}
 #lab #panel[data-polished] header #menu-camera::part(base){
   width:auto;min-width:92px;justify-content:center;padding-inline:8px;
-  background:#fff0ee;color:#8e2520;border:1px solid #eac3bf
+  background:var(--pm-tile);color:var(--pm-ink);border:1px solid var(--pm-line)
 }
 #lab #panel[data-polished] header #menu-camera:is(:hover,[data-hand])::part(base){
   background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e
@@ -778,55 +685,9 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
  #lab #panel[data-polished] header{padding-block:1px 5px}
 }
 
-
-#heart-coach #easy-actions{
- display:grid;grid-template-columns:minmax(0,1.5fr) minmax(46px,.68fr) minmax(0,1fr);gap:6px
-}
-#heart-coach #easy-actions button{
- position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
- min-height:48px;min-width:44px;border-radius:12px;padding:5px;line-height:1.12;
- font:600 13px/1.16 system-ui;pointer-events:auto;cursor:pointer;touch-action:manipulation
-}
-#heart-coach #easy-actions button[hidden],#heart-coach #heart-pref-note[hidden]{display:none}
-#heart-coach #heart-never{
- gap:5px;text-align:left;background:white;border:1px solid #94adbe;color:#153853
-}
-#heart-never::before{content:"";box-sizing:border-box;flex:0 0 17px;height:17px;border-radius:5px;border:1.5px solid currentColor;display:grid;place-items:center;font:bold 14px/1 system-ui}
-#heart-coach #heart-never[aria-checked=true]{background:#165b54;color:white;border-color:#165b54}
-#heart-never[aria-checked=true]::before{content:"✓" / ""}
-#heart-coach #easy-actions button[data-hand]{background:#d2faef;color:#07463d;box-shadow:inset 0 0 0 2px #00735e}
-#heart-coach #easy-actions button[data-hand=hold]::after{content:"";position:absolute;left:7px;right:7px;bottom:2px;height:3px;background:#006a59;transform:scaleX(var(--hold-progress,0));transform-origin:left;border-radius:4px}
-#heart-coach #easy-actions button:focus-visible{outline:3px solid #116ce0;outline-offset:1px}
-#heart-coach #heart-pref-note{font-size:13px;color:#75400a}
-@media(max-height:460px){
- body #heart-coach:not([hidden]){width:min(292px,calc(100vw - 12px))}
-}
-@media(max-height:260px){
- body #heart-coach:not([hidden]){max-height:calc(100dvh - 12px);overflow:auto;pointer-events:auto}
- #heart-coach #easy-actions{position:sticky;bottom:0;background:#fff}
-}
-
-#heart-coach #easy-actions button>span{min-width:0;white-space:normal;line-height:1.15;overflow-wrap:normal;text-wrap:balance;pointer-events:none}
-#heart-coach #easy-actions #heart-never>span{text-align:left}
-#heart-coach #easy-actions #heart-stop>span{text-align:center}
-
-
-/* One board menu. Keep its toolbar at the same origin through paging and capture changes. */
-body.hand-board #lab #panel[data-polished] {
- transform:translateX(-50%)!important;box-sizing:border-box;
- font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
- border-radius:24px;box-shadow:0 14px 42px #12213c24,0 2px 6px #14213a12;
- scrollbar-width:none
-}
-body.hand-board #lab #panel[data-polished]:not(.ink){
- --pm-bg:#f3f5fa;--pm-ink:#18202c;--pm-sub:#4b5667;--pm-glyph:#42536e;
- --pm-tile:#ffffffeb;--pm-line:#1b36500f;--pm-muted:#e8edf4;
- background:#f3f5faef!important;border:1px solid #d5dbe6;
- backdrop-filter:blur(22px) saturate(140%)
-}
 #lab #panel[data-polished] header{
  display:grid;grid-template-columns:minmax(44px,1fr) 44px 116px 44px;
- gap:5px;align-items:center;padding:2px 0 9px;background:var(--pm-bg)
+ gap:5px;align-items:center;padding:calc(var(--pm-pad) + 2px) 0 9px;background:var(--pm-bg);top:0!important;margin-top:0!important
 }
 #lab #panel[data-polished] header:has(#menu-camera)::before{display:none}
 #lab #panel[data-polished] header #heading{grid-area:2/1/3/-1;font-weight:650}
@@ -838,12 +699,12 @@ body.hand-board #lab #panel[data-polished]:not(.ink){
 #lab #panel[data-polished] header wa-button[data-do=Close]::part(label){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #lab #panel[data-polished] header wa-button[data-do]::part(base){padding:0;justify-content:center;min-height:44px;height:44px;gap:4px;border-radius:22px}
 #lab #panel[data-polished] header #menu-camera[data-state]{grid-area:1/3/2/4;width:100%;margin:0}
-#lab #panel[data-polished] header #menu-camera[data-state]::part(base){width:100%;min-width:0;padding:0 4px;gap:7px}
+#lab #panel[data-polished] header #menu-camera[data-state]::part(base){width:100%;min-width:0;padding:0 3px;gap:4px}
 #lab #panel[data-polished] header #menu-camera:not([data-hand])::part(base){
  background:var(--pm-tile);color:var(--pm-ink);border-color:var(--pm-line)
 }
 #lab #panel[data-polished] header #menu-camera:is([data-state=off],[data-state=retry])::part(base){
- background:#075dcc;color:white;border-color:transparent
+ background:var(--pp-action,#0968d8);color:white;border-color:transparent
 }
 #lab #panel[data-polished] header #menu-camera wa-icon{display:inline-flex;color:inherit;font-size:18px}
 #lab #panel[data-polished]:not(.ink) header #menu-camera[data-state=on] wa-icon{color:#11744f}
@@ -875,7 +736,7 @@ body.hand-board #lab #panel[data-polished]:not(.ink){
 }
 
 #lab #panel[data-polished] header wa-button[data-do=Close]:not([data-hand])::part(base){background:var(--pm-muted);color:var(--pm-ink);border-color:transparent}
-#lab #panel[data-polished] header #menu-camera[data-state]::part(base){gap:4px;padding-inline:3px}
+
 #lab #panel[data-polished] header #menu-camera[data-state] b{font-weight:600;letter-spacing:-.3px;font-size:13px}
 #lab #panel[data-polished] header #menu-camera[data-state] wa-icon{font-size:16px}
 #lab #panel[data-polished] header wa-button[data-do]:focus-within::part(base){outline:2px solid #176ad2;outline-offset:1px}
@@ -891,12 +752,7 @@ body.hand-board #lab #panel[data-polished]:not(.ink){
 #lab #panel[data-polished][data-page=View] > .grid > wa-button:last-child:nth-child(odd){grid-column:auto}
 #lab #panel[data-polished][data-page=View] > .grid > .visual-choices + wa-button:nth-last-child(3){grid-column:1/-1}
 
-/* Own the top padding inside the sticky header so scrolling cannot consume it. */
-body.hand-board #lab #panel[data-polished]{padding-top:0!important;overflow-anchor:none}
-#lab #panel[data-polished] header{top:0!important;margin-top:0!important;padding-top:calc(var(--pm-pad) + 2px)}
-
-
-/* R9 optical treatment for the existing single-action board toolbar.
+/* Shared grip and Menu artwork.
    Grip retains its label, tab stop, capture target and drag handlers.
    MIT License
 
@@ -921,9 +777,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
  */
 body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] {
-  --r9-blue:linear-gradient(#0874ff,#0060e6);
-  --r9-grip:#465972;
-  --r9-line:#becad8;
+  --r9-blue:var(--pp-action);
+  --r9-grip:var(--pp-muted,#4e6174);
+  --r9-line:#b2c1d1;
   --pill-target:46px;
   --pill-width:116px;
   gap:9px;
@@ -932,13 +788,6 @@ body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] {
   padding-bottom:7px;
 }
 body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not([data-note]){padding-top:7px}
-body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not(.ink){
-  border:1px solid #ffffffed;
-  background:linear-gradient(150deg,#ffffffed,#f2f7ffcf 64%,#fafdffe3);
-  box-shadow:0 0 0 1px #26467017,0 3px 6px #152d4e12,0 10px 22px -6px #102c572b,inset 0 1px 1px #fff,inset 0 -1px 2px #37547516;
-  -webkit-backdrop-filter:blur(18px) saturate(150%);
-  backdrop-filter:blur(18px) saturate(150%);
-}
 body.hand-board #lab #dock #pill[data-grip-style].ink{--r9-grip:#dfe9f5;--r9-line:#718295}
 body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip{
   position:relative;box-sizing:border-box;width:44px;height:46px;min-width:44px;
@@ -981,6 +830,7 @@ body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu{
 body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu::part(base){
   width:100%;flex-direction:row;justify-content:center;align-items:center;
   border:none;gap:0;color:white;background:var(--r9-blue);
+  background:linear-gradient(color-mix(in srgb,var(--pp-action),white 5%),var(--pp-action));
   box-shadow:inset 0 1px 1px #ffffff66,inset 0 0 0 1px #003da224,0 2px 5px #0054c426;
   transition:none;transform:none
 }
@@ -991,7 +841,7 @@ body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu wa-icon{
   mask:url("data:image/svg+xml;base64,PHN2ZyBjbGFzcz0icHAtYmFycyIgYXJpYS1oaWRkZW49InRydWUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDQ0OCA1MTIiPjwhLS0hIEZvbnQgQXdlc29tZSBGcmVlIDcuMy4xIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlL2ZyZWUgKEljb25zOiBDQyBCWSA0LjAsIEZvbnRzOiBTSUwgT0ZMIDEuMSwgQ29kZTogTUlUIExpY2Vuc2UpIENvcHlyaWdodCAyMDI2IEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMCA5NkMwIDc4LjMgMTQuMyA2NCAzMiA2NGwzODQgMGMxNy43IDAgMzIgMTQuMyAzMiAzMnMtMTQuMyAzMi0zMiAzMkwzMiAxMjhDMTQuMyAxMjggMCAxMTMuNyAwIDk2ek0wIDI1NmMwLTE3LjcgMTQuMy0zMiAzMi0zMmwzODQgMGMxNy43IDAgMzIgMTQuMyAzMiAzMnMtMTQuMyAzMi0zMiAzMkwzMiAyODhjLTE3LjcgMC0zMi0xNC4zLTMyLTMyek00NDggNDE2YzAgMTcuNy0xNC4zIDMyLTMyIDMyTDMyIDQ0OGMtMTcuNyAwLTMyLTE0LjMtMzItMzJzMTQuMy0zMiAzMi0zMmwzODQgMGMxNy43IDAgMzIgMTQuMyAzMiAzMnoiLz48L3N2Zz4=") center/contain no-repeat
 }
 body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu[data-hand]::part(base){
-  color:#054b42;background:#c6f9e9;box-shadow:none
+  color:#054b42;background:var(--pp-mint,#d1f6eb);box-shadow:inset 0 0 0 1.5px #087760
 }
 /* Keep Menu's aria-label, hit area and handlers in every display mode. */
 body.hand-board #lab #dock #pill[data-grip-style][data-hotbar][data-menu-display=icon-label] #menu::part(label){margin-inline-start:5px}
@@ -1031,7 +881,7 @@ body.hand-board #lab #dock #pill[data-hotbar][data-grip-style=top]:not([data-sin
 body.hand-board #lab #dock #pill[data-hotbar][data-grip-style=top]:not([data-single],[data-vertical]) #grip{
   grid-column:1/-1;
 }
-body.hand-board #lab #dock #pill[data-hotbar]:not([data-single]) #grip::after{right:2px}
+body.hand-board #lab #dock #pill[data-hotbar]:not([data-single],[data-vertical]) #grip::after{right:2px}
 body.hand-board #lab #dock #pill[data-hotbar]:not([data-single]) wa-button[data-action]:not(#menu){
   width:90px;height:56px;font:600 13px/1.1 system-ui,sans-serif;
   color:#253a55;border-radius:21px;
@@ -1039,17 +889,17 @@ body.hand-board #lab #dock #pill[data-hotbar]:not([data-single]) wa-button[data-
 body.hand-board #lab #dock #pill[data-hotbar].ink wa-button[data-action]:not(#menu){color:white}
 body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)::part(base){
   display:flex;align-items:center;justify-content:center;gap:3px;
-  background:#7088a012;border:none;padding:0;border-radius:inherit;
+  background:transparent;border:none;padding:0;border-radius:inherit;color:inherit;
 }
 body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)::part(end){display:none}
 body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu) wa-icon[slot=start]{
   font-size:19px;width:19px;height:19px;min-width:0;
 }
 body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)[aria-pressed=true]::part(base){
-  background:#ddeaff;color:#084da6;
+  background:var(--pp-slate,#344963);color:white;
 }
 body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu,[disabled]):is(:hover,[data-hand])::part(base){
-  background:#c6f9e9;color:#054b42;
+  background:var(--pp-mint,#d1f6eb);color:#054b42;box-shadow:inset 0 0 0 1.5px #087760;
 }
 body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action][disabled]{opacity:.58}
 body.hand-board #lab #dock #pill[data-hotbar][data-keyboard] wa-button[data-action]:focus-within::part(base){
@@ -1125,54 +975,627 @@ body[data-practice-target=close] #lab #panel header [data-do=Close]{
 body[data-practice-target=close] #lab #panel[data-polished] header [data-do=Close]:not([data-hand])::part(base){
   color:#fff;background:#075dc9
 }
-body.gm-practicing #heart-coach:not([hidden]){
-  width:min(352px,calc(100vw - 24px));padding:14px;gap:14px;
-  border:1px solid #d5dbe6;border-radius:24px;background:#f6f8fcf7;
-  box-shadow:0 12px 34px #12213c24,0 2px 6px #14213a12;
-  color:#18202c;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif
-}
-body.gm-practicing #heart-coach #easy-count{
-  display:inline-block;color:#07549f;font-size:12px;line-height:18px;
-  font-weight:650;font-variant-numeric:tabular-nums
-}
-body.gm-practicing #easy-guide{min-height:110px;gap:14px}
-body.gm-practicing #heart-coach #heart-step{margin:3px 0 5px;letter-spacing:-.4px}
-body.gm-practicing #heart-coach #easy-help{color:#34465d;line-height:1.35;text-wrap:pretty}
-body.gm-practicing #heart-coach #easy-actions button:not([data-hand]):not([aria-checked=true]){
-  background:white;border-color:#d5dbe6;color:#253c56
-}
-body.gm-practicing #heart-coach #easy-actions #heart-skip:not([data-hand]){color:#075bbd}
-body.gm-practicing #heart-coach #easy-actions #heart-stop:not([data-hand]){color:#982535}
 /* Keep the directions and the live target apart on narrow or low screens. */
 @media(max-width:1199px){
-  body.gm-toolbar-practice #heart-coach:not([hidden]){
-    top:max(12px,env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%)
-  }
   body.gm-toolbar-practice #lab #dock #panel[data-polished]{
     top:max(var(--panel-y),calc(234px + env(safe-area-inset-top)))!important;
     max-height:min(var(--panel-h),calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))!important
   }
 }
 @media(max-width:600px) and (min-height:760px){
-  body.gm-practicing #heart-coach:not([hidden]){top:max(60px,env(safe-area-inset-top))}
   body.gm-toolbar-practice #lab #dock #panel[data-polished]{
     top:max(var(--panel-y),280px)!important;
     max-height:min(var(--panel-h),calc(100dvh - 296px - env(safe-area-inset-bottom)))!important
   }
 }
-@media(max-height:520px),(max-width:359px){
-  body.gm-practicing #heart-coach:not([hidden]){padding:9px;gap:8px;border-radius:18px}
-  body.gm-practicing #easy-guide{min-height:80px;gap:10px}
-  body.gm-practicing #easy-example{width:58px;height:58px}
-  body.gm-practicing #heart-coach #heart-step{font-size:17px}
-  body.gm-practicing #heart-coach #easy-help{font-size:13px}
-}
 @media(min-width:640px) and (max-height:520px){
-  body.gm-toolbar-practice #heart-coach:not([hidden]){
-    width:min(330px,46vw);left:max(12px,env(safe-area-inset-left));right:auto;transform:none
-  }
   body.gm-toolbar-practice #lab #dock #panel[data-polished]{
     top:var(--panel-y)!important;left:auto!important;right:max(12px,env(safe-area-inset-right));
     transform:none!important;max-width:46vw;max-height:var(--panel-h)!important
+  }
+}
+
+/* Shell geometry and display modes */
+/* The custom element may upgrade after its children have painted. */
+#fab-menu:not(:defined), html:not([data-p1-ready]) #lab > :not(#hud) { display:none!important }
+
+#lab #dock:not([hidden]) { display:contents; transform:none; pointer-events:none }
+#lab #dock #legacy-actions { display:none!important }
+#lab #panel, #lab #shade { pointer-events:auto }
+#lab #pill #grip { --wa-color-fill-normal: var(--pp-look-gripSurface, var(--wa-color-neutral-fill-normal)) }
+#lab #pill #grip, #lab #mini { touch-action:none }
+
+#lab #dock #pill {
+  display:flex; width:max-content; height:max-content; max-width:none; flex-wrap:nowrap;
+  pointer-events:auto; align-items:center; justify-content:center
+}
+#lab #dock #pill[data-vertical] { flex-direction:column }
+#lab #dock #pill > * { flex:none }
+
+#lab #dock #pill > wa-button {
+  --wa-form-control-height:var(--pill-target);
+  --wa-form-control-padding-inline:0;
+  width:var(--pill-width); height:var(--pill-target); min-width:0; padding:0;
+  margin:0; border:0; background:transparent; box-shadow:none; color:inherit;
+  font:600 var(--pill-label)/1.05 system-ui,sans-serif; border-radius:var(--pill-icon)
+}
+#lab #dock #pill wa-button::part(base) {
+  box-sizing:border-box; min-width:0; min-height:0; padding:0; height:100%;
+  flex-direction:column; background:transparent; color:inherit;
+  border-radius:inherit; font:inherit; white-space:normal; text-wrap:balance
+}
+#lab #dock #pill wa-icon[slot=start] {
+  margin-inline:0; font-size:var(--pill-icon); pointer-events:none
+}
+#lab #dock #pill wa-button::part(label) { display:flex; max-width:100%; text-align:center }
+#lab #dock #pill wa-button > span, #lab #panel wa-button > span { pointer-events:none }
+#lab #dock wa-button::part(label)::before { content:none }
+#lab #dock #pill wa-button[variant=brand]::part(base) { background:var(--blue); color:var(--wa-color-brand-on-loud) }
+#lab #dock #pill wa-button:is(:hover,:focus-visible):not(#pill-camera)::part(base),
+#lab #dock #pill wa-button[aria-pressed=true]:not(#pill-camera)::part(base) { background:var(--mint); color:var(--teal) }
+#lab #dock #pill:not([data-keyboard]) :is(#menu,#pill-camera)::part(base) { outline:none; box-shadow:none }
+#lab #dock #pill[data-keyboard] :is(#menu,#pill-camera):focus-within::part(base) { outline:2px solid var(--teal); outline-offset:2px }
+#lab #dock #pill wa-button[disabled]::part(base) { opacity:var(--pp-look-v127, 1); cursor:default }
+#lab #dock #pill [hidden] { display:none!important }
+#lab #pill-state {
+  color:inherit; font-size:var(--pill-state); font-weight:600; text-align:center;
+  max-width:calc(var(--pill-status-width) / 2); line-height:1.1; pointer-events:none
+}
+#lab #pill[data-note]:not([data-vertical]) {
+  padding-top:var(--pill-note); min-width:var(--pill-status-width)
+}
+#lab #pill[data-note]:not([data-vertical]) #pill-state {
+  position:absolute; top:0; left:0; right:0; max-width:none; line-height:var(--pill-note)
+}
+#lab { --placement-top:env(safe-area-inset-top,0px); --placement-right:env(safe-area-inset-right,0px);
+  --placement-bottom:env(safe-area-inset-bottom,0px); --placement-left:env(safe-area-inset-left,0px) }
+#lab #placement-notice[hidden], #lab:has(#panel:not([hidden])) #placement-notice { display:none }
+#lab #placement-notice { position:fixed; left:50%; top:50%; transform:translateX(-50%);
+  z-index:16; width:max-content; max-width:calc(100% - 24px); margin:0;
+  font:550 13px/1.35 var(--pp-font); color:var(--pp-ink); background:var(--pp-glass);
+  box-shadow:var(--pp-shadow); border-radius:16px; padding:8px 12px;
+  text-align:center; pointer-events:none; overflow-wrap:anywhere }
+#lab #pill-notice {
+  position:fixed; z-index:16; top:0; left:50%; transform:translateX(-50%); margin:0;
+  width:max-content; max-width:100%; font:inherit; pointer-events:none;
+  background:var(--selected); color:var(--text); text-align:center
+}
+/* Inert normally hides the app behind Start. During transport the
+   destination must stay visible without taking pointer or key input. */
+body:has(#dock[data-carrying]) #app[inert] { opacity:1; visibility:visible; pointer-events:none }
+#lab #carry-shield[hidden] { display:none!important }
+#lab #carry-shield:not([hidden]) {
+  position:fixed; inset:0; z-index:20; pointer-events:auto; touch-action:none;
+  cursor:grabbing; overscroll-behavior:none
+}
+#lab #carry-hint {
+  position:absolute; display:flex; align-items:center; gap:var(--wa-space-s); color:var(--teal);
+  border-radius:var(--wa-border-radius-pill); padding:var(--wa-space-2xs) var(--wa-space-xs) var(--wa-space-2xs) var(--wa-space-m);
+  font-size:var(--wa-font-size-s); font-weight:600; white-space:nowrap
+}
+#lab #carry-cancel::part(base) {
+  min-height:var(--menu-target); min-width:0; border-radius:var(--wa-border-radius-pill)
+}
+#lab #dock[data-carrying] #pill {
+  outline:2px solid var(--teal); box-shadow:0 var(--wa-space-xs) var(--wa-space-l) var(--pp-look-v211, var(--wa-color-shadow));
+  pointer-events:none
+}
+#lab #resume-access { position:fixed; z-index:16; pointer-events:auto }
+#lab #resume-access::part(base) { min-height:var(--resume-target); padding-inline:var(--resume-inset) }
+#cameraChoice { pointer-events:auto }
+#cameraChoice wa-button { display:block; flex:none; width:100%; border-radius:var(--wa-border-radius-l) }
+#cameraChoice wa-button::part(base) {
+  min-height:var(--wa-form-control-height-l); height:auto; box-sizing:border-box;
+  padding:var(--wa-space-m); white-space:normal; font:inherit; border-radius:inherit
+}
+#cameraChoice wa-button[variant=brand]::part(base) { background:var(--blue); color:var(--wa-color-brand-on-loud) }
+body.hand-board.interactions-paused #app { pointer-events:none }
+#lab #mini:not([hidden]) { display:block!important; background:transparent;
+  pointer-events:auto; z-index:3; border:1px solid var(--pp-look-v212, var(--wa-color-surface-border)) }
+#lab #panel { z-index:12; overflow-y:auto }
+#lab #panel header {
+  position:sticky; top:-10px; background:inherit; z-index:1;
+  -webkit-backdrop-filter:blur(var(--pp-look-headerBlur, var(--wa-space-s))); backdrop-filter:blur(var(--pp-look-headerBlur, var(--wa-space-s)))
+}
+#lab #panel wa-button { min-width:0; border-radius:var(--wa-border-radius-l) }
+#lab #panel wa-button::part(base) {
+  box-sizing:border-box; min-width:0; width:100%; min-height:var(--menu-target);
+  height:100%; border-radius:inherit; white-space:normal; overflow-wrap:anywhere; padding:var(--wa-space-xs);
+  font:inherit; line-height:1.16
+}
+#lab #panel header wa-button { flex:none; font-size:var(--wa-font-size-s) }
+#lab #panel header wa-button[hidden] { display:none }
+#lab #panel header #heading { margin-inline-start:var(--wa-space-xs); min-width:0; overflow-wrap:anywhere }
+#lab #panel header wa-button::part(base) { min-width:var(--menu-target) }
+/* P7 follow-on: compact, physical-sized menu controls in the same glass panel. */
+#lab #panel wa-button { min-width:var(--menu-target); min-height:var(--menu-target); }
+#lab #panel wa-button::part(base) { min-width:var(--menu-target); min-height:var(--menu-target); }
+#lab #panel wa-icon[slot=start] { pointer-events:none; }
+#lab #panel header { display:flex; flex-wrap:wrap; gap:var(--wa-space-2xs); align-items:center; }
+#lab #panel header h1 { flex:1 1 70px; }
+#lab #panel .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)); }
+#lab #panel .reset-actions { margin-block-start:var(--wa-space-s); }
+#lab #panel .p7-swatch wa-icon { color:var(--p7-swatch); }
+#lab #panel .p7-color-value::before {
+  content:""; display:inline-block; width:1em; height:1em; margin-inline-end:var(--wa-space-2xs);
+  border:var(--hair); border-radius:50%; background:var(--p7-swatch);
+}
+#lab #panel .p7-trailer { position:relative; margin:var(--wa-space-s) 0 0; }
+#lab #panel .p7-trailer[data-tutorial-placeholder] figcaption {
+  position:absolute; inset:auto 6px 6px auto; padding:4px 8px; border-radius:12px;
+  color:var(--pp-look-v217,var(--wa-color-text-normal)); background:var(--wa-color-surface-default);
+  font:600 11px/1.25 system-ui,sans-serif; pointer-events:none;
+}
+#lab #panel .p7-trailer img:not([hidden]) { display:block; width:100%; height:auto; object-fit:contain; }
+#lab #panel .grid wa-button::part(base) { border:var(--hair); background:transparent; color:inherit }
+#lab #panel .grid wa-button[aria-pressed=true]::part(base) {
+  background:var(--selected); color:var(--check); box-shadow:inset 0 0 0 var(--pp-look-v014, 0px) var(--teal)
+}
+#lab #panel .grid wa-button:not([disabled]):hover::part(base) { background:var(--mint); color:var(--teal) }
+#lab #panel .reset-actions { margin-top:var(--wa-space-xs) }
+#lab #panel[data-tight] { padding:5px }
+#lab #panel[data-tight] header { margin:0; top:-5px }
+#lab #panel[data-tight] .grid { gap:3px }
+#lab #panel[data-tight] .grid b { font-size:13px }
+#lab #panel[data-tight] small { margin:0; font-size:11px }
+#lab #panel[hidden], #lab #shade[hidden], #lab #mini[hidden] { display:none!important }
+#lab :is(#dock,#cameraChoice) [data-dwell]::after {
+  opacity:0; background:conic-gradient(var(--teal) calc((1 - var(--dwell-fill, 0)) * 360deg),transparent 0)
+}
+#lab :is(#dock,#cameraChoice) [data-dwell][style*="--dwell-fill"]::after { opacity:1 }
+#lab [hidden]:is(#preview-label, #anatomy-live, wa-button) { display:none!important }
+#lab #preview-caption { width:max-content; max-width:calc(100% - 20px); text-align:center }
+/* Shared Web Awesome host action skin, keeping the established 006 palette. */
+#lab wa-button.shell-action::part(base) {
+  min-height:46px; padding:0 12px; border:0; border-radius:16px;
+  background:var(--pp-look-v226, var(--wa-color-surface-default)); color:var(--pp-look-v227, var(--wa-color-text-normal)); font:600 15px/1 system-ui,sans-serif;
+}
+#lab wa-button.shell-action[appearance=outlined]::part(base) {
+  height:46px; background:var(--pp-look-v154, var(--wa-color-surface-default)); color:var(--pp-look-v049, var(--wa-color-text-normal)); border-color:var(--pp-look-v155, var(--wa-color-surface-border));
+}
+#lab wa-button.shell-action[variant=brand]::part(base) { background:var(--pp-look-v228, var(--wa-color-brand-fill-loud)); color:var(--pp-look-v040, var(--wa-color-text-normal)) }
+#lab wa-button.shell-action[appearance=plain]::part(base) {
+  background:transparent; color:var(--pp-look-v229, var(--wa-color-text-normal)); font-size:14px; min-height:44px;
+}
+#lab wa-button.shell-action[appearance=plain]:hover::part(base) { text-decoration:underline }
+#lab wa-button.shell-action::part(base):focus-visible,
+#lab wa-button.preview-handle::part(base):focus-visible { outline:3px solid var(--pp-look-v076, var(--wa-color-focus)); outline-offset:2px }
+#lab wa-button.preview-handle::part(base) {
+  width:100%; height:100%; min-width:0; min-height:0; padding:0; border:0;
+  background:transparent; border-radius:inherit; box-shadow:none; touch-action:none;
+}
+#lab wa-button.preview-handle::part(base):not(:focus-visible) { outline:none }
+@media (min-width:601px) and (min-height:441px) {
+  #lab #preview-caption { inset:calc(env(safe-area-inset-top) + 96px) auto auto 50%; translate:-50%; }
+}
+#lab :is(#apply)[disabled],
+#lab :is(#apply)[disabled]::part(base) {
+  opacity:1!important; --wa-opacity-disabled:1; cursor:default
+}
+#lab :is(#apply)[disabled]::part(base) {
+  outline:1px dashed currentColor; outline-offset:-5px;
+}
+#lab #sheet #apply[disabled]::part(base), #lab #sheet #choices .range wa-button::part(base) {
+  background:var(--pp-look-v225, var(--wa-color-surface-default))!important;
+  color:var(--pp-look-v217,var(--wa-color-text-normal))!important;
+  border-color:var(--pp-look-v229,var(--wa-color-surface-border))!important;
+}
+#lab #anatomy-live:not([hidden]) { backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur)) }
+
+/* Menu preview */
+#lab #panel .gm-cover { background-position:center; background-repeat:no-repeat; background-size:contain }
+#lab #panel .gm-cover { aspect-ratio:576/370; margin-inline:0 }
+
+/* Media controls */
+body.hand-board #lab #mini:not([hidden]){display:block!important}
+#media-open,#media-bar button{font:600 14px/1.25 system-ui;min-height:44px;cursor:pointer;border:1px solid #c9daeb;background:#f4f9ff;color:#155888;border-radius:13px;padding:6px 12px}
+#media-open:hover,#media-bar button:hover{background:#e1f1ff}
+#media-bar button:focus-visible,#media-open:focus-visible{outline:3px solid #1c75bd;outline-offset:2px}
+#media-bar[hidden],#media-error[hidden],#media-bar button[hidden],#media-open[hidden]{display:none!important}
+#media-bar{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:calc(100vw - 24px);flex-wrap:wrap;background:#fffffffa;color:#173451;border-radius:20px;padding:8px;box-sizing:border-box;box-shadow:0 3px 30px #17345128;border:1px solid #d4e1ee;font:500 14px/1.3 system-ui}
+#media-copy{padding:0 13px 0 8px;display:grid;text-align:left}
+#media-status{font-size:13px;color:#49627a;font-variant-numeric:tabular-nums}
+#media-bar #media-draw{background:#145e9a;color:white;border-color:#145e9a}
+#media-bar #media-stop{background:white;color:#923346}
+#media-bar button:disabled{opacity:.58;cursor:wait}
+body.file-mode :is(#dock,#mini,#camera-free-return,#startup-help,#startup-cancel,#fab-status,#arm-cue,#fab-note,#start-note){display:none!important}
+#media-error{margin:4px auto;color:#9c2936;max-width:35ch;font:600 14px/1.4 system-ui}
+@media(max-width:630px){
+ #media-copy{display:flex;width:100%;align-items:center;justify-content:center;gap:9px}
+ #media-bar{bottom:max(6px,env(safe-area-inset-bottom));gap:4px}
+ #media-bar button{font-size:13px;padding:4px 9px}
+ #media-open{min-height:44px;padding:4px 7px;font-size:13px}
+}
+
+/* Practice board */
+.gm-cover,#heart-play{position:relative;overflow:hidden;background:#fff;display:block}
+.gm-cover>iframe,#heart-play>iframe{position:absolute;left:50%;top:50%;border:0;width:1280px!important;height:720px!important;min-width:1280px;min-height:720px;max-width:none!important;max-height:none!important;transform-origin:center;pointer-events:none}
+.gm-cover{width:100%;aspect-ratio:16/9;border-radius:14px}
+#gm-actions{display:flex;justify-content:center;gap:10px;align-items:center;margin-block:4px;flex-wrap:wrap;font:600 13px system-ui;color:#234367}
+#gm-actions button,.gm-toggle{font:600 14px system-ui;min-height:40px;border:1px solid #b9d5ee;border-radius:12px;padding:7px 14px;background:#edf6ff;color:#145990;cursor:pointer}
+#gm-actions label{display:flex;align-items:center;min-height:36px;cursor:pointer}
+#gm-actions input{width:17px;height:17px;accent-color:#006db2}
+#heart-play:not([hidden]),body.gm-practicing>iframe#heart-board{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:white}
+body.gm-practicing>iframe#heart-board{opacity:.72}
+#heart-play[hidden],#heart-coach[hidden],#heart-complete[hidden],body.gm-practicing #hud,body.gm-stage :is(#lab,#hud,#media-bar,#touch-picture),body.gm-practicing #dock{display:none!important}
+body.gm-stage #app{display:block!important;opacity:1!important;visibility:visible!important}
+body.gm-stage #touch-view,body.gm-stage [data-touch-cursors]{visibility:visible!important}
+@media(max-height:680px){#gm-actions{gap:2px;margin:0}#gm-actions button,#gm-actions label{font-size:12px;min-height:34px}}
+
+/* Practice controls */
+body.gm-practicing:has(#heart-play:not([hidden])) #lab{display:none!important}
+body.gm-practicing #heart-play:not([hidden]){position:fixed!important;inset:0!important;z-index:2147483647!important;isolation:isolate;visibility:visible!important;opacity:1!important}
+
+/* Opening image */
+.gm-cover{background-color:#101926;position:relative;overflow:hidden}
+
+/* Hand and camera views */
+body #touch-picture[data-view="none"],html[data-hand-layer="cursor"] body #touch-view{display:none!important}
+html[data-zone-edit] #app{pointer-events:none!important}
+#lab #panel .zone-size{display:flex;grid-column:1/-1;background:#eaf4fe;color:#124e78;align-items:center;gap:8px;padding:2px 10px;border-radius:12px;min-height:48px;font:600 13px/1.2 system-ui}
+#lab #zone-size{min-width:50px;flex:1;width:80px;height:42px;accent-color:#006cab;touch-action:pan-y}
+#lab #panel .zone-options{display:grid;grid-column:1/-1;grid-template-columns:38% 1fr;align-items:center;gap:10px;background:#eaf4fe;border-radius:12px;padding:8px}
+#lab #panel .zone-options .zone-size{display:flex;grid-column:auto;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-width:0;padding:0}
+#lab #panel .zone-options #zone-size{width:100%;min-height:36px;flex:none;margin:0}
+#lab #zone-map{border-radius:6px;position:relative;width:100%;height:68px;cursor:move;touch-action:none;background:linear-gradient(to right,transparent 49%,#8da3bf 49% 51%,transparent 51%),linear-gradient(to bottom,transparent 49%,#8da3bf 49% 51%,transparent 51%),#d6e4f7;outline-offset:3px;overflow:hidden}
+#lab #zone-selection{position:absolute;box-sizing:border-box;border-radius:6px;border:2px solid #006db2;box-shadow:inset 0 0 0 1px white;background:#0072b233;display:grid;place-items:center;color:#003e6a}
+#lab #zone-selection:after{content:"+";font:600 18px/1 system-ui}
+
+/* Resume camera */
+#tab-camera[hidden],#lab:has(#panel:not([hidden])) #tab-camera{display:none!important}
+#lab #tab-camera{position:fixed;z-index:10;top:calc(76px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:auto;display:grid;grid-template-columns:max-content 44px;gap:5px;align-items:center;padding:5px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#f6f9fd;color:#132941;border:1px solid #cbd8e5;border-radius:23px;box-shadow:0 6px 22px #08203b29;font:500 14px/1.36 system-ui,sans-serif}
+#lab #tab-camera button{box-sizing:border-box;min-width:44px;height:44px;cursor:pointer;touch-action:manipulation;border:none;border-radius:18px;background:#095ec7;color:white;padding:0 16px;font:600 15px/1 system-ui,sans-serif}
+#lab #tab-camera button:disabled{background:#55667c;cursor:default}
+#lab #tab-camera button:focus-visible{outline:3px solid #182e47;outline-offset:1px}
+#lab #tab-camera #tab-dismiss{font:500 24px/1 system-ui,sans-serif;padding:0;background:#e3eaf3;color:#162d47}
+#lab #tab-camera #tab-status{grid-column:1/-1;max-width:205px;padding:6px 6px 2px;text-align:center}
+@media(max-height:400px){#lab #tab-camera{top:calc(8px + env(safe-area-inset-top,0px))}}
+
+/* Dwell on the drag grip */
+#lab #dock #pill #grip[data-hand]{position:relative;box-shadow:inset 0 0 0 2px #00735e;background:#d2faef;color:#07463d}
+#lab #dock #pill #grip[data-hand=hold]::before{content:"";pointer-events:none;position:absolute;z-index:2;left:8px;right:8px;bottom:4px;height:4px;border-radius:5px;background:#006a59;transform-origin:left;transform:scaleX(var(--hold-progress,0))}
+
+/* Welcome and practice share the presentation palette. */
+body:not(.gm-practicing) #lab:has(#hud:not([hidden])){
+  background:radial-gradient(ellipse at 10% 8%,#daf5ee,transparent 58%),
+    radial-gradient(ellipse at 90% 95%,#d9e7ff,transparent 55%),#f4f7fb;
+  pointer-events:auto
+}
+body:has(#lab #hud:not([hidden])) :is(#touch-view,#touch-picture,[data-touch-cursors]){visibility:hidden}
+:is(#hud,#heart-coach,#gesture-intro,#heart-complete) [hidden],
+:is(#hud,#heart-coach,#gesture-intro,#heart-complete)[hidden]{display:none!important}
+#lab #hud,#heart-coach,#practice-card,#heart-complete{
+  box-sizing:border-box;background:var(--pp-glass);color:var(--pp-ink);box-shadow:var(--pp-shadow);
+  backdrop-filter:saturate(145%) blur(28px);border:0;font:500 15px/1.35 var(--pp-font);
+  -webkit-font-smoothing:antialiased;overscroll-behavior:contain
+}
+#lab #hud{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(1040px,calc(100% - 64px));max-height:calc(100dvh - 28px);
+  overflow:auto;pointer-events:auto;display:grid;grid-template-columns:minmax(0,1.48fr) minmax(292px,1fr);
+  align-items:center;column-gap:clamp(24px,3.4vw,58px);padding:20px clamp(28px,4.1vw,64px) 20px 20px;
+  border-radius:36px
+}
+#hud .welcome-brand{
+  display:flex;align-items:center;gap:7px;align-self:end;
+  font:700 20px/1.2 var(--pp-font);letter-spacing:-.85px
+}
+#hud .welcome-brand svg,#hud .welcome-brand span span{color:var(--pp-action)}
+#hud .welcome-brand svg{width:27px;height:27px;fill:none;flex:none}
+#hud .welcome-brand svg circle{fill:#18a797}
+#hud .anatomy{
+  position:relative;grid-column:1;grid-row:1/3;align-self:center;justify-self:center;
+  width:100%;height:auto;aspect-ratio:576/370;overflow:hidden;border-radius:24px;
+  background:#101926;pointer-events:none
+}
+#hud #tutorial-v2{position:absolute;inset:0;background:center/contain no-repeat #101926}
+#hud #tutorial-v2:empty{background-image:url("./ui/heart.png")}
+#hud #opening-status:not([hidden]){display:grid;place-items:center;position:absolute;inset:0;z-index:1;color:white}
+body:has(#cameraChoice[open]) #hud .anatomy{visibility:hidden}
+#hud #preview-motion{
+  position:absolute;right:6px;bottom:6px;inline-size:44px;block-size:44px;display:grid;place-items:center;
+  color:white;background:#ffffff19;border:none;border-radius:50%;font:650 14px var(--pp-font);cursor:pointer;pointer-events:auto
+}
+#hud #preview-motion:hover{background:#ffffff35}
+#hud .welcome-copy{align-self:start;display:flex;min-width:0;flex-direction:column}
+#hud #start-title{
+  font:700 clamp(36px,3.75vw,48px)/1.04 var(--pp-font);letter-spacing:-.051em;
+  margin:14px 0 24px;color:var(--pp-ink);text-wrap:balance
+}
+#hud #start-error:not([hidden]){
+  margin:0 0 16px;color:#a1273e;font-size:14px;line-height:1.4;text-wrap:pretty;overflow-wrap:anywhere
+}
+#hud .p2-actions{display:block;padding:0;margin:0}
+#lab #hud #start,#lab #hud #start::part(base){display:flex;justify-content:center;align-items:center;width:100%}
+#lab #hud #start::part(base),#lab #hud #start:not(:defined),#lab #hud #startup-cancel{
+  box-sizing:border-box;border:none;border-radius:18px;min-height:58px;
+  padding:10px 15px;cursor:pointer;background:var(--pp-action);color:#fff;
+  font:650 18px/1.25 var(--pp-font);letter-spacing:-.35px;
+  box-shadow:0 5px 14px #0968d827;white-space:normal
+}
+#lab #hud #start:not([disabled]):hover::part(base){background:color-mix(in srgb,var(--pp-action),black 10%)}
+#lab #hud #start[disabled]::part(base){box-shadow:none;opacity:.62}
+#hud #start wa-icon{font-size:18px}
+#hud #p2-secondary{display:flex;align-items:center;justify-content:center;gap:8px;margin:9px 0 14px}
+#lab #hud #p2-secondary wa-button{display:inline-flex;min-width:0;min-height:44px;align-items:center}
+#lab #hud #p2-secondary wa-button::part(base){
+  min-height:44px;padding:0 10px;color:var(--pp-slate);font:600 14px/1.2 var(--pp-font);
+  border:none;box-shadow:none;background:transparent;border-radius:13px;white-space:normal
+}
+#lab #hud #p2-secondary #camera-free::part(base){color:#075bb8}
+#lab #hud #p2-secondary wa-button:hover::part(base){background:#0968d80b;text-decoration:none}
+#hud .welcome-meta{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+  gap:0 10px;font:500 12px/1.35 var(--pp-font);color:var(--pp-muted);text-align:left}
+#hud .welcome-meta p{font:inherit;margin:0;color:inherit}
+#hud .pwa-info{display:contents}
+#hud .pwa-info a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:inherit;text-decoration:none}
+#hud .pwa-info a:hover{text-decoration:underline}
+#hud #pwa-status:empty,#hud #p4-boot{display:none}
+#hud #pwa-status:not(:empty){grid-column:1/-1;font-size:11px;text-align:center}
+#hud .welcome-meta #p4-boot{justify-self:start}
+html:is([data-p4-boot],[data-startup-phase=board]) #hud:has(#start-error[hidden]) #p4-boot,
+#hud #startup-help:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px}
+html:is([data-p4-boot],[data-startup-phase=board]) #hud:has(#start-error[hidden]) #start-note,
+#hud:has(#startup:not([hidden])) :is(.p2-actions,#p2-secondary,.welcome-meta){display:none}
+#hud #startup-help:not([hidden]){font:600 15px/1.35 var(--pp-font);min-height:44px;margin:0;text-wrap:balance}
+#hud #p4-boot::before,#hud #startup-help::before{
+  content:"";flex:none;width:13px;height:13px;box-sizing:border-box;border-radius:50%;
+  border:2px solid #b9d7f6;border-top-color:var(--pp-action);animation:welcome-wait .95s linear infinite
+}
+@keyframes welcome-wait{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#hud #p4-boot::before,#hud #startup-help::before{animation:none}}
+#hud #startup{display:block;appearance:none;box-sizing:border-box;width:100%;height:7px;overflow:hidden;
+  margin:10px 0 22px;border:0;border-radius:6px;background:#dceaf7;accent-color:var(--pp-action)}
+#hud #startup::-webkit-progress-bar{background:#dceaf7}
+#hud #startup::-webkit-progress-value{border-radius:6px;background:var(--pp-action)}
+#hud #startup::-moz-progress-bar{border-radius:6px;background:var(--pp-action)}
+#lab #hud #startup-cancel{background:#e7f1ff;color:#075bb8;box-shadow:none;min-height:48px;font-size:16px}
+#lab #hud #startup-cancel:hover{background:#dcecff}
+#lab #hud :is(button,a):focus-visible,#lab #hud wa-button::part(base):focus-visible,
+#heart-coach button:focus-visible,#practice-card wa-button::part(base):focus-visible{
+  outline:3px solid var(--pp-action);outline-offset:2px
+}
+#lab #hud #preview-motion:focus-visible{outline-color:white}
+@media(max-width:839px) and (min-height:521px),(max-width:559px){
+  #lab #hud{
+    display:flex;flex-direction:column;align-items:stretch;width:min(480px,calc(100% - 24px));
+    padding:18px 16px 15px;text-align:center;border-radius:30px
+  }
+  #hud .welcome-brand{align-self:center;font-size:19px;margin-bottom:15px}
+  #hud .anatomy{flex:none;max-height:calc(100dvh - 365px);border-radius:19px}
+  #hud .welcome-copy{align-self:stretch;flex:none}
+  #hud #start-title{font-size:clamp(24px,6.7vw,32px);margin:22px 0 18px}
+  #hud #p2-secondary{margin:6px 0}
+  #hud:has(#start-error:not([hidden])) .anatomy{max-height:clamp(84px,calc(100dvh - 468px),38dvh)}
+}
+@media(min-width:560px) and (max-height:520px){
+  #lab #hud{padding:14px 20px 14px 14px;width:calc(100% - 28px);max-width:920px;
+    column-gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(263px,1fr);border-radius:26px}
+  #hud .anatomy{max-height:calc(100dvh - 58px);border-radius:18px}
+  #hud .welcome-brand{font-size:17px}
+  #hud #start-title{font-size:25px;margin:8px 0 14px}
+  #hud #p2-secondary{margin:3px 0}
+  #lab #hud #start::part(base){min-height:48px}
+}
+@media(max-width:359px),(max-height:650px){
+  #lab #hud #p2-secondary wa-button::part(base){font-size:13px;padding:0 6px}
+  #hud #p2-secondary{gap:2px}
+  #hud #start-error:not([hidden]){font-size:13px;margin-bottom:10px}
+}
+@media(max-width:559px) and (max-height:520px){
+  #lab #hud{padding:10px 14px}
+  #hud .anatomy{max-height:clamp(70px,calc(100dvh - 295px),175px)}
+  #hud .welcome-brand,#hud #start-title{margin:4px 0 8px}
+}
+
+/* The live lesson leaves the board interactive behind the coach. */
+#heart-complete,#heart-coach:not([hidden]){
+  position:fixed;z-index:2147483647;isolation:isolate;pointer-events:none;
+  border-radius:24px;padding:14px;background:rgba(250,252,255,.95)
+}
+#heart-complete{bottom:20px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:calc(100% - 24px)}
+#heart-coach:not([hidden]){
+  display:grid;top:max(82px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));
+  width:min(364px,calc(100vw - 24px));gap:14px
+}
+#easy-guide{display:flex;align-items:center;gap:14px;min-height:108px}
+#easy-guide>div{min-width:0}
+#easy-example{flex:none;width:96px;height:96px;object-fit:contain;border-radius:18px;background:#101926}
+#easy-count{font:650 12px/1.4 var(--pp-font);color:#0759b7;font-variant-numeric:tabular-nums}
+#heart-step{display:block;margin:3px 0 5px;font:680 20px/1.13 var(--pp-font);letter-spacing:-.56px}
+#easy-help{display:block;font-size:14px;color:var(--pp-slate);line-height:1.35;text-wrap:pretty}
+#easy-actions{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(48px,.72fr) minmax(0,1.05fr);gap:6px}
+#easy-actions:has(#heart-never[hidden]){grid-template-columns:1fr}
+#easy-actions button{
+  position:relative;pointer-events:auto;touch-action:manipulation;cursor:pointer;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:5px;border-radius:14px;
+  font:600 13px/1.18 var(--pp-font);color:var(--pp-slate);background:#eaf1fa;
+  min-width:44px;min-height:48px;border:0;text-wrap:balance
+}
+#easy-actions button span{min-width:0;pointer-events:none;white-space:normal}
+#easy-actions #heart-skip{color:#075bb8;background:#e0eeff}
+#easy-actions #heart-stop{color:#9c2739;background:#fbecef}
+#easy-actions #heart-never{text-align:left}
+#heart-never::before{content:"";display:grid;place-items:center;flex:0 0 18px;height:18px;border-radius:6px;
+  background:#fff;box-shadow:inset 0 0 0 1.5px #8195af;font:700 14px/1 system-ui}
+#easy-actions #heart-never[aria-checked=true]{background:var(--pp-mint);color:#07574f}
+#heart-never[aria-checked=true]::before{content:"✓" / "";background:#076e62;color:white;box-shadow:none}
+#heart-coach #easy-actions button[data-hand]{background:var(--pp-mint);color:#07463d;box-shadow:inset 0 0 0 2px #00735e}
+#heart-coach #easy-actions button[data-hand=hold]::after{
+  content:"";position:absolute;left:8px;right:8px;bottom:3px;height:3px;
+  transform-origin:left;transform:scaleX(var(--hold-progress,0));background:#006a59;border-radius:4px
+}
+#heart-pref-note{font-size:13px;color:#75400a}
+@media(max-width:600px){
+  #heart-coach:not([hidden]){top:max(60px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%)}
+  #easy-example{width:82px;height:82px}
+}
+@media(max-width:1199px) and (max-height:759px){
+  body.gm-toolbar-practice #heart-coach:not([hidden]){top:max(12px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%)}
+}
+@media(min-width:601px) and (max-width:1199px){
+  body.gm-toolbar-practice #heart-coach:not([hidden]){top:max(12px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%)}
+}
+@media(max-height:520px),(max-width:359px){
+  #heart-coach:not([hidden]){padding:9px;gap:8px;border-radius:19px}
+  #easy-example{width:62px;height:62px;border-radius:13px}
+  #easy-guide{gap:10px;min-height:78px}
+  #heart-step{font-size:17px}
+  #easy-help{font-size:13px}
+}
+@media(max-height:520px){
+  #heart-coach:not([hidden]){top:auto;right:8px;left:auto;bottom:8px;transform:none;width:min(308px,calc(100vw - 16px))}
+}
+@media(min-width:640px) and (max-height:520px){
+  body.gm-toolbar-practice #heart-coach:not([hidden]){width:min(330px,46vw);left:max(12px,env(safe-area-inset-left));right:auto;transform:none;bottom:auto}
+}
+@media(max-height:270px){
+  #heart-coach:not([hidden]){max-height:calc(100dvh - 20px);overflow:auto;pointer-events:auto}
+  #easy-actions{position:sticky;bottom:0;background:white}
+}
+
+/* Keep the alternate gesture lesson positioned at the host's coach anchor. */
+#gesture-intro{position:absolute;inset:0;pointer-events:none}
+#gesture-intro #practice-card{
+  position:absolute;inset:var(--coach-y,8px) auto auto var(--coach-x,8px);
+  width:min(var(--coach-width,280px),calc(100% - 16px));max-height:calc(100dvh - 16px);
+  padding:14px;overflow:auto;border-radius:22px
+}
+#practice-card .practice-cue{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#practice-card [role=status]{min-width:0;flex:1}
+#practice-symbol{display:grid;width:72px;height:78px;place-items:center;overflow:hidden;border-radius:16px;background:#101926}
+#practice-symbol img{width:100%;height:100%;object-fit:contain}
+#practice-counter{font-size:12px;color:var(--pp-action)}
+#gesture-intro-title{font-size:20px;letter-spacing:-.45px;line-height:1.15;margin:4px 0}
+#practice-hint{font-size:14px;color:var(--pp-muted)}
+#practice-card .practice-actions{display:grid;gap:8px;position:sticky;bottom:0}
+#practice-card wa-button{width:100%;pointer-events:auto}
+#practice-card wa-button::part(base){width:100%;min-height:44px}
+#practice-remaining{width:100%;height:9px;accent-color:var(--pp-action)}
+#practice-target:not([hidden]){position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  display:grid;place-items:center;width:112px;height:92px;box-shadow:var(--pp-shadow);
+  background:var(--pp-glass);color:var(--pp-ink);border-radius:24px;font:700 21px var(--pp-font);pointer-events:none}
+@media(forced-colors:active){
+  #hud #startup{appearance:auto}
+  #heart-coach #easy-actions button,#lab #hud #startup-cancel{outline:1px solid ButtonText}
+}
+
+/* Whiteboard controls. One translucent surface per container.
+   Geometry and the measured sticky header remain in the layout rules. */
+body.hand-board #lab #panel[data-polished] {
+  transform:translateX(-50%)!important;
+  box-sizing:border-box;
+  padding-top:0!important;
+  overflow-anchor:none;
+  scrollbar-width:none;
+  border-radius:25px;
+  font-family:var(--pp-font,system-ui,sans-serif);
+  box-shadow:var(--pp-shadow,0 14px 40px #152e501f,0 2px 6px #152e5012);
+}
+body.hand-board #lab #panel[data-polished]:not(.ink) {
+  --pm-bg:#f4f7fb;
+  --pm-ink:var(--pp-ink,#142b43);
+  --pm-sub:var(--pp-muted,#4e6174);
+  --pm-blue:var(--pp-action,#0968d8);
+  --pm-glyph:#315f91;
+  --pm-line:#173c6012;
+  --pm-tile:rgba(255,255,255,.94);
+  --pm-muted:#e7edf4;
+  --pm-elevation:0 1px 2px #12375608;
+  border:1px solid #fff;
+  background:var(--pm-bg)!important;
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not(.ink) {
+  border:1px solid white;
+  background:#f7faff;
+  box-shadow:0 0 0 1px #12375614,0 3px 7px #17395710,0 9px 22px -6px #17395726;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media not (prefers-reduced-transparency:reduce) {
+    body.hand-board #lab #panel[data-polished]:not(.ink),
+    body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not(.ink) {
+      -webkit-backdrop-filter:blur(22px) saturate(140%);
+      backdrop-filter:blur(22px) saturate(140%);
+    }
+    body.hand-board #lab #panel[data-polished]:not(.ink){
+      background:linear-gradient(#f4f7fb 66px,#e6eef859),var(--pp-glass,#ffffffde)!important;
+    }
+    body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]:not(.ink){
+      background:linear-gradient(150deg,#fff9,#dceafa40),var(--pp-glass,#ffffffde);
+    }
+  }
+}
+/* Unboxed grip. Give stacked configurations the same fine separation
+   without moving a button or changing its hit rectangle. */
+body.hand-board #lab #dock #pill[data-hotbar][data-vertical]:not([data-grip-style=top]) #grip::after {
+  content:"";position:absolute;pointer-events:none;box-sizing:border-box;
+  inset:auto auto 0 50%;transform:translateX(-50%);
+  width:28px;height:1px;padding:0;border:0;border-radius:0;mask:none;background:var(--r9-line);
+}
+body.hand-board #lab #dock #pill[data-hotbar][data-vertical][data-grip-style=dots] #grip wa-icon {
+  transform:rotate(90deg);
+}
+body.hand-board #lab #dock #pill[data-hotbar][data-vertical]:not([data-single]) wa-button[data-action]:not(#menu){
+  width:100%;
+}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)::part(start){
+  margin:0;padding:0;
+}
+body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu)::part(label){
+  margin:0;line-height:1.12;justify-content:center;
+}
+#lab #panel[data-polished] .grid wa-button:not(.p7-swatch) wa-icon[slot=start] {
+  flex:none;width:1em;height:1em;align-self:center;
+}
+#lab #panel[data-polished] .grid wa-button[data-next]:not([data-hand])>span::after {
+  opacity:.8;
+}
+#lab #panel[data-polished] .grid.reset-actions{
+  border-top:1px solid var(--pm-line);
+  padding-top:8px;margin-top:7px;
+}
+#lab #panel[data-polished] .grid.reset-actions wa-button:not([data-hand]):not(:hover)::part(base) {
+  color:var(--pm-sub);background:transparent;box-shadow:none;
+}
+#lab #panel[data-polished] .grid wa-button[disabled]::part(base) {
+  --wa-opacity-disabled:1;
+  background:var(--pm-muted);color:var(--pm-sub);box-shadow:none;
+}
+#lab #panel[data-polished] #motion-summary {
+  padding:10px 12px;margin-inline:0;background:var(--pm-muted);color:var(--pm-ink);
+  border-radius:14px;font-variant-numeric:tabular-nums;
+}
+@media (forced-colors:active) {
+  body.hand-board #lab #panel[data-polished]:not(.ink),
+  body.hand-board #lab #dock #pill[data-hotbar][data-grip-style]:not(.ink) {
+    background:Canvas!important;box-shadow:none;border-color:CanvasText;
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  #lab #panel[data-polished] .grid wa-button[aria-pressed=true]::part(base),
+  #lab #panel[data-polished] wa-button[data-hand]::part(base) {
+    outline:2px solid Highlight;outline-offset:-3px;
+  }
+}
+
+/* In low, wide windows, put the view title in the toolbar so the
+   last pair of camera controls fits above the edge of the panel. */
+@media (max-height:500px) {
+  @container (min-width:390px) {
+    #lab #panel[data-polished][data-page=View] header {
+      grid-template-columns:44px minmax(0,1fr) 44px 116px 44px;
+      padding-block:6px;
+    }
+    #lab #panel[data-polished][data-page=View] header #heading {
+      grid-area:1/2; margin:0; font-size:15px; text-align:center;
+    }
+    #lab #panel[data-polished][data-page=View] header wa-button[data-do=Back] {
+      width:44px;
+    }
+    #lab #panel[data-polished][data-page=View] header wa-button[data-do=Back]::part(label) {
+      position:absolute; width:1px; clip-path:inset(50%);
+    }
+    #lab #panel[data-polished][data-page=View] header wa-button:is([data-do=Scroll],[data-do=Top]) {grid-area:1/3}
+    #lab #panel[data-polished][data-page=View] header #menu-camera[data-state] {grid-area:1/4}
+    #lab #panel[data-polished][data-page=View] header wa-button[data-do=Close] {grid-area:1/5}
   }
 }

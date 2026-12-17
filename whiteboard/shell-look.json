@@ -224,7 +224,7 @@
     "v023": "18px",
     "v024": "#0006",
     "v025": "rgba(255, 255, 255, .64)",
-    "v026": "rgba(255, 255, 255, .82)",
+    "v026": "rgba(255,255,255,.88)",
     "v027": "rgba(255, 255, 255, .78)",
     "v028": "rgba(15, 23, 42, .10)",
     "v029": "10px",
@@ -232,9 +232,9 @@
     "v031": "rgba(15, 23, 42, .18)",
     "v032": "1px",
     "v033": "3px",
-    "v034": "#1d1d1f",
-    "v035": "#6e6e73",
-    "v036": "#0a7cff",
+    "v034": "#142b43",
+    "v035": "#4e6174",
+    "v036": "#0968d8",
     "v037": "rgba(10, 124, 255, .12)",
     "v038": "rgba(255, 255, 255, .72)",
     "v039": "#b25000",
@@ -423,7 +423,7 @@
     "v221": "#16468312",
     "v222": "#1646830f",
     "v223": "#e8f0f7",
-    "v224": "#405368",
+    "v224": "#344963",
     "v225": "#f8faffed",
     "v226": "#e6effb",
     "v227": "#174889",
@@ -431,7 +431,7 @@
     "v229": "#28517f",
     "v230": "#162638",
     "v231": "#526273",
-    "v232": "#c6dcef",
+    "v232": "#d1f6eb",
     "headerBlur": "var(--wa-space-s)",
     "gripSurface": "var(--wa-color-neutral-fill-normal)"
   },
@@ -451,12 +451,12 @@
         "scene": "bones-ivory"
       },
       {
-        "label": "Ribbon",
-        "scene": "ribbon"
+        "label": "Layered anatomy",
+        "scene": "anatomy-layers"
       },
       {
-        "label": "Rosetta serpent",
-        "scene": "pack-serpent"
+        "label": "Ribbon",
+        "scene": "ribbon"
       }
     ],
     "coarse": 16,
@@ -512,6 +512,7 @@
   },
   "cameraView": "mirror",
   "cameraQuality": {
+    "render": "auto",
     "cameraShort": 1080,
     "cameraFps": 60,
     "model": "auto",
