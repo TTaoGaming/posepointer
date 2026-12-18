@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f7fb">
+<meta name="description" content="Explore PosePointer apps and open the whiteboard with touch, mouse or camera.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Apps · PosePointer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fb;color:#142941;font:1rem/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:52rem;margin:auto;padding:clamp(1rem,4vw,2.5rem) clamp(1rem,4vw,2rem) 3rem}
+header{display:flex;gap:.65rem;align-items:center;font-size:1.15rem;font-weight:710;letter-spacing:-.04em}
+header svg{width:2rem;height:2rem}
+h1,h2,p{margin:0;text-wrap:pretty}
+h1{font-size:clamp(2.45rem,7vw,3.4rem);line-height:1.12;letter-spacing:-.055em;margin:1.8rem 0 1rem}
+h2{letter-spacing:-.04em;font-size:1.55rem;line-height:1.2}
+article,section{background:white;border:1px solid #dce5f0;border-radius:1.6rem;overflow:hidden}
+.art{display:block;width:100%;height:auto;background:#e4f1ff}
+.copy,section{padding:clamp(1.15rem,4vw,1.65rem)}
+p{color:#455e74;margin:.55rem 0 1.25rem}
+a{display:inline-flex;box-sizing:border-box;min-height:3rem;align-items:center;justify-content:center;text-decoration:none;padding:.7rem 1.45rem;background:#075bc9;color:white;border-radius:2rem;font-weight:650}
+a:hover{background:#014dad}a:focus-visible{outline:.22rem solid #13395c;outline-offset:.26rem}
+section{margin-top:1.25rem}section h2{font-size:1.23rem}section p{margin-bottom:1rem}
+ul{list-style:none;padding:0;margin:0}li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem .8rem;padding:.8rem 0;border-top:1px solid #e5ebf2}
+li:last-child{padding-bottom:0}li span{color:#49627a;font-size:.94rem}
+@media(max-width:30rem){a{width:100%}li{flex-direction:column}}
+@media(min-width:44rem){article{display:grid;grid-template-columns:42% auto}.art{height:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#075bc9"/><circle cx="16" cy="20" r="9" fill="none" stroke="white" stroke-width="3"/><circle cx="25" cy="10" r="4" fill="#80f1d1"/></svg>PosePointer</header>
+<h1>Apps</h1>
+<article>
+<svg class="art" viewBox="0 0 360 170" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs><pattern id="paper" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="#87aedd" opacity=".56"/></pattern></defs>
+<rect width="360" height="170" fill="url(#paper)"/>
+<path stroke="#0a5ac2" stroke-width="6" d="M182 137C146 115 97 81 121 46C139 21 165 36 181 60C193 31 225 21 242 49C262 82 217 112 182 137"/>
+<path stroke="#007968" stroke-width="4" d="M75 81l-16 -2m21 -18L68 50m15 49 -14 9M269 37l6 -12m9 27 14 -6m-12 25 12 5"/>
+<g stroke="#122832" stroke-width="2.5" fill="white"><circle cx="181" cy="60" r="11"/><circle cx="182" cy="137" r="11"/></g>
+<circle cx="181" cy="60" r="5.5" fill="#1265c7"/><circle cx="182" cy="137" r="5.5" fill="#007968"/>
+</svg>
+<div class="copy"><h2>Whiteboard</h2>
+<p>Sketch an idea or teach a lesson. Try the camera, or draw with touch or a mouse.</p>
+<a href="/whiteboard/">Open whiteboard</a></div>
+</article>
+<section aria-labelledby="testing">
+<h2 id="testing">In testing</h2>
+<p>These five apps are still being tested with hand gestures. They aren’t available here yet.</p>
+<ul>
+<li><strong>PDF.js</strong><span>Read a worksheet</span></li>
+<li><strong>Connect Four</strong><span>Take turns dropping discs</span></li>
+<li><strong>LearnMath</strong><span>Practice arithmetic</span></li>
+<li><strong>Sandspiel</strong><span>Experiment with falling sand</span></li>
+<li><strong>WebGL Fluid</strong><span>Paint with flowing color</span></li>
+</ul>
+</section>
+</main>
+</body>
+</html>
