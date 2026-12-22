@@ -10,23 +10,29 @@ export const observedControls = id => id === "excalidraw" ? stockControlSelector
 export const avoidedControls = id => id === "excalidraw" ? receiverAvoidance :
   id === "touch" ? ".dg.main,.dg .close-button,.dg li.cr," + genericControls : genericControls;
 export const previewClass = id => id === "inputs" ? "anchored" : id === "fluid" ? "free" : "normal";
-// Local build-time registration only. Only exact same-folder HTML destinations are valid.
-const localReceivers=[];
+// The site's own touch pages, filled in by site/build.py and empty in the plain whiteboard.
+// Each is {id,label,detail,url}. Only a page of this same site is valid.
+const localReceivers=[{"id": "anatomy", "label": "Hand anatomy", "detail": "Name every part", "icon": "bone-fill", "url": "../anatomy/index.html"}, {"id": "range", "label": "Hand range", "detail": "How far knuckles bend", "icon": "angle-fill", "url": "../range/index.html"}];
+// Each app's own picture for the start screen, by id: {gif,png,back,alt}. Filled in the same way.
+export const startPictures={"excalidraw": {"gif": "../img/start/whiteboard.gif", "png": "../img/start/whiteboard.png", "back": "#fefefe", "alt": "An open hand turns to a point, draws a line, then opens to lift."}, "anatomy": {"gif": "../img/start/anatomy.gif", "png": "../img/start/anatomy.png", "back": "#0b1120", "alt": "Two hands open, point and close, first in natural colors, then in teaching colors."}};
+const localPage=/^(?:\.\.\/)?[\w-]+\/index\.html$/;
 export const selectPad=(doc,selector)=>doc?.querySelector(selector);
 export function readReceivers(apps,refuseReceiver) {
-  const routes=new Map(stockRoutes);
+  const [first,...rest]=stockRoutes;
+  const routes=new Map([first]);
   for(const r of localReceivers) {
-    if(!r || !/^[a-z][a-z0-9_-]*$/.test(r.id) || routes.has(r.id) || typeof r.url!=="string" ||
-       !r.url.startsWith("apps/"+r.id+"/") || r.url.split("/").includes(".") ||
+    if(!r || !/^[a-z][a-z0-9_-]*$/.test(r.id) || stockRoutes.has(r.id) || routes.has(r.id) ||
+       typeof r.url!=="string" || !localPage.test(r.url) ||
        [...routes.values()].includes(r.url))refuseReceiver("Invalid receiver registration.");
     routes.set(r.id,r.url);
   }
+  for(const [id,url] of rest)routes.set(id,url);
   apps=[...apps,...localReceivers];
 var testers = /* @__PURE__ */ new Map();
 for (const [id, path] of routes) {
   const matches2 = apps.filter((app2) => app2.id === id);
   const app = matches2[0];
-  if (matches2.length !== 1 || !app || app.url !== path || !/^apps\/[\w.+-]+(?:\/[\w.+-]+)*\.html$/.test(path) || path.split("/").includes("..") || typeof app.label!=="string" || !app.label.trim() || app.mouseTab || app.input !== void 0 && app.input !== "touch") {
+  if (matches2.length !== 1 || !app || app.url !== path || !(localReceivers.includes(app) || /^apps\/[\w.+-]+(?:\/[\w.+-]+)*\.html$/.test(path) && !path.split("/").includes("..")) || typeof app.label!=="string" || !app.label.trim() || app.mouseTab || app.input !== void 0 && app.input !== "touch") {
     refuseReceiver("The stock touch app list is incomplete or inconsistent.");
   }
   testers.set(id, app);
@@ -69,8 +75,20 @@ export function stockDwellExclusion(hit,iframe,x,y) {
   const point = boardHit(hit,iframe,x,y);
   return !point || !!point.closest(stockControlSelector + "," + genericControls);
 }
+// Any touch page, with no code of its own for hands: what a finger can press, a hand can point at or hold on.
+// Leaving the page, picking a file, sending a form and typing still need a real touch.
+const pressable='button,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="menuitem"],summary,label,input';
+function pageControl(point) {
+  const control=point?.closest(pressable);
+  if(!control || control.closest('a[href],[hidden],[inert],[disabled],:disabled,[aria-hidden=true],[aria-disabled=true],[data-tap-only],[contenteditable=true]'))return null;
+  if(control.matches("button") && control.form && control.type!=="button")return null;
+  const field=control.matches("label") ? control.control : control;
+  if(!field || field.disabled)return null;
+  return !field.matches("input") || ["checkbox","radio","button"].includes(field.type) ? control : null;
+}
 export function targetFor(hit,iframe,cfg,intro,x,y) {
-    if (hit !== iframe || iframe.inert || cfg.tester !== "excalidraw") return null;
+    if (hit !== iframe || iframe.inert) return null;
+    if (cfg.tester !== "excalidraw") return intro.hidden ? pageControl(boardHit(hit,iframe,x,y)) : null;
     const view = iframe.contentDocument;
     const box = iframe.getBoundingClientRect();
     if (!view?.defaultView || !box.width || !box.height) return null;
@@ -112,7 +130,9 @@ export function innerBox(target,box) {
 export const stockControlSelector = ".App-toolbar,.App-menu__left,.App-menu__right,.App-menu_top__left,.selected-shape-actions,.sidebar,.sidebar-trigger,.default-sidebar-trigger,.zoom-actions,.undo-redo-buttons,.dropdown-menu-container,.layer-ui__wrapper__footer-left,.layer-ui__wrapper__footer-right";
 export function stockControlBoxes(frame3, app) {
   const bounds = frame3.getBoundingClientRect(), doc = frame3.contentDocument, view = doc?.defaultView;
-  if (!doc || !view || !bounds.width || !bounds.height || app !== "excalidraw") return { known: false, boxes: [] };
+  if (!doc || !view || !bounds.width || !bounds.height) return { known: false, boxes: [] };
+  // Other pages may put a button anywhere. The bar can be dragged, and the page is lifted clear of it.
+  if (app !== "excalidraw") return { known: true, boxes: [] };
   const groups = Array.from(doc.querySelectorAll(stockControlSelector));
   const boxes = groups.flatMap((el) => {
     const r = el.getBoundingClientRect(), style = view.getComputedStyle(el);

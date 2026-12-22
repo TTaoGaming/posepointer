@@ -1,12 +1,17 @@
 [
   {
     "id": "touch",
-    "label": "Multitouch tracker",
-    "url": "apps/touch/tracker/multi-touch-tracker-pointer-hud.html"
+    "label": "Touch test",
+    "detail": "See every touch",
+    "url": "apps/touch/tracker/multi-touch-tracker-pointer-hud.html",
+    "icon": "hand-tap-fill",
+    "more": true
   },
   {
     "id": "excalidraw",
-    "label": "Excalidraw",
-    "url": "apps/excalidraw/index.html"
+    "label": "Whiteboard",
+    "detail": "Draw in the air",
+    "url": "apps/excalidraw/index.html",
+    "icon": "pencil-line-fill"
   }
 ]

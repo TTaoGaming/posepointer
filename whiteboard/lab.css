@@ -293,12 +293,6 @@ button { color: var(--ink); background: var(--control); border-color: var(--glas
   #sheet-size { display: none; }
 }
 
-#camera-free-return {
-  position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; translate: -50%;
-  pointer-events: auto; min-height: 48px; padding: 8px 16px; background: var(--pp-look-v040, var(--wa-color-surface-default)); color: var(--pp-look-v058, var(--wa-color-text-normal));
-  border: 1px solid var(--pp-look-v066, var(--wa-color-surface-border)); border-radius: 16px; font: 650 16px/1.3 system-ui, sans-serif; cursor: pointer;
-}
-#camera-free-return:focus-visible { outline: 3px solid var(--pp-look-v076, var(--wa-color-focus)); outline-offset: 2px; }
 #cameraChoice[open] {
   box-sizing: border-box; width: min(408px, calc(100vw - 32px)); max-height: calc(100dvh - 36px);
   display: flex; flex-direction: column; gap: 14px; margin: auto; padding: 24px;
@@ -1198,7 +1192,7 @@ body.hand-board #lab #mini:not([hidden]){display:block!important}
 #media-bar #media-draw{background:#145e9a;color:white;border-color:#145e9a}
 #media-bar #media-stop{background:white;color:#923346}
 #media-bar button:disabled{opacity:.58;cursor:wait}
-body.file-mode :is(#dock,#mini,#camera-free-return,#startup-help,#startup-cancel,#fab-status,#arm-cue,#fab-note,#start-note){display:none!important}
+body.file-mode :is(#dock,#mini,#startup-help,#startup-cancel,#fab-status,#arm-cue,#fab-note,#start-note){display:none!important}
 #media-error{margin:4px auto;color:#9c2936;max-width:35ch;font:600 14px/1.4 system-ui}
 @media(max-width:630px){
  #media-copy{display:flex;width:100%;align-items:center;justify-content:center;gap:9px}
@@ -1217,6 +1211,8 @@ body.file-mode :is(#dock,#mini,#camera-free-return,#startup-help,#startup-cancel
 #gm-actions input{width:17px;height:17px;accent-color:#006db2}
 #heart-play:not([hidden]),body.gm-practicing>iframe#heart-board{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:white}
 body.gm-practicing>iframe#heart-board{opacity:.72}
+/* Over any other app the practice board is solid, so its toolbar never mixes with that app's picture. */
+body.gm-practicing:not(:has(#lab[data-tester=excalidraw]))>iframe#heart-board{opacity:1}
 #heart-play[hidden],#heart-coach[hidden],#heart-complete[hidden],body.gm-practicing #hud,body.gm-stage :is(#lab,#hud,#media-bar,#touch-picture),body.gm-practicing #dock{display:none!important}
 body.gm-stage #app{display:block!important;opacity:1!important;visibility:visible!important}
 body.gm-stage #touch-view,body.gm-stage [data-touch-cursors]{visibility:visible!important}
@@ -1294,9 +1290,9 @@ body:has(#lab #hud:not([hidden])) :is(#touch-view,#touch-picture,[data-touch-cur
 body:has(#cameraChoice[open]) #hud .anatomy{visibility:hidden}
 #hud #preview-motion{
   position:absolute;right:6px;bottom:6px;inline-size:44px;block-size:44px;display:grid;place-items:center;
-  color:white;background:#ffffff19;border:none;border-radius:50%;font:650 14px var(--pp-font);cursor:pointer;pointer-events:auto
+  color:white;background:#3a4454;border:none;border-radius:50%;font:650 14px var(--pp-font);cursor:pointer;pointer-events:auto
 }
-#hud #preview-motion:hover{background:#ffffff35}
+#hud #preview-motion:hover{background:#525e70}
 #hud .welcome-copy{align-self:start;display:flex;min-width:0;flex-direction:column}
 #hud #start-title{
   font:700 clamp(36px,3.75vw,48px)/1.04 var(--pp-font);letter-spacing:-.051em;
@@ -1599,3 +1595,87 @@ body.hand-board #lab #dock #pill[data-hotbar] wa-button[data-action]:not(#menu):
     #lab #panel[data-polished][data-page=View] header wa-button[data-do=Close] {grid-area:1/5}
   }
 }
+
+/* Hand lab polish: every hotbar control is at least 72px (hfo-dwell-only-ui). */
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]{--pill-target:72px;--pill-width:80px;gap:6px;border-radius:40px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #grip{width:44px;height:72px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] wa-button[data-action]{width:80px;height:72px;min-height:72px;border-radius:30px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] wa-button[data-action]:not(#menu){width:80px;height:72px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] wa-button[data-action]::part(base){min-height:72px;height:72px;flex-direction:column;justify-content:center;gap:4px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar][data-menu-display=icon-label] #menu::part(label){margin-inline-start:0}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu{font-size:13px}
+@media(max-width:440px){
+  body.hand-board #lab #dock #pill[data-grip-style][data-hotbar]{--pill-width:72px;gap:2px;padding-inline:2px 4px}
+  body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] wa-button[data-action],
+  body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] wa-button[data-action]:not(#menu){width:72px}
+}
+@media(max-width:440px){
+  body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu{width:72px}
+}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] wa-button[data-action]::part(label){white-space:normal;text-align:center;line-height:1.15;margin:0;padding-inline:4px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu{width:80px}
+body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu::part(base){flex-direction:column;gap:4px}
+@media(max-width:440px){body.hand-board #lab #dock #pill[data-grip-style][data-hotbar] #menu{width:72px}}
+
+/* One bar and one menu for every tool. The open menu sits beside the bar, which stays in view.
+   Everything in it is at least 72px, for a held or pointed hand on a tablet. */
+#lab #panel[data-docked][data-polished]{height:var(--panel-h);max-height:none;--pm-unit:76px;--pm-gap:8px;--pm-pad:12px;scroll-padding-block:92px 12px}
+#lab #panel[data-docked][data-polished] wa-button,
+#lab #panel[data-docked][data-polished] .grid wa-button[data-do]::part(base),
+#lab #panel[data-docked][data-polished] .grid.visual-choices wa-button[data-do]::part(base){min-height:72px}
+#lab #panel[data-docked][data-polished] header{
+  grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:8px;padding:12px 0 10px
+}
+#lab #panel[data-docked][data-polished] header #heading,
+#lab #panel[data-docked][data-polished][data-page=Menu] header #heading{grid-area:1/2;height:auto;font-size:22px;line-height:1.2;white-space:normal}
+#lab #panel[data-docked][data-polished] header wa-button[data-do]{grid-row:1;width:72px;height:72px;border-radius:26px}
+#lab #panel[data-docked][data-polished] header wa-button[data-do]::part(base){width:72px;min-width:72px;min-height:72px;height:72px;border-radius:26px;font-size:20px}
+#lab #panel[data-docked][data-polished] header wa-button[data-do] wa-icon{font-size:20px}
+#lab #panel[data-docked][data-polished] header wa-button[data-do=Back]{grid-column:1;width:72px}
+#lab #panel[data-docked][data-polished] header wa-button[data-do=Back]::part(label){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#lab #panel[data-docked][data-polished] header wa-button:is([data-do=Scroll],[data-do=Top]){grid-column:3}
+#lab #panel[data-docked][data-polished] header #menu-camera[data-state]{grid-area:1/4;width:116px}
+#lab #panel[data-docked][data-polished] header #menu-camera[data-state]::part(base){width:116px;height:72px}
+#lab #panel[data-docked][data-polished] header wa-button[data-do=Close]{grid-column:5}
+/* The bar beside it already has the camera button. */
+#lab #panel[data-docked][data-bar-camera] header #menu-camera[data-state]{display:none}
+#lab #panel[data-docked][data-polished] .grid wa-button b{font-size:16px}
+#lab #panel[data-docked][data-polished] .grid wa-button small{font-size:14px}
+#lab #panel[data-docked][data-polished] .grid.visual-choices wa-button b{font-size:15px}
+#lab #panel[data-docked][data-polished] .note{font-size:15px}
+#lab #panel[data-docked][data-polished] .grid wa-icon[slot=start]{font-size:22px}
+#lab #panel[data-docked][data-polished] .tool-actions{grid-column:1/-1;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid var(--pm-line)}
+#lab #panel[data-docked][data-polished] .tool-actions wa-icon{display:none}
+/* Menu and Tools are the two pages people meet first: a picture over a word, like the bar. */
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid:not(.reset-actions){grid-auto-rows:minmax(100px,auto)}
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid>wa-button::part(base){flex-direction:column;justify-content:center;gap:8px;padding:10px 8px;height:100%}
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid>wa-button::part(label){flex:none;text-align:center;width:100%}
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid>wa-button>span{text-align:center}
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid>wa-button>span::after{display:none}
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid>wa-button wa-icon[slot=start]{font-size:28px}
+#lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid>wa-button:last-child:nth-child(odd){grid-column:auto}
+@container (max-width:380px){
+  /* Three 72px buttons leave no room for a title on a phone, so it gets its own line. */
+  #lab #panel[data-docked][data-polished] header:has(>wa-button:is([data-do=Scroll],[data-do=Top]):not([hidden])){grid-template-rows:auto auto;row-gap:4px;padding-top:8px}
+  #lab #panel[data-docked][data-polished] header:has(>wa-button:is([data-do=Scroll],[data-do=Top]):not([hidden])) #heading{grid-area:1/1/2/-1;font-size:18px;padding-left:6px}
+  #lab #panel[data-docked][data-polished] header:has(>wa-button:is([data-do=Scroll],[data-do=Top]):not([hidden]))>wa-button[data-do]{grid-row:2}
+  #lab #panel[data-docked][data-polished] .grid wa-button b{font-size:15px;overflow-wrap:normal;word-break:normal}
+  #lab #panel[data-docked][data-polished] .grid wa-button[data-do]::part(base){padding-inline:10px 6px}
+}
+@container (min-width:460px){
+  #lab #panel[data-docked][data-polished]:is([data-page=Menu],[data-page=Tools])>.grid:not(.reset-actions){grid-template-columns:repeat(3,minmax(0,1fr))}
+  #lab #panel[data-docked][data-polished] .tool-actions{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+}
+body.hand-board #lab #dock #pill[data-hotbar] #menu[data-open]::part(base){box-shadow:inset 0 0 0 3px #ffffffd9}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media not (prefers-reduced-transparency:reduce) {
+    body.hand-board #lab #panel[data-docked][data-polished]:not(.ink){background:linear-gradient(#f4f7fb 94px,#e6eef859),var(--pp-glass,#ffffffde)!important}
+  }
+}
+
+/* A page of another tool ends above a bar that rests at the bottom, so the bar covers none of its buttons. */
+body.hand-board #app{height:calc(100% - var(--app-lift,0px))}
+/* A page that draws the hands itself does not need the board's drawing of them as well. */
+body:has(#lab[data-page-hands]) #touch-view{display:none!important}
+/* The button itself lights up under the hand; its name does not need repeating beside the title. */
+#lab #panel[data-docked] header #heading::after{content:none!important}

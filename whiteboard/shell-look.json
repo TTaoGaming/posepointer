@@ -38,8 +38,8 @@
   "pill": {
     "menuDisplay": "icon-label",
     "gripStyle": "dots",
-    "default": "menu",
-    "layouts": {
+    "default": "hotbar",
+    "layouts": {"hotbar":["interactions","camera","mirror","menu"],
       "menu": [
         "menu"
       ],
@@ -451,10 +451,6 @@
         "scene": "bones-ivory"
       },
       {
-        "label": "Layered anatomy",
-        "scene": "anatomy-layers"
-      },
-      {
         "label": "Ribbon",
         "scene": "ribbon"
       }
@@ -508,7 +504,7 @@
     "menu": true
   },
   "easyPractice": {
-    "enabled": true
+    "enabled": false
   },
   "cameraView": "mirror",
   "cameraQuality": {

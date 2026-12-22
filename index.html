@@ -1,25 +1,45 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PosePointer Whiteboard</title>
-  <meta name="description" content="Draw in the air with your camera, or use touch and mouse. Open the PosePointer whiteboard in your browser.">
-  <meta name="theme-color" content="#f8fafc">
-  <link rel="canonical" href="https://posepointer.com/whiteboard/">
-  <meta http-equiv="refresh" content="0; url=https://posepointer.com/whiteboard/">
-  <style>
-    body{margin:0;min-height:100svh;display:grid;place-items:center;font:1rem/1.5 system-ui,sans-serif;color:#132038;background:#f8fafc}
-    main{padding:2rem;text-align:center}
-    h1{font-size:clamp(1.6rem,6vw,2.25rem);letter-spacing:-.04em}
-    a{display:inline-block;color:white;background:#005cc4;padding:.8rem 1.3rem;border-radius:2rem;text-decoration:none;font-weight:600}
-    a:focus-visible{outline:3px solid #152638;outline-offset:4px}
-  </style>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PosePointer: your hands control a touch app</title>
+<meta name="description" content="Move and tap a touch app by holding your hands up to the camera. A whiteboard, a hand range of motion tool and a hand anatomy viewer, free in your browser.">
+<meta name="theme-color" content="#f8fafc">
+<link rel="canonical" href="https://posepointer.com/">
+<link rel="icon" href="whiteboard/pwa/posepointer-192.png">
+<link rel="stylesheet" href="site.css">
+<script src="fresh.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>PosePointer Whiteboard</h1>
-    <a href="https://posepointer.com/whiteboard/">Open whiteboard</a>
-  </main>
+<header>
+  <p class="brand">PosePointer</p>
+  <h1>Your hands control the screen</h1>
+  <p>Pick a tool, then hold up your hands to the camera. No camera? Touch, pen and mouse work too.</p>
+</header>
+<main>
+  <ul class="tiles">
+    <li><a href="whiteboard/">
+      <img src="img/whiteboard.jpg" width="800" height="500" alt="">
+      <h2>Whiteboard</h2><p>Draw in the air with one hand or two.</p></a></li>
+    <li><a href="whiteboard/?tester=anatomy">
+      <img src="img/anatomy.jpg" width="800" height="500" alt="">
+      <h2>Hand anatomy</h2><p>Turn a 3D hand and see each part&#x27;s name.</p></a></li>
+    <li><a href="whiteboard/?tester=range">
+      <img src="img/range.jpg" width="800" height="500" alt="">
+      <h2>Hand range</h2><p>See how far your knuckles bend, then print one page.</p></a></li>
+  </ul>
+  <section class="know" aria-labelledby="know">
+    <h2 id="know">For the therapist</h2>
+    <ul>
+      <li><b>Setting up.</b> Sit in good light, with the whole hand in the camera's view.</li>
+      <li><b>Privacy.</b> The camera picture is worked on in this browser and is not sent to us. There is no account and no tracking. Range of motion results are gone when you close the page, unless you save them.</li>
+      <li><b>Range of motion.</b> The angles need the camera and are estimates. They are not a clinical measurement or a diagnosis, and do not replace a goniometer.</li>
+      <li><b>What works today.</b> One set of hand controls drives all three tools.</li>
+    </ul>
+  </section>
+</main>
+<footer><p>Hand anatomy adapted from BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Whiteboard: Excalidraw, MIT licence. Hand tracking: Google MediaPipe, Apache 2.0. Gesture settings tuned with the IPN Hand dataset, Benitez-Garcia and others, CC BY 4.0.</p></footer>
 </body>
 </html>

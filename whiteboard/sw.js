@@ -3,8 +3,8 @@ const BASE = new URL(self.registration.scope);
 const workerDir = new URL('./', self.location.href);
 if (BASE.href !== workerDir.href) throw new Error('Unexpected PosePointer scope');
 const OWN = 'posepointer-static-v1::' + encodeURIComponent(BASE.href) + '::';
-const LIST_DIGEST = '4935291191a39b878c0788c6f8870c6d3acf1e6528ad7e644f979e4f289fbe62';
-const CACHE = OWN + '1d4edcd8b56f7749a655019f393ca67293eb8402ffec908ab68161b0b6f99604';
+const LIST_DIGEST = 'b79ffaa375a3f00c0c30b6be84cc8e6a6a2f4a9ecb6b6989d0b6b53936692bd7';
+const CACHE = OWN + 'b8b817fbe05a84bf125c71f4b3bb312e56839b0d15cecfc7b0376ad1be370ab0';
 const OLD_HOST = 'f322ff65af1af1d51d1fbc0cf3fe7b6386f40443b914bfc6fa77c00ac391f9f8';
 const alias=new URL("index.html",BASE);
 const start = new URL('host.html', BASE);
@@ -121,7 +121,7 @@ async function navigation(wanted, event) {
       const prior = await request(start, AbortSignal.timeout(1700));
       if (prior.status !== 200 || prior.url !== start.href || prior.redirected || prior.type === 'opaque') throw new Error('Start unavailable');
       const actual = await digest(await prior.clone().arrayBuffer());
-      if (validStatic(start, '606673f471844df23552faf825bd5dd79418b58a644f46f59e8be402b48e6d7e', actual)) {
+      if (validStatic(start, '6169f5332d87fc30134cc6c8e02341071c7d3f68b52dc6471c3f0bb89127f3b0', actual)) {
         const c = await caches.open(CACHE);
         // No host refresh into an uncommitted cache; recover using the verified static route.
         if (await c.match(inventory.href)) {
