@@ -22,7 +22,19 @@ figure{margin:14px 0}figcaption{margin-top:6px}
 .boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:16px 0}
 .boxes div{border:1px solid #dde3ee;border-radius:12px;padding:10px 12px}.boxes b{display:block}
 a{color:#0a63d8}
-small{display:block;color:#56627a;font-size:13px;line-height:1.45;margin-top:22px;border-top:1px solid #e3e8f0;padding-top:10px}
+small{display:block;color:#2b3650;font-size:14px;line-height:1.45;margin-top:22px;border-top:1px solid #e3e8f0;padding-top:10px}
+main{max-width:760px}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}
+.app{border:1px solid #dde3ee;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.app .pic{aspect-ratio:6/5;background:#0b1220;display:flex;align-items:center;justify-content:center;color:#aab6cc;font-size:15px}
+.app .pic.light{background:#fff;border-bottom:1px solid #dde3ee}
+.app .pic.soon{background:#f1f4f9;color:#56627a}
+.app img{width:100%;height:100%;object-fit:contain;border-radius:0}
+.app .txt{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.app h3{margin:0;font-size:19px}.app p{margin:0;font-size:16px}.app .who{color:#56627a;font-size:14px}
+.app:first-child{grid-column:1/-1}.app:first-child .pic{aspect-ratio:auto}.app:first-child img{max-height:440px}.app:first-child h3{font-size:23px}
+.state{margin-top:auto;padding-top:8px}.state span{display:inline-block;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:700;background:#eef1f6;color:#3d4a63}
+.state a{display:inline-block;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:700;background:#005cc4;color:#fff;text-decoration:none}
 </style>
 </head>
 <body>
@@ -50,6 +62,7 @@ small{display:block;color:#56627a;font-size:13px;line-height:1.45;margin-top:22p
 <li>Show an open hand, fairly flat. You're ready.</li>
 <li><b>Point</b> to touch, open your hand to lift. Two pointing hands zoom and move the board. A one-second <b>fist</b> rests a hand.</li>
 </ol>
+<h2>The apps</h2><div class="apps"><div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws a curve on a whiteboard" loading="lazy"></picture></div><div class="txt"><h3>Whiteboard</h3><p>Draw, tap and zoom in the air.</p><p class="who">For families, classrooms and therapists.</p><div class="state"><a href="https://posepointer.com/whiteboard/">Try it now</a></div></div></div><div class="app"><div class="pic"><img src="img/sheet-example.svg" alt="Example finger range record sheet with made-up numbers for both hands"></div><div class="txt"><h3>Hand goniometer</h3><p>See how far each finger bends, with a sheet to share with your therapist.</p><p class="who">For hand therapists and the people they work with.</p><div class="state"><span>Coming next</span></div></div></div><div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="Two 3D hands with muscles and tendons point, open and make a fist, switching between natural and teaching colors" loading="lazy"></picture></div><div class="txt"><h3>Hand anatomy</h3><p>Your fingers move a 3D hand with its bones, muscles and tendons.</p><p class="who">For students, therapists and curious families.</p><div class="state"><span>Coming next</span></div></div></div></div>
 <h2>For families and therapists</h2>
 <p>Reaching, pointing and drawing become the controls. Try it with the people you care for, and tell me what would help.</p>
 <p><b>Coming next:</b> more dwell controls, more gestures, a choice of cursor, and hand ranges that fit you.</p>
@@ -60,8 +73,8 @@ small{display:block;color:#56627a;font-size:13px;line-height:1.45;margin-top:22p
 <p>Your camera picture is handled in your own browser, with no account and no microphone. It is designed to stay on your device.</p>
 <h2>Say hello</h2>
 <p>I'm Tommy Tai. I build PosePointer myself, so I can fix things fast. Write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>.</p>
-<p><a href="PosePointer-press-kit.pdf">Download this as a one-page PDF</a></p>
-<small>The pictures and video replay a recorded hand. Works on desktops, laptops and Android devices so far, and varies by device. A practice and access aid, not a clinical device; no outcome data yet.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.</small>
+<p><a href="PosePointer-press-kit.pdf">Download this as a PDF</a></p>
+<small>The moving pictures and video replay a recorded hand. Works on desktops, laptops and Android devices so far, and varies by device. A practice and access aid, not a clinical device; no outcome data yet. The hand goniometer gives a useful approximation from an ordinary camera; for clinical-grade measurements, use a goniometer or specialist equipment.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.</small>
 </main>
 </body>
 </html>
