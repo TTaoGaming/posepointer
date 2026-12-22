@@ -6,6 +6,7 @@ import {readHands,settle} from '../whiteboard/lab/atlas/read.mjs';
 import {createSession,totalNow} from '../whiteboard/lab/atlas/session.mjs';
 import {createResults} from '../whiteboard/lab/atlas/results.mjs';
 import {FINGERS} from '../whiteboard/lab/rom.mjs';
+import {cameraView} from '../whiteboard/lab/atlas/camera-view.mjs';
 import {glance,chart,BY_HAND,trials,THUMB,CLINIC,SIDES} from './glance.mjs';
 import {DARK,LIGHT,PROFILE,axis,fingerRow,filling,profile} from './marks.mjs';
 import {drawHands} from './draw.mjs';
@@ -19,6 +20,7 @@ const put=(html,parent)=>{const t=document.createElement('template');t.innerHTML
 
 // Inside the whiteboard's frame its bar, pointer and one camera serve this page too.
 const shared=(()=>{try{return frameElement?.id==='app'?sharedCamera():null}catch{return null}})();
+if(!shared)cameraView('goniometer',$('cam')); // under the whiteboard's bar the picture is the bar's own
 const clip=null;
 
 let tracker=null,session=null,raf=0,live={},spans={},spanned=0,closed=0,screen='start',source='camera',asked=false,mine=true;
@@ -117,7 +119,7 @@ function show(){
         // a thumb has no PIP: its own normal range stands in that box
         if(!c){el('small','normal:',d);el('small',`MCP 0–${THUMB.mcp}`,d);el('small',`IP 0–${THUMB.ip}`,d);continue}
         d.dataset.finger=c.finger;d.addEventListener('click',()=>near(c.finger));if(c.differs||c.openDiffers)d.className='differs';
-        const two=el('span','',d,'both');if(r.joint!=='total')el('b',c.ext,two,'ext');el('b',c.flex,two,c.again?'flex again':'flex');
+        const two=el('span','',d,'both');if(r.joint!=='total'){const x=el('b',c.ext,two,'ext');if(c.byHand&&c.ext!==BY_HAND)el('sup',BY_HAND,x)};el('b',c.flex,two,c.again?'flex again':'flex');
         if(c.bar){const e=el('i','',d,'err');e.style.cssText=`--c:${LIGHT[c.finger]};--a:${c.bar[0]*100}%;--b:${(1-c.bar[1])*100}%`;el('i','',e).style.left=`${c.bar[2]*100}%`}
         const low=el('span','',d,'low');if(c.extRange)el('small',c.extRange,low);if(c.range)el('small',c.range,low);
       }
@@ -127,7 +129,7 @@ function show(){
   }
   const key=el('p','',box,'key');el('span','Large: average of up to three tries. Small numbers: lowest to highest, extension then flexion. Bar: flexion, by two camera methods. Extension: - is short of straight, + is past it. TAM: total active motion. 90+: as far as that joint goes. Side view, grey: how far it opened.',key);
   if(every.some(c=>c.again))el('span','* Tries differ or the range is too wide: measure again.',key,'again');
-  if(every.some(c=>c.byHand))el('span',`${BY_HAND} Bent back further than the camera can be trusted: check this joint by hand.`,key,'again');
+  if(every.some(c=>c.byHand))el('span',`${BY_HAND} Bends back unusually far: check this joint by hand.`,key,'again');
   if(every.some(c=>c.differs||c.openDiffers))el('span','Boxed: left and right differ.',key);
   const notes=field('Notes','notes',box,'textarea');notes.rows=2;notes.parentNode.className='notes';
 }
@@ -140,7 +142,7 @@ function near(finger){
   for(const side of SIDES){
     if(!f[side])continue;
     const t=el('table','',box,'tries'),h=el('tr','',el('thead','',t)),body=el('tbody','',t);for(const x of [side,'1','2','3','Average','Range'])el('th',x,h);
-    for(const r of trials(g).filter(r=>r.finger===f.name)){const e=r[side],tr=el('tr','',body);el('th',`${r.joint} ${r.movement.toLowerCase()}`,tr);for(let i=0;i<3;i++)el('td',e?.tries[i]??'–',tr);el('b',e?e.avg+(e.again?' *':''):'–',el('td','',tr));el('td',!e?'–':e.byHand?'check by hand':e.low===e.high?e.low:`${e.low} to ${e.high}`,tr)}
+    for(const r of trials(g).filter(r=>r.finger===f.name)){const e=r[side],tr=el('tr','',body);el('th',`${r.joint} ${r.movement.toLowerCase()}`,tr);for(let i=0;i<3;i++)el('td',e?.tries[i]??'–',tr);el('b',e?e.avg+(e.again?' *':'')+(e.byHand&&e.low!==''?' '+BY_HAND:''):'–',el('td','',tr));el('td',!e?'–':e.low===''?'check by hand':e.low===e.high?e.low:`${e.low} to ${e.high}`,tr)}
     for(const j of f.joints){const q=f[side][j];for(const t of [q?.error,q?.progress,q?.before!==null&&q?.before!==undefined&&`last visit about ${q.before}°`])if(t)el('p',`${CLINIC[j]} flexion: ${t}`,box,'key')}
   }
   const w=Math.min(620,innerWidth-16)-30,size=Math.max(11.5,Math.min(17,w/26)),scale=axis(w,DARK,size),r=fingerRow(f,w,DARK,size);

@@ -81,7 +81,11 @@ export function createView(canvas,model,rigOf,looks,onPick){
 
   const build=side=>buildHand(model,rigOf,side,detail),bend=side=>bendHand(hands[side],side,angles);
   const aim=()=>{
-    const h=hands[model.state.side],f=model.state.finger;if(f===null)return h.whole;if(!tags)return h.fingers[f];
+    const h=hands[model.state.side],f=model.state.finger;
+    // a picked part keeps its finger in view when it belongs to one finger, and the whole hand otherwise
+    const of=model.state.part?model.structures.get(model.state.part).fingers:null;
+    if(of&&!tags)return of.length===1?{at:h.fingers[of[0]].at,size:h.fingers[of[0]].size.clone().multiplyScalar(1.5)}:h.whole;
+    if(f===null)return h.whole;if(!tags)return h.fingers[f];
     // a finger that is being measured swings around its knuckle, so leave room for the whole swing
     const k=f?4*f+1:2,long=h.points[k].distanceTo(h.points[k+1])*2.6;
     return {at:h.points[k].clone().add(new T.Vector3(0,long*.2,0)),size:new T.Vector3(long*1.5,long*1.7,long)};
@@ -95,7 +99,9 @@ export function createView(canvas,model,rigOf,looks,onPick){
     aimed.at??=want.at.clone();aimed.far??=far;
     aimed.at.lerp(want.at,.25);aimed.far+=(far-aimed.far)*.25;
     if(aimed.at.distanceTo(want.at)>1e-4||Math.abs(aimed.far-far)>1e-3)draw();
-    camera.aspect=W/H;camera.zoom=view.zoom;camera.setViewOffset(W,H,-view.x,-view.y,W,H);
+    // names beside a finger get their own room on the left, so the hand stands clear of them
+    const named=model.state.finger!==null&&!model.state.part&&(tags||pins.length)?Math.min(64,W*.16):0;
+    camera.aspect=W/H;camera.zoom=view.zoom;camera.setViewOffset(W,H,-view.x-named,-view.y,W,H);
     camera.position.setFromSphericalCoords(aimed.far,Math.PI/2-view.pitch,view.yaw).add(aimed.at);camera.lookAt(aimed.at);
     camera.updateProjectionMatrix();renderer.render(scene,camera);
     // names sit in one column beside the finger, each with a line to its part; they never overlap
@@ -106,12 +112,34 @@ export function createView(canvas,model,rigOf,looks,onPick){
     const ns='http://www.w3.org/2000/svg',add=(tag,attrs,parent=marks)=>{const e=document.createElement(tag);Object.assign(e,attrs);parent.append(e);return e};
     const lines=document.createElementNS(ns,'svg');marks.append(lines);
     const column=Math.max(8,Math.min(...spots.map(s=>s.x),W)-150);
+    const picked=model.state.part&&centreOf(model.state.part);
+    if(picked){
+      const p=picked.clone().project(camera),x=(p.x+1)/2*W,y=(1-p.y)/2*H;
+      // one thin line from the part to the side the name is on
+      const tall=matchMedia('(orientation:portrait)').matches;
+      const l=document.createElementNS(ns,'path');l.setAttribute('class','lead');l.setAttribute('d',tall?`M${x} ${y}L${W-14} ${y}L${W-14} ${H}`:`M${x} ${y}L${W} ${y}`);
+      const dot=document.createElementNS(ns,'circle');for(const [k,v] of [['cx',x],['cy',y],['r',5]])dot.setAttribute(k,v);
+      lines.append(l,dot);
+    }
     for(const s of spots){
       if(s.y<0||s.y>H||s.x<0||s.x>W)continue;
       const y=Math.min(H-34,Math.max(low,s.y-17));low=y+40;
       const b=live?add('span',{textContent:s.label}):add('button',{type:'button',textContent:s.label,onclick:()=>onPick(s.key)});b.style.left=column+'px';b.style.top=y+'px';if(!live)b.dataset.dwell='';
       const l=document.createElementNS(ns,'path');l.setAttribute('d',`M${column+b.offsetWidth} ${y+17}L${s.x} ${s.y}`);lines.append(l);
     }
+  }
+  // the middle of the picked part as it is drawn now, bent or not
+  let centre=null;
+  function centreOf(key){
+    if(centre?.key===key+shown)return centre.at;
+    const sum=new T.Vector3(),v=new T.Vector3(),box=new T.Box3();let any=false;
+    for(const mesh of hands[shown].group.children){
+      if(mesh.userData.piece.key!==key)continue;
+      const index=mesh.geometry.index.array,every=Math.max(1,Math.floor(index.length/400))|1;
+      for(let i=0;i<index.length;i+=every){mesh.getVertexPosition(index[i],v);box.expandByPoint(v);any=true}
+    }
+    centre={key:key+shown,at:any?box.getCenter(sum):null};
+    return centre.at;
   }
   function paint(){
     const side=model.state.side,was=hands[side];hands[side]??=build(side);
@@ -182,14 +210,15 @@ export function createView(canvas,model,rigOf,looks,onPick){
   return {
     paint,
     /** angles as rom.mjs gives them, or null for the resting hand. tags(finger) -> [{label, point, to?}] while measuring. */
-    pose(next,tagsOf=null){angles=next;tags=tagsOf;if(hands[model.state.side]){bend(model.state.side);draw()}},
+    pose(next,tagsOf=null){angles=next;tags=tagsOf;centre=null;if(hands[model.state.side]){bend(model.state.side);draw()}},
     /** Where the 21 hand points are in the picture now, as shares of its width and height (picture.py). */
     spots:()=>hands[shown].points.map(p=>{const v=p.clone().project(camera);return [(v.x+1)/2,(1-v.y)/2]}),
     look:()=>look,
     setLook(next){look=next;paint()},
     colourOf:key=>tint(key)??model.layers.get(key).colour,
     detail:()=>detail,
-    setDetail(next){detail=next;for(const k in hands)delete hands[k];paint()},
+    setDetail(next){detail=next;centre=null;for(const k in hands)delete hands[k];paint()},
+    turnBy(angle){go({yaw:view.yaw+angle,pitch:view.pitch,zoom:view.zoom,x:view.x,y:view.y})},
     triangles:()=>hands[shown].group.children.reduce((n,m)=>n+m.geometry.index.count/3,0),
     face(name){go({yaw:name==='Palm'?0:name==='Back'?Math.PI:(name==='Three-quarter'?.62:1)*(model.state.side==='right'?Math.PI/2:-Math.PI/2),pitch:0,zoom:1,x:0,y:0})},
   };

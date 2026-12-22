@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-showcase data-version="ff87832"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<html lang="en" data-showcase data-version="582c7d3"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <!-- This page reads a camera, so the browser itself refuses to send anything to another site (the hand tracker tries to send a usage log). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -15,7 +15,6 @@
   <div id="say" role="status" hidden></div>
   <div id="ask" hidden></div>
   <div id="pip" hidden><video id="cam" playsinline muted></video><canvas id="points" aria-label="Tracked hand"></canvas></div>
-  <section id="card" aria-live="polite" hidden></section>
   <section id="sheet" hidden>
     <div id="sheet-top"></div>
     <h2>Layers</h2><div id="more-layers" class="row"></div>
@@ -28,6 +27,7 @@
   </section>
   <section id="results" aria-label="Results" hidden></section>
 </main>
+<section id="card" aria-live="polite" data-keep-clear hidden></section>
 <nav id="dock"><div id="fingers" class="row" role="group" aria-label="Which finger"></div><div id="layers" class="row" role="group" aria-label="Layers"></div></nav>
 <script type="module" src="app.mjs"></script>
 </body></html>

@@ -9,6 +9,8 @@ import {createResults} from './results.mjs';
 import {sharedCamera} from './tracker.mjs';
 import {readingsView} from './readings.mjs';
 import {createGlassPanel} from './glass-panel.mjs';
+import {createLabels} from './labels.mjs';
+import {cameraView} from './camera-view.mjs';
 
 const $=id=>document.getElementById(id);
 const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
@@ -47,7 +49,8 @@ function measuring(view,looks,clip){
   let last='';
   const paint=state=>{
     document.body.classList.toggle('checking',!!shared&&!!state.say); // hands press nothing during a check
-    $('pip').hidden=!state.on;$('cam').hidden=state.recorded||!!state.shared;$('stop').hidden=!state.on;$('show').textContent=state.on?'Readings':'Results';if(!state.on||state.say)closePanel();$('go').hidden=state.on&&(showcase||!!state.say);$('show').hidden=showcase;
+    $('pip').hidden=!state.on||!!state.shared; // on the bar, its own camera view shows the person
+    $('cam').hidden=state.recorded||!!state.shared;$('stop').hidden=!state.on;$('show').textContent=state.on?'Readings':'Results';if(!state.on||state.say)closePanel();$('go').hidden=state.on&&(showcase||!!state.say);$('show').hidden=showcase;
     $('go').textContent=state.busy?'Starting…':state.on?'Check':showcase?'Move it with my hand':'Measure';$('go').disabled=state.busy;
     const hint=state.on?(state.stopped?'The camera stopped. Press Stop, then start it again.':state.seen?(model.state.finger===null&&!showcase?'Pick a finger to see its angles':''):'Show one hand to the camera'):model.state.finger===null||showcase?'':'Angles not measured';
     const now=JSON.stringify([state.say,hint]);if(now===last)return;last=now;
@@ -92,7 +95,7 @@ function measuring(view,looks,clip){
   return {measure,results};
 }
 
-function controls(view){
+function controls(view,labels){
   button($('fingers'),'Whole hand',()=>model.focus(null),()=>model.state.finger===null);
   FINGERS.forEach((f,i)=>button($('fingers'),f,()=>model.focus(i),()=>model.state.finger===i));
   // two looks to switch between; single layers are under More
@@ -103,10 +106,11 @@ function controls(view){
     const b=button($('more-layers'),l.label,()=>model.toggle(l.key),()=>model.state.on[l.key]);
     const dot=el('i','',b);b.prepend(dot);model.watch(()=>dot.style.background=css(view.colourOf(l.key)));
   }
+  const n=button($('layers'),'Name parts',()=>{more(false);labels.begin()});n.id='name';
   const m=button($('layers'),'More',()=>more($('sheet').hidden));m.id='more';m.setAttribute('aria-expanded','false');
   for(const name of ['Palm','Back','Thumb'])button($('views'),name+' side',()=>{view.face(name);more(false)});
   for(const side of ['left','right'])button($('sides'),side==='left'?'Left hand':'Right hand',()=>{model.side(side);more(false)},()=>model.state.side===side);
-  button($('sides'),'Start again',()=>{model.reset();view.face('Palm');more(false)});
+  button($('sides'),'Start again',()=>{model.side('right');model.reset();$('search').value='';$('search').dispatchEvent(new Event('input'));view.face('Palm');more(false)});
   for(const [d,label] of [['smooth','Smooth'],['light','Light']]){
     const b=button($('detail'),label,()=>{view.setDetail(d);model.repaint();more(false)});
     model.watch(()=>b.setAttribute('aria-pressed',String(view.detail()===d)));
@@ -118,20 +122,12 @@ function controls(view){
     for(const l of model.layers.values()){
       const in_=found.filter(s=>s.layer===l.key);if(!in_.length)continue;
       el('h3',l.label,box);
-      for(const s of in_){const b=button(box,s.plain,()=>{model.select(s.key);more(false)});el('span',s.standard,b)}
+      for(const s of in_){const b=button(box,s.plain,()=>{labels.remember();model.select(s.key);more(false)});el('span',s.standard,b)}
     }
     if(!found.length)el('p','No part with that name.',box);
   };
   $('search').addEventListener('input',list);list();
-  model.watch(()=>{
-    const card=$('card'),s=model.state.part&&model.structures.get(model.state.part);
-    card.hidden=!s;card.replaceChildren();if(!s)return;
-    el('h2',s.plain,card);el('p',s.standard,card,'std');el('p',s.line,card);
-    if(s.note)el('p',s.note,card,'src');
-    el('p','Source: '+s.source+(model.state.side==='left'?' The left hand is the right hand mirrored.':''),card,'src');
-    button(card,'Close',()=>model.select(null));
-  });
-  addEventListener('keydown',e=>{if(e.key==='Escape'){model.select(null);more(false)}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){labels.back();more(false)}});
 }
 
 try{
@@ -142,9 +138,13 @@ try{
   const looks=await (await fetch(new URL('looks.json',import.meta.url))).json();
   // a private preview may carry a recorded hand (tracked points only); a build never has one
   const clip=null;
-  const view=createView($('gl'),model,side=>scans.rig(side),looks,key=>model.select(key));
-  controls(view);
+  let labels=null;
+  const view=createView($('gl'),model,side=>scans.rig(side),looks,key=>{if(key){labels.remember();model.select(key)}else labels.back()});
+  labels=createLabels({model,view,box:$('card'),button,el});
+  controls(view,labels);
   const tools=measuring(view,looks,clip);
+  // opened by itself: the same camera view the whiteboard's bar gives, around the page's own camera
+  if(!shared)cameraView('anatomy',$('pip'));
   model.reset();
   if(forMeasuring)model.focus(1);
   $('status').hidden=true;

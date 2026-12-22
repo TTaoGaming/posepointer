@@ -24,8 +24,8 @@ function one(rows,fits,now,finger,joint){
  
   const fix=q=>v=>{const c=correct({...q,bend_deg:v},fits);return c?Math.round(c.bend_deg):v};
   if(flat&&joint!=='total')out.ext=end(joint,flat.r,out.open,false,fix(flat.r),byHand(rows,flat.r)?.bend_deg??null);
-  // bent back past the limit: a tracking fault or a real swan neck, and the camera cannot say which. No number, but never silent
-  if(flat&&joint!=='total'&&[flat.r.bend_deg,...(flat.r.tries??'').split(' ').filter(Boolean).map(Number)].some(v=>v<0&&!ok(joint,v))){out.beyond={own:byHand(rows,flat.r)?.bend_deg??null};out.ext=null}
+  // bent back unusually far: a tracking fault or a real swan neck, and the camera cannot say which. Never silent; past the limit no number
+  if(flat&&joint!=='total'&&[flat.r.bend_deg,...(flat.r.tries??'').split(' ').filter(Boolean).map(Number)].some(v=>v<0&&(!ok(joint,v)||joint==='pip'&&v<-BACK))){out.beyond={own:byHand(rows,flat.r)?.bend_deg??null};if(!ok(joint,flat.r.bend_deg))out.ext=null}
   if(!bent)return out;
   const r=bent.r,fixed=correct(r,fits),fit=fits.get(group(r)),mine=r.device?bent.all.filter(x=>x.device===r.device):[r];
   out.weak=!fixed&&withheld(r);
@@ -68,8 +68,9 @@ const range=(a,b)=>a===b?`${a}`:`${a}–${b}`,mean=a=>Math.round(a.reduce((x,y)=
 export const signed=bend=>bend>0?`-${bend}`:bend<0?`+${-bend}`:'0';
 /** Tries further apart than this do not agree; the forms read to the nearest 5 degrees. Our own choice, not a clinical rule. */
 export const AGREE=10;
-/** Stands where a number would, for a joint a person must check. */
+/** Marks a joint a person must check, and stands alone where no number can be trusted. BACK: a middle joint further past straight. */
 export const BY_HAND='†';
+const BACK=10;
 /** A range wider than this is half of what most finger joints can do, so it says little. Our own choice as well. */
 const WIDE=45;
 /** Turning a hand 15 degrees moved rendered readings by up to 23 (95 in 100), so a smaller gap between two hands may be the view alone. */
@@ -101,11 +102,11 @@ export function chart(g,side){
   return ROWS.map(([joint,name,plain])=>({joint,name,plain,normal:NORMAL[joint]??null,cells:g.fingers.map(f=>{
     const j=joint==='dip'&&f.finger==='thumb'?'ip':joint;if(j==='pip'&&f.finger==='thumb')return null;
     const [q,o]=[side,other].map(s=>joint==='total'?f[s]&&{flex:f[s].motion}:f[s]?.[j]),e=q?.flex,x=q?.ext,more=e?.past?'+':'';
-    return {finger:f.finger,ext:q?.beyond?BY_HAND:x?signed(x.avg):joint==='total'?'':'–',flex:e?`${e.avg}${more}`:'–',range:e?range(e.low,e.high)+more:'',extRange:x?x.low===x.high?signed(x.low):`${signed(x.high)} to ${signed(x.low)}`:'',bar:e?[e.low,e.high,e.avg].map(v=>Math.max(0,Math.min(1,v/topOf(joint)))):null,
+    return {finger:f.finger,ext:q?.beyond&&!x?BY_HAND:x?signed(x.avg):joint==='total'?'':'–',flex:e?`${e.avg}${more}`:'–',range:e?range(e.low,e.high)+more:'',extRange:x?x.low===x.high?signed(x.low):`${signed(x.high)} to ${signed(x.low)}`:'',bar:e?[e.low,e.high,e.avg].map(v=>Math.max(0,Math.min(1,v/topOf(joint)))):null,
       byHand:!!q?.beyond,again:!!(e?.again||x?.again),differs:apart(span(e),span(o?.flex),[e?.past,o?.flex?.past]),openDiffers:apart(span(x),span(o?.ext),[false,false])};
   })}));
 }
 /** Every try of every joint, both hands: the rows of the second page and of the CSV. */
 export const trials=g=>g.fingers.flatMap(f=>f.joints.flatMap(j=>[['flex','Flexion'],['ext','Extension']].map(([key,movement])=>({finger:f.name,joint:CLINIC[j],movement,normal:key==='ext'?0:f.finger==='thumb'?THUMB[j]:NORMAL[j],
-  ...Object.fromEntries(SIDES.map(s=>{const q=f[s]?.[j],e=q?.[key];if(key==='ext'&&q?.beyond)return [s,{tries:[],avg:BY_HAND,low:'',high:'',again:false,byHand:true,own:q.beyond.own===null?null:signed(q.beyond.own)}];const say=v=>key==='ext'?signed(v):v>MOST[j]?`${MOST[j]}+`:`${v}`;
-    return [s,e&&{tries:e.tries.map(say),avg:say(e.avg)+(e.past?'+':''),low:say(key==='ext'?e.high:e.low),high:say(key==='ext'?e.low:e.high)+(e.past?'+':''),again:e.again,own:e.own===null?null:key==='ext'?signed(e.own):`${e.own}`}]}))}))));
+  ...Object.fromEntries(SIDES.map(s=>{const q=f[s]?.[j],e=q?.[key];if(key==='ext'&&q?.beyond&&!e)return [s,{tries:[],avg:BY_HAND,low:'',high:'',again:false,byHand:true,own:q.beyond.own===null?null:signed(q.beyond.own)}];const say=v=>key==='ext'?signed(v):v>MOST[j]?`${MOST[j]}+`:`${v}`;
+    return [s,e&&{tries:e.tries.map(say),avg:say(e.avg)+(e.past?'+':''),low:say(key==='ext'?e.high:e.low),high:say(key==='ext'?e.low:e.high)+(e.past?'+':''),again:e.again,byHand:key==='ext'&&!!q.beyond,own:e.own===null?null:key==='ext'?signed(e.own):`${e.own}`}]}))}))));

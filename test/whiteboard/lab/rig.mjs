@@ -1,4 +1,6 @@
 // PosePointer anatomy/rig.ts from sealed V6C host 1fce5e34. 21 landmarks, visual transforms only.
+// Where each bone goes is worked out by the one hand model; this file only reads and paints the bone shapes.
+import { SEGMENTS, SEGMENT_INDEX, solve } from '../hand-model.js';
 function boneSegment(name) {
   const n = name.toLowerCase();
   if (CARPALS.some((c) => n.includes(c))) return "palm";
@@ -102,87 +104,6 @@ function restSkeleton(parts) {
   }
   return J;
 }
-function refAxes(J) {
-  const lat = norm(sub2(J[5], J[17]));
-  const nrm = norm(cross2(sub2(J[5], J[0]), sub2(J[17], J[0])));
-  return { lat, nrm };
-}
-function frame(d, r, fallback) {
-  let e2 = sub2(r, mul2(d, dot2(r, d)));
-  if (len2(e2) < 0.2) e2 = sub2(fallback, mul2(d, dot2(fallback, d)));
-  e2 = norm(e2);
-  return [d, e2, cross2(d, e2)];
-}
-function palmSize(J) {
-  return len2(sub2(J[0], J[5])) + len2(sub2(J[0], J[17])) + len2(sub2(J[5], J[17])) + len2(sub2(J[0], J[9]));
-}
-function segmentMatrix(seg, R0, R, s, k) {
-  const [F0, F] = [frame(...R0), frame(...R)];
-  const Lm = [];
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
-    Lm[r * 3 + c] = F[0][r] * F0[0][c] + F[1][r] * F0[1][c] + F[2][r] * F0[2][c];
-  }
-  const d0 = R0[0];
-  const out = new Float64Array(12);
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
-    let v = 0;
-    for (let m = 0; m < 3; m++) v += Lm[r * 3 + m] * ((m === c ? 1 : 0) + (k - 1) * d0[m] * d0[c]);
-    out[r * 3 + c] = s * v;
-  }
-  return out;
-}
-function pin(M, from, to) {
-  const w = apply(M, from);
-  M[9] += to[0] - w[0];
-  M[10] += to[1] - w[1];
-  M[11] += to[2] - w[2];
-  return M;
-}
-function solve(rest, live) {
-  const H = live?.hand;
-  if (!Array.isArray(H) || H.length < 21 || !H.slice(0, 21).every(finite)) return null;
-  const s = palmSize(H) / palmSize(rest);
-  if (!(s > 1e-6) || !Number.isFinite(s)) return null;
-  const A0 = refAxes(rest), A = refAxes(H);
-  const mats = new Float64Array(SEGMENTS.length * 12);
-  const elbow = finite(live.elbow) ? live.elbow : null, shoulder = elbow && finite(live.shoulder) ? live.shoulder : null;
-  live = { ...live, elbow, shoulder };
-  const has = { forearm: !!elbow, upperarm: !!shoulder };
-  const J = { ...H, elbow: live.elbow, shoulder: live.shoulder };
-  SEGMENTS.forEach((seg, i) => {
-    let M;
-    if (seg.id === "forearm" && !has.forearm || seg.id === "upperarm" && !has.upperarm) {
-      M = mats.slice(SEGMENT_INDEX[seg.id === "forearm" ? "palm" : "forearm"] * 12, SEGMENT_INDEX[seg.id === "forearm" ? "palm" : "forearm"] * 12 + 12);
-    } else {
-      const a0 = rest[seg.a], b0 = rest[seg.b], a = J[seg.a], b = J[seg.b];
-      const d0 = norm(sub2(b0, a0)), d = norm(sub2(b, a));
-      let r0, r;
-      if (seg.ref === "arm") {
-        r0 = cross2(d0, norm(sub2(rest[0], rest.elbow)));
-        r = cross2(d, norm(sub2(H[0], live.elbow)));
-        if (len2(r) < 0.15 || len2(r0) < 0.15) {
-          r0 = A0.nrm;
-          r = A.nrm;
-        }
-      } else {
-        r0 = A0[seg.ref];
-        r = A[seg.ref];
-      }
-      const other = seg.ref === "lat" ? "nrm" : "lat";
-      const lim = seg.id === "forearm" || seg.id === "upperarm" ? ARM_STRETCH : STRETCH;
-      const k = seg.stretch ? Math.max(lim[0], Math.min(lim[1], len2(sub2(b, a)) / (s * len2(sub2(b0, a0)) || 1))) : 1;
-      M = segmentMatrix(seg, [d0, r0, A0[other]], [d, r, A[other]], s, k);
-      const anchor0 = seg.anchor === "a" ? a0 : b0, anchor = seg.anchor === "a" ? a : b;
-      M[9] = M[10] = M[11] = 0;
-      pin(M, anchor0, anchor);
-    }
-    mats.set(M, i * 12);
-    // The camera's thumb landmark can sit outside the palm. The thumb
-    // metacarpal and carpals must share the same rest-space pivot.
-    if (seg.id === "palm") J[1] = apply(M, rest[1]);
-  });
-  return mats.every(Number.isFinite) ? { mats, scale: s, has } : null;
-}
 function segDist(p, a, b) {
   const ab = sub2(b, a), t = Math.max(0, Math.min(1, dot2(sub2(p, a), ab) / (dot2(ab, ab) || 1)));
   return len2(sub2(p, add2(a, mul2(ab, t))));
@@ -271,7 +192,7 @@ function skinPart(part, mats, outPos, outNrm) {
     outNrm[i * 3 + 2] = qz / l;
   }
 }
-var sub2, add2, mul2, dot2, cross2, len2, norm, mid, lerp2, FINGERS3, CARPALS, SEGMENTS, SEGMENT_INDEX, STRETCH, ARM_STRETCH, apply, finite, toWorld;
+var sub2, add2, mul2, dot2, cross2, len2, norm, mid, lerp2, FINGERS3, CARPALS;
     sub2 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
     add2 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
     mul2 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -291,29 +212,5 @@ var sub2, add2, mul2, dot2, cross2, len2, norm, mid, lerp2, FINGERS3, CARPALS, S
       { key: "little", mc: "fifth metacarpal", joints: [17, 18, 19, 20] }
     ];
     CARPALS = ["capitate", "hamate", "lunate", "pisiform", "scaphoid", "trapezium", "trapezoid", "triquetral"];
-    SEGMENTS = [
-      { id: "palm", a: 0, b: 9, anchor: "a", ref: "lat", stretch: false },
-      { id: "mc1", a: 1, b: 2, anchor: "b", ref: "nrm", stretch: true },
-      { id: "pp1", a: 2, b: 3, anchor: "a", ref: "nrm", stretch: true },
-      { id: "dp1", a: 3, b: 4, anchor: "a", ref: "nrm", stretch: true },
-      ...FINGERS3.flatMap((f, i) => [
-        { id: `mc${i + 2}`, a: 0, b: f.joints[0], anchor: "b", ref: "lat", stretch: false },
-        { id: `pp${i + 2}`, a: f.joints[0], b: f.joints[1], anchor: "a", ref: "lat", stretch: true },
-        { id: `mp${i + 2}`, a: f.joints[1], b: f.joints[2], anchor: "a", ref: "lat", stretch: true },
-        { id: `dp${i + 2}`, a: f.joints[2], b: f.joints[3], anchor: "a", ref: "lat", stretch: true }
-      ]),
-      { id: "forearm", a: "elbow", b: 0, anchor: "b", ref: "lat", stretch: true },
-      { id: "upperarm", a: "shoulder", b: "elbow", anchor: "b", ref: "arm", stretch: true }
-    ];
-    SEGMENT_INDEX = Object.fromEntries(SEGMENTS.map((s, i) => [s.id, i]));
-    STRETCH = [0.7, 1.4];
-    ARM_STRETCH = [0.75, 1.25];
-    apply = (M, v) => [
-      M[0] * v[0] + M[1] * v[1] + M[2] * v[2] + M[9],
-      M[3] * v[0] + M[4] * v[1] + M[5] * v[2] + M[10],
-      M[6] * v[0] + M[7] * v[1] + M[8] * v[2] + M[11]
-    ];
-    finite = (p) => Array.isArray(p) && p.length >= 3 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
-    toWorld = (p, W, H) => [p.x * W, -p.y * H, -(p.z || 0) * W];
 
 export { decodeAsset, buildRig, solve, skinPart, SEGMENT_INDEX, restSkeleton };

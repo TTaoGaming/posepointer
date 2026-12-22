@@ -14,8 +14,9 @@ export const withheld=r=>!!r.trust||!reported(r.finger,r.joint,r.movement);
 // finger's straight end comes from the picture. On that person's fist the picture read middle joints at 119 to 131, so the
 // bent end stays 3D. The other reading is kept beside it in other_deg.
 export const pointsFor=(finger,movement)=>finger!=='thumb'&&movement==='extension'?'picture':'3d';
-// Past these a reading is a tracking fault, not a joint. A wide outer bound of our own choosing, not a normal range.
-const LIMITS={mcp:[-30,100],pip:[-10,120],dip:[-20,90],ip:[-30,100]};
+// Past these a reading is a tracking fault, not a joint. A wide outer bound of our own choosing, not a normal range. A swan neck
+// finger's middle joint does bend back past 10; of 4,212 readings of one healthy person 15 passed 10 and none passed 20.
+const LIMITS={mcp:[-30,100],pip:[-40,120],dip:[-20,90],ip:[-30,100]};
 export const possible=(joint,v)=>Number.isFinite(v)&&v>=LIMITS[joint][0]&&v<=LIMITS[joint][1];
 export const share=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.round(p*(s.length-1))]):null};
 /** One frame's bend of one joint over the whole session: the picture reading while the finger is open, the 3D reading once

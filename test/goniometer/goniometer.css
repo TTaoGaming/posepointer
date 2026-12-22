@@ -50,3 +50,6 @@ body:not([data-screen=start]) #ready,body:not([data-screen=start]) #how,body:not
 @media (orientation:landscape) and (min-width:1000px) and (min-height:600px){.chart th:first-child,.chart button{font-size:16px}.key{font-size:14px}}
 @media (orientation:landscape) and (max-height:500px){header{min-height:44px}h1{font-size:16px}h2{font-size:18px;margin-bottom:8px}#ready button,#dock button{min-height:46px;font-size:14px}#ready{padding-top:0}footer{padding:2px 12px 4px}footer p{margin:0}#cam{width:72px}#cue{font-size:15px}}
 @media (orientation:landscape) and (max-height:340px){#ready h2{display:none}}
+/* the camera picture stays off the fingertips, and small print stays readable over the full picture */
+@media (orientation:landscape){#cam[data-camera-view=pip]{width:min(160px,18vh)!important}}#cam[data-camera-view=mirror]{opacity:.28}
+.chart td sup{position:absolute;font-size:.68em;line-height:1;margin:-1px 0 0 0}

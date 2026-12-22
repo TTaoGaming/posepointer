@@ -17,11 +17,19 @@ h1{font-size:18px;margin:0 4px}#stamp{font-size:12px;color:var(--soft);flex:1}
 #dock{grid-area:dock;padding:6px 8px max(8px,env(safe-area-inset-bottom));display:grid;gap:6px}
 .row{display:grid;gap:6px}
 #fingers{grid-template-columns:repeat(3,1fr)}
-#layers{grid-template-columns:repeat(3,1fr)}
+#layers{grid-template-columns:repeat(4,1fr)}
 body.checking #stop,body.checking #show{opacity:.45}
 #more-layers i{width:14px;height:14px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:-2px;border:1px solid #0006}
-#card,#sheet,#results{position:absolute;left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);overflow:auto;background:var(--plate);border:1px solid var(--line);border-radius:20px;padding:14px}
-#card h2{margin:0;font-size:19px}#card p{margin:6px 0}.std,.src{color:var(--soft);font-size:13px}#card button{width:100%}
+#sheet,#results{position:absolute;left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);overflow:auto;background:var(--plate);border:1px solid var(--line);border-radius:20px;padding:14px}
+.std,.src{color:var(--soft);font-size:13px}
+/* the picked part: its name takes the finger buttons' place, so nothing covers the hand */
+body.part #dock{display:none}
+#card{grid-area:dock;display:flex;flex-direction:column;gap:8px;min-height:0;margin:6px 8px max(8px,env(safe-area-inset-bottom));background:var(--plate);border:1px solid var(--line);border-radius:20px;padding:10px 10px 8px}
+#card h2{margin:0;font-size:19px;line-height:1.25}#card p{margin:2px 0}
+.card-text{overflow:auto;min-height:0;max-height:22dvh;font-size:14px}
+.card-acts,.card-row{display:grid;gap:6px}.card-row{grid-template-columns:repeat(4,1fr)}
+.card-row button{font-size:13px;padding:2px}
+#pins .lead{stroke:#5ac8fa;stroke-width:1.5}#pins circle{fill:none;stroke:#5ac8fa;stroke-width:2}
 #sheet,#results{top:8px}#results{z-index:3}#sheet h2{font-size:15px;margin:14px 0 6px}
 #sheet-top{display:flex;justify-content:flex-end}#sheet-top button{min-width:96px}
 #more-layers,#sides{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}#views{grid-template-columns:repeat(3,1fr)}#detail{grid-template-columns:1fr 1fr}
@@ -34,14 +42,17 @@ footer{font-size:12px;color:var(--soft);margin-top:12px}footer a{color:inherit}
   body{grid-template:"stage top" auto "stage dock" 1fr / 1fr 292px}
   #dock{align-content:safe end;overflow:auto;min-height:0}
   #fingers{grid-template-columns:repeat(2,1fr)}
-  #card{left:8px;right:auto;width:min(340px,calc(100% - 16px))}
+  #card{margin-left:0;align-self:stretch}
+  .card-text{flex:1;max-height:none}
+  .card-row{grid-template-columns:repeat(2,1fr)}
   #sheet{left:auto;width:min(380px,calc(100% - 16px))}#results{left:auto;width:min(440px,calc(100% - 16px))}
 }
 /* a phone on its side, also with the shared bar above it: everything must fit, because a held hand cannot scroll */
 @media (orientation:landscape) and (max-height:500px){
   body{grid-template-columns:1fr min(44%,372px)}
   h1,#stamp{display:none}header{flex-wrap:nowrap;padding-top:6px}#tools{flex:1}#looks{flex:none}#looks button{padding:0 6px;font-size:12px}
-  #tools button,button{min-height:44px}#tools button{font-size:14px;padding:4px 2px}#fingers{grid-template-columns:repeat(3,1fr)}
+  #tools button,button{min-height:44px}#card{gap:4px;margin-top:4px;padding:8px}#card h2{font-size:16px}
+  .card-row{grid-template-columns:repeat(4,1fr)}.card-row button{font-size:12px;min-height:44px}#tools button{font-size:14px;padding:4px 2px}#fingers{grid-template-columns:repeat(3,1fr)}
 }
 /* the shared live panel sits over the hand, never over the buttons */
 #stage .gp{position:absolute;top:8px;left:8px;right:auto;width:min(400px,calc(100% - 16px));max-height:calc(100% - 16px)}
