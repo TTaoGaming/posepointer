@@ -1,0 +1,7 @@
+https://github.com/stephomi/sculptgl@8e45dafc0f7906e5238dfffc1a2df742bd25f29d, MIT (LICENSE.txt). sculptgl.js is that source, built unchanged.
+index.html: changed by site/sculpt-menu/prepare.py and site/add.py. hand-menu.js, hand-menu.css, tile.jpg: ours.
+
+Pictures
+resources/matcaps/ (all 9), resources/alpha/ (both), resources/uv.png, resources/dropper.png:
+  drawn by site/sculpt-menu/prepare.py. They keep SculptGL's file names so its code finds them. None of SculptGL's pixels are in them.
+resources/environments/ (all 5): from HDRI Haven (now Poly Haven), as the SculptGL README says. Licence CC0, https://polyhaven.com/license

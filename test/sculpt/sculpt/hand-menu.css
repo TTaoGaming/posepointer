@@ -1,0 +1,8 @@
+.hand-bar{position:fixed;top:8px;bottom:8px;z-index:50;display:grid;gap:8px;align-content:center;pointer-events:none}
+.hand-bar button{pointer-events:auto;font:600 clamp(13px,2.6vh,18px)/1.1 system-ui,sans-serif;color:#fff;background:#1d2433e6;
+  border:2px solid #ffffff55;border-radius:14px;cursor:pointer;touch-action:none;user-select:none}
+.hand-bar button[aria-pressed=true]{background:#f3b33d;color:#151515;border-color:#fff}
+.hand-bar.left{left:8px;grid-auto-rows:min(88px,calc((100vh - 56px)/6))}
+.hand-bar.left button{width:96px}
+.hand-bar.right{right:8px;grid-template-columns:96px 96px;grid-auto-rows:min(84px,calc((100vh - 56px)/6))}
+body.full .hand-bar.right{right:auto;left:112px}
