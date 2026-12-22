@@ -6,87 +6,115 @@
 <meta name="robots" content="noindex, nofollow">
 <title>PosePointer press kit</title>
 <style>
-body{margin:0;background:#fff;color:#0f1b33;font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-main{max-width:720px;margin:0 auto;padding:18px 18px 40px}
-.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:21px}
-h1{font-size:38px;line-height:1.1;margin:18px 0 8px;letter-spacing:-.02em}
-h2{font-size:22px;margin:28px 0 6px}
-p,ol{margin:8px 0}
-.lead{font-size:20px}
-.btn{display:inline-block;background:#005cc4;color:#fff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:30px;margin:6px 0}
-img,video{display:block;width:100%;height:auto;border-radius:14px}
-figure{margin:14px 0}figcaption{margin-top:6px}
-.gifs img{border:1px solid #dde3ee;box-sizing:border-box}
-.gifs figure.tall img{max-width:540px;margin:0 auto}
-.gifs figcaption{text-align:center}
-.boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:16px 0}
-.boxes div{border:1px solid #dde3ee;border-radius:12px;padding:10px 12px}.boxes b{display:block}
-a{color:#0a63d8}
-small{display:block;color:#2b3650;font-size:14px;line-height:1.45;margin-top:22px;border-top:1px solid #e3e8f0;padding-top:10px}
-main{max-width:760px}
-.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}
-.app{border:1px solid #dde3ee;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.app .pic{aspect-ratio:6/5;background:#0b1220;display:flex;align-items:center;justify-content:center;color:#aab6cc;font-size:15px}
-.app .pic.light{background:#fff;border-bottom:1px solid #dde3ee}
-.app .pic.soon{background:#f1f4f9;color:#56627a}
-.app .pic{min-height:0;overflow:hidden;flex:none}.app picture{display:contents}.app img{width:100%;height:100%;min-height:0;object-fit:contain;border-radius:0}
-.app .txt{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
-.app h3{margin:0;font-size:19px}.app p{margin:0;font-size:16px}.app .who{color:#56627a;font-size:14px}
-.app:first-child{grid-column:1/-1}.app .url{display:none}.app:first-child .pic{aspect-ratio:auto}.app:first-child img{max-height:440px}.app:first-child h3{font-size:23px}
-.state{margin-top:auto;padding-top:8px}.state span.tag{display:inline-block;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:700;background:#eef1f6;color:#3d4a63}
-.state a{display:inline-block;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:700;background:#005cc4;color:#fff;text-decoration:none}
-.wip{background:#eef8f6;border-left:4px solid #10a88f;border-radius:8px;padding:10px 14px}
-.tv img{max-width:520px;margin:0 auto;border-radius:0}
-.apps{gap:12px}
-.apps.core{width:min(880px,calc(100vw - 36px));margin-left:50%;transform:translateX(-50%);grid-template-columns:minmax(0,1fr)}
-.apps.more{width:min(880px,calc(100vw - 36px));margin-left:50%;transform:translateX(-50%);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media(min-width:640px){.apps.core{grid-template-columns:repeat(2,minmax(0,1fr))}.apps.more{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.app:first-child{grid-column:auto}.app:first-child h3{font-size:inherit}.app:first-child .pic{aspect-ratio:6/5}
-.app .txt{padding:10px 12px 12px}.core .app h3{font-size:21px}.core .app p{font-size:16px}.more .app h3{font-size:16px}.more .app p{font-size:13.5px}.app .url{display:none}
-.state .tag{display:inline-block;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:700;background:#eef1f6;color:#3d4a63}
+*{box-sizing:border-box}
+:root{--ink:#0f1b33;--soft:#4a5672;--line:#dbe2ee;--blue:#005cc4;--teal:#0c8f7a;--night:#0b1220;--tint:#f2f6fb}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--blue)}img,video{display:block;max-width:100%}
+.in{width:min(1040px,100% - 32px);margin:0 auto}
+.hero{background:var(--night);color:#fff;padding:18px 0 26px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:20px}
+.hero .in>div:last-child{display:grid;gap:18px;margin-top:16px}
+h1{font-size:clamp(35px,5.4vw,58px);line-height:1.04;letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
+.lead{font-size:19px;line-height:1.42;margin:0 0 16px;color:#d6deee}
+.btn{display:inline-block;background:#fff;color:var(--ink);text-decoration:none;font-weight:700;font-size:18px;padding:13px 24px;border-radius:30px}
+.free{margin:12px 0 0;color:#b4c0d8;font-size:15.5px}
+.hero img{width:100%;border-radius:14px}
+.wip{background:#e6f5f2;margin:0}.wip p{margin:0;padding:11px 0;font-size:15.5px}
+section{padding:26px 0 4px}
+h2{font-size:25px;line-height:1.2;letter-spacing:-.01em;margin:0 0 12px}
+h3{margin:0;font-size:19px;line-height:1.25}
+p{margin:6px 0}
+.apps{display:grid;gap:22px}.apps h3.g{font-size:16px;color:var(--teal);margin:0 0 8px}
+.core{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.core .app:first-child{grid-column:1/-1}.core .app:first-child .pic{aspect-ratio:16/9}
+.app{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.pic{aspect-ratio:6/5;background:var(--night);overflow:hidden}.pic.light{background:#fdfcff}
+.pic img{width:100%;height:100%;object-fit:contain}
+.txt{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1}
+.txt p{margin:3px 0 10px;font-size:15px;line-height:1.38;color:var(--soft)}
+.st{margin-top:auto;font-size:14px;font-weight:700}
+.st a{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;border-radius:20px;padding:8px 15px}
+.st span{display:inline-block;color:#3d4a63;background:#eaeff6;border-radius:20px;padding:5px 12px}
+.st i{display:none}
+.moves{display:grid;gap:12px;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin:14px -16px 0;padding-left:16px;padding-right:16px;scroll-padding:16px}
+.moves figure{margin:0;scroll-snap-align:start}
+.moves .m{aspect-ratio:3/2;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fdfcff}
+.moves img{width:100%;height:100%;object-fit:cover;object-position:center}
+figcaption{font-size:15px;margin-top:6px}
+ol{margin:0;padding-left:22px}li{margin:4px 0}
+.two{display:grid;gap:14px}
+.two>div{background:var(--tint);border-radius:14px;padding:16px 18px}
+.two h2{font-size:21px;margin-bottom:4px}
+.two ul{margin:8px 0 0;padding-left:20px}
+.tv{display:grid;gap:6px;align-items:center}
+.tv img{width:100%;max-width:440px;margin:0 auto}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.more figure{margin:0}.more img{border-radius:10px;width:100%}
+.more figcaption{font-size:14.5px;line-height:1.3;font-weight:700;margin-top:5px}.more figcaption span{display:block;font-weight:400;color:var(--soft);font-size:13.5px}
+.more img{aspect-ratio:16/11;object-fit:contain;background:var(--night)}
+video{width:100%;border-radius:14px}
+.end{display:grid;gap:4px 40px}
+.end h2{font-size:20px;margin:10px 0 2px}
+small{display:block;color:#3c4862;font-size:13.5px;line-height:1.5;margin:20px 0 30px;border-top:1px solid var(--line);padding-top:12px}
+@media(min-width:760px){
+.hero{padding:22px 0 40px}.hero .in>div:last-child{grid-template-columns:1fr 1.08fr;gap:40px;align-items:center;margin-top:22px}
+.lead{font-size:21px}section{padding:40px 0 6px}h2{font-size:30px}
+.apps{grid-template-columns:calc((100% - 56px)*.75 + 28px) calc((100% - 56px)/4);gap:28px}.tools .core{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.play .core{grid-template-columns:1fr}.core .app:first-child{grid-column:auto}.core .app:first-child .pic{aspect-ratio:6/5}.core{grid-auto-rows:1fr}.apps>div{display:grid;grid-template-rows:auto 1fr auto}.tools .more figure{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}.tools .more img{border-radius:0}.tools .more figcaption{font-size:16px;margin:0}
+.moves{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);grid-auto-columns:auto;overflow:visible;margin:16px 0 0;padding:0}
+.two{grid-template-columns:1fr 1fr;gap:18px}.two>div{padding:22px 24px}.two h2{font-size:23px}
+.tv{grid-template-columns:1fr 1fr;gap:40px}
+.watch{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:start}.end h2:first-child{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.moves{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<main>
-<div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#10a88f" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#10a88f"/></svg>PosePointer</div>
-<h1>A virtual touchscreen in the air</h1>
-<p class="lead">Lift your hand and draw on the big screen. Tap, drag and pinch to zoom without touching a thing.</p>
-<p><a class="btn" href="https://posepointer.com/whiteboard/">Open the whiteboard</a></p>
-<p>Free for families and individuals. It runs in your browser with an ordinary camera.</p>
-<p class="wip"><b>Work in progress.</b> The hand tracking is built and working. I'm still making the press kit and videos. If there's something specific you'd recommend, <a href="mailto:hello@posepointer.com">tell me</a>.</p>
-<figure><img src="img/heart.png" alt="Two skeleton hands drawing a red heart"><figcaption>Your hands appear on screen as you move.</figcaption></figure>
-<div class="boxes">
-<div><b>Nothing to hold</b>No stylus, glove or controller.</div>
-<div><b>Made for the big screen</b>Works best wired to a large display or projector.</div>
-<div><b>Share it</b>Put it up where everyone can see.</div>
-</div>
-<h2>What you can do</h2>
-<div class="gifs">
-<figure><img src="img/draw.gif" alt="A hand points and a line appears on the whiteboard"><figcaption><b>Draw.</b> Point to touch the screen, then move.</figcaption></figure>
-<figure><img src="img/zoom.gif" alt="Two hands point and move apart and the drawing gets bigger"><figcaption><b>Zoom.</b> Two hands, two fingers. Spread them apart.</figcaption></figure>
-<figure class="tall"><img src="img/menu.gif" alt="An open hand rests over the Menu button and the menu opens"><figcaption><b>Choose.</b> Hold an open hand over Menu.</figcaption></figure>
-</div>
-<h2>Start in three steps</h2>
+<header class="hero"><div class="in">
+<div class="brand"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#19c3a6" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#19c3a6"/></svg>PosePointer</div>
+<div><div><h1>A virtual touchscreen in the air</h1>
+<p class="lead">Lift your hand and draw on the big screen. Tap, drag and zoom without touching a thing.</p>
+<a class="btn" href="https://posepointer.com/whiteboard/">Open the whiteboard</a>
+<p class="free">Free for families and individuals. Runs in your browser with an ordinary camera.</p></div>
+<img src="img/heart.png" alt="Two skeleton hands drawing a glowing red heart in the air"></div>
+</div></header>
+<div class="wip"><div class="in"><p><b>Work in progress.</b> The hand tracking is built and working. I'm still making the press kit and videos. Have a suggestion? <a href="mailto:hello@posepointer.com">Tell&nbsp;me</a>.</p></div></div>
+<main class="in">
+<section><h2>Useful tools, with games alongside</h2>
+<div class="apps"><div class="tools"><h3 class="g">Tools</h3><div class="core">
+<div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws on a whiteboard"></picture></div><div class="txt"><h3>Whiteboard</h3><p>Draw, tap and zoom in the air.</p><div class="st"><a href="https://posepointer.com/whiteboard/" aria-label="Try Whiteboard now">Try it now</a><i>posepointer.com/whiteboard</i></div></div></div>
+<div class="app"><div class="pic"><img src="img/range-start.png" alt="The Hand range start screen: a 3D index finger with labelled bones"></div><div class="txt"><h3>Hand range</h3><p>See how far your knuckles bend. A camera estimate.</p><div class="st"><span>Coming next</span></div></div></div>
+<div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="A 3D hand with muscles and tendons points, opens and closes"></picture></div><div class="txt"><h3>Hand anatomy</h3><p>Move a 3D hand with bones, muscles and tendons.</p><div class="st"><span>Coming next</span></div></div></div>
+</div><div class="more"><figure><img src="img/sculpt.svg" alt="Drawing of a clay vase being shaped by a pointer"><figcaption>3D sculpting<span>Planned</span></figcaption></figure><figure><img src="img/music.svg" alt="Drawing of colored music pads and a note"><figcaption>Music maker<span>Planned</span></figcaption></figure></div></div>
+<div class="play"><h3 class="g">Games and play</h3><div class="core">
+<div class="app"><div class="pic"><img src="img/balloon.jpg" alt="Cartoon balloons, one popping where a pointer touches it"></div><div class="txt"><h3>Balloon popper</h3><p>No gestures and no controller. Move your hand and pop the balloons.</p><div class="st"><span>In the works</span></div></div></div>
+</div><div class="more"><figure><img src="img/liquid.svg" alt="Drawing of swirls of colored light"><figcaption>Fluid colors<span>Planned</span></figcaption></figure><figure><img src="img/rhythm.svg" alt="Drawing of a hand trail slicing glowing notes"><figcaption>Rhythm game<span>Planned</span></figcaption></figure></div></div></div></section>
+<section class="p2"><h2>Start in three steps</h2>
 <ol>
 <li>Open <a href="https://posepointer.com/whiteboard/">posepointer.com/whiteboard</a> and press <b>Start camera</b>.</li>
 <li>Show an open hand, fairly flat. You're ready.</li>
-<li><b>Point</b> to touch, open your hand to lift. Two pointing hands zoom and move the board. A one-second <b>fist</b> rests a hand.</li>
+<li><b>Point</b> to touch. Open your hand to lift. A one-second <b>fist</b> rests a hand.</li>
 </ol>
-<h2>On a TV or projector</h2>
-<p>Set up your camera and your device. Then use it right there, or on a bigger screen. A cable is recommended for less delay. Wireless may work with a strong setup, so feel free to try. A short trailer of this is in the works.</p>
-<figure class="tv"><img src="img/tv.svg" alt="A laptop or tablet connected by a cable to a TV or projector"></figure>
-<h2>The apps</h2><div class="apps core"><div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws on a whiteboard"></picture></div><div class="txt"><h3>Whiteboard</h3><p>Draw, tap and zoom in the air.</p><div class="state"><a href="https://posepointer.com/whiteboard/">Try it now</a><span class="url">posepointer.com/whiteboard</span></div></div></div><div class="app"><div class="pic"><img src="img/range-start.png" alt="The Hand range start screen: a 3D index finger with labelled bones"></div><div class="txt"><h3>Hand range</h3><p>After a short check, see how far your knuckles bend. A camera estimate.</p><div class="state"><span class="tag">Coming next</span></div></div></div><div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="A 3D hand with muscles and tendons points, opens and closes"></picture></div><div class="txt"><h3>Hand anatomy</h3><p>Your fingers move a 3D hand with bones, muscles and tendons.</p><div class="state"><span class="tag">Coming next</span></div></div></div><div class="app"><div class="pic"><img src="img/balloon.jpg" alt="Cartoon balloons, one popping where a pointer touches it"></div><div class="txt"><h3>Balloon popper</h3><p>Move your hand. Balloons pop when you touch them.</p><div class="state"><span class="tag">In the works</span></div></div></div></div><div class="apps more"><div class="app"><div class="pic"><img src="img/liquid.svg" alt="Drawing of swirls of colored light"></div><div class="txt"><h3>Fluid colors</h3><p>Stir glowing colors with your hand.</p><div class="state"><span class="tag">Planned</span></div></div></div><div class="app"><div class="pic"><img src="img/sculpt.svg" alt="Drawing of a lump of clay being shaped by a pointer"></div><div class="txt"><h3>3D sculpting</h3><p>Shape a ball of clay with your finger.</p><div class="state"><span class="tag">Planned</span></div></div></div><div class="app"><div class="pic"><img src="img/bowling.svg" alt="Drawing of a bowling ball and three pins"></div><div class="txt"><h3>Bowling</h3><p>Swing your hand to bowl.</p><div class="state"><span class="tag">Planned</span></div></div></div><div class="app"><div class="pic"><img src="img/music.svg" alt="Drawing of colored music pads and a note"></div><div class="txt"><h3>Music maker</h3><p>Tap pads to make music.</p><div class="state"><span class="tag">Planned</span></div></div></div></div>
-<h2>For families and therapists</h2>
+<div class="moves" tabindex="0" role="group" aria-label="Draw, zoom and choose">
+<figure><div class="m"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/draw-still.png"><img src="img/draw.gif" alt="A hand points and a line appears on the whiteboard"></picture></div><figcaption><b>Draw.</b> Point, then move.</figcaption></figure>
+<figure><div class="m"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/zoom-still.png"><img src="img/zoom.gif" alt="Two hands point and move apart and the drawing gets bigger"></picture></div><figcaption><b>Zoom.</b> Point with two hands. Spread them apart.</figcaption></figure>
+<figure><div class="m"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/menu-still.png"><img src="img/menu.gif" alt="An open hand rests over the Menu button and the menu opens"></picture></div><figcaption><b>Choose.</b> Hold an open hand over Menu.</figcaption></figure>
+</div></section>
+<section><div class="two">
+<div><h2>For families and therapists</h2>
 <p>Reaching, pointing and drawing become the controls. Try it with the people you care for, and tell me what would help.</p>
-<p><b>Coming next:</b> more dwell controls, more gestures, a choice of cursor, and hand ranges that fit you.</p>
-<h2>Watch</h2>
-<video controls playsinline preload="none" poster="video/poster.jpg" src="video/preview-short.mp4"></video>
-<p>12 seconds, no sound.</p>
-<h2>Private by design</h2>
-<p>Your camera picture is handled in your own browser, with no account and no microphone. It is designed to stay on your device.</p>
-<h2>Say hello</h2>
+<ul><li>Free for families and individuals</li><li>No account to make</li><li>Big enough for everyone to see on a TV</li></ul></div>
+<div><h2>For adaptive gaming and assistive tech</h2>
+<p>No controller to hold and nothing to wear. Your hand is the pointer, for useful tools first and games too.</p>
+<ul><li>Hold still over Menu to open it</li><li>Balloon popper, in the works: no gestures, just move your hand and pop</li><li>Runs on ordinary laptops, desktops and Android devices</li></ul></div>
+</div></section>
+<section><div class="tv"><div><h2>On a TV or projector</h2>
+<p>Set up your camera and your device. Then use it right there, or on a bigger screen. A cable is recommended for less delay. Wireless may work with a strong setup, so feel free to try.</p></div>
+<img src="img/tv.svg" alt="A laptop or tablet connected by a cable to a TV or projector"></div></section>
+<section><div class="watch"><div class="vid"><h2>Watch</h2><video controls playsinline preload="none" poster="video/poster.jpg" src="video/preview-short.mp4"></video><p>12 seconds, no sound. A TV trailer is in the works.</p></div>
+<div class="end"><div><h2>Private by design</h2>
+<p>Your camera picture is handled in your own browser, with no account and no microphone. It is designed to stay on your device.</p></div>
+<div><h2>Say hello</h2>
 <p>I'm Tommy Tai. I build PosePointer myself, so I can fix things fast. Write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>.</p>
-<p><a href="PosePointer-press-kit.pdf">Download this as a two-page PDF</a></p>
+<p class="dl"><a href="PosePointer-press-kit.pdf">Download this as a two-page PDF</a></p></div></div></div></section>
 <small>The moving pictures and video replay a recorded hand. Works on desktops, laptops and Android devices so far, and varies by device. A practice and access aid, not a clinical device; no outcome data yet. Hand range gives a useful approximation from an ordinary camera; for clinical-grade measurements, use a goniometer or specialist equipment.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand pictures: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, adapted.</small>
 </main>
 </body>
