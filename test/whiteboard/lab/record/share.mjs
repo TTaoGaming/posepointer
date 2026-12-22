@@ -8,7 +8,7 @@
 import {csvCell} from './record.mjs';
 
 /** @typedef {{kind:'range'|'score'|'count'|'time', label:string, value:number|null, unit:string, section?:string, text?:string, note?:string}} Value */
-/** @typedef {{app:string, date:string, values:Value[], notMeasured:string[], notes?:string[], sample?:string|null, cover?:string|null, grid?:{title:string, head:string[], widths:any[], rows:any[][]}|null}} Input */
+/** @typedef {{app:string, date:string, values:Value[], notMeasured:string[], notes?:string[], sample?:string|null, cover?:string|string[]|null, grid?:{title:string, head:string[], widths:any[], rows:any[][]}|null}} Input */
 const PLAY = ['score', 'count', 'time'];
 
 /** @param {Input} input */
@@ -21,6 +21,8 @@ export function report({app, date, values, notMeasured, notes = [], sample = nul
     if (v.kind !== 'range' && !PLAY.includes(v.kind)) throw new Error(`report: ${v.label} has no known kind`);
     if ((v.kind === 'range') !== (v.unit === '°')) throw new Error(`report: ${v.label} mixes a joint angle with a game result`);
   }
+  // several drawn pages carry every number themselves; only the notes follow the last one
+  const drawn = Array.isArray(cover) ? cover : null;
   const data = {format: 'posepointer-report', version: 1, app, date, sample, values, notMeasured, notes};
   const text = (/** @type {Value} */ v) => v.text ?? (v.value === null ? 'not measured' : `${v.value}${v.unit === '°' ? '' : ' '}${v.unit}`);
   return {
@@ -44,7 +46,9 @@ export function report({app, date, values, notMeasured, notes = [], sample = nul
         }
         return [{text: title, bold: true, fontSize: 12, margin: [0, 8, 0, 2]}, {table: {widths: [140, 190, '*'], body}, layout: lines, fontSize: 9}];
       };
-      return make.createPdf({pageSize: 'LETTER', pageMargins: [36, 28, 36, 28], info: {title: app}, content: [
+      const small = notes.length ? [{ul: notes, fontSize: drawn ? 7.5 : 8.5, margin: [0, 6, 0, 0]}] : [];
+      return make.createPdf({pageSize: 'LETTER', pageMargins: [36, 28, 36, 28], info: {title: app}, content: drawn ? [
+        ...drawn.map((svg, i) => ({svg, width: 540, ...(i < drawn.length - 1 ? {pageBreak: 'after'} : {})})), ...small] : [
         // a drawn first page, when an app has one; the tables follow it
         ...(cover ? [{svg: cover, width: 540, pageBreak: 'after'}] : []),
         ...(sample ? [{text: `SAMPLE · ${sample}`, bold: true, color: '#a33'}] : []),
@@ -53,7 +57,7 @@ export function report({app, date, values, notMeasured, notes = [], sample = nul
         ...(grid ? [{text: grid.title, bold: true, fontSize: 12, margin: [0, 8, 0, 4]}, {table: {headerRows: 1, widths: grid.widths, body: [grid.head.map(t => ({text: t, bold: true})), ...grid.rows]}, layout: {...lines, paddingTop: () => 4, paddingBottom: () => 4}, fontSize: 10}]
           : table('Joint range', values.filter(v => v.kind === 'range'))), ...table('Play', values.filter(v => v.kind !== 'range')),
         ...(notMeasured.length ? [{text: 'Not measured: ' + notMeasured.join('; ') + '.', margin: [0, 8, 0, 0], fontSize: 9.5}] : []),
-        ...(notes.length ? [{ul: notes, fontSize: 8.5, margin: [0, 6, 0, 0]}] : [])]}).getBlob();
+        ...small]}).getBlob();
     }};
 }
 

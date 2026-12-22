@@ -1,6 +1,6 @@
 // The drawn parts of the readout, as SVG text, so the screen, the live view and the PDF show the same thing.
 // One colour for each finger, the same on its bones and its bands. Left and right are told apart by place and letter.
-import {SIDES,FULL,topOf,JOINT,THUMB,closedWords,opensWords} from './glance.mjs';
+import {SIDES,FULL,topOf,JOINT,THUMB,chart,signed,closedWords,opensWords} from './glance.mjs';
 export const DARK={ink:'#f4f7fb',soft:'#aab4c6',line:'#313b4d',track:'#1d2738',back:'#0b111c',thumb:'#338ced',index:'#e76624',middle:'#00a888',ring:'#d28e05',little:'#e24d8b'};
 export const LIGHT={ink:'#191919',soft:'#555555',line:'#cfd4dc',track:'#e9ecf1',back:'#ffffff',thumb:'#257de0',index:'#f47230',middle:'#00b894',ring:'#f2a600',little:'#ee7fac'};
 const n=v=>+v.toFixed(2),esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -43,18 +43,41 @@ export function fingerRow(f,w,c,size){
 }
 /** A whisker bar: lowest to highest reading, a dot on the middle one. bar: shares of the scale (glance.mjs). */
 const whisker=(bar,colour,x,y,w,c)=>{const [a,b,m]=bar.map(v=>v===null?null:x+v*w);return `<path d="M${n(x)} ${n(y)}h${n(w)}" stroke="${c.line}" stroke-width="1.5"/><path d="M${n(a)} ${n(y)}H${n(b)}" stroke="${colour}" stroke-width="3"/><path d="M${n(a)} ${n(y-4)}v8M${n(b)} ${n(y-4)}v8" stroke="${colour}" stroke-width="2"/>`+(m===null?'':`<circle cx="${n(m)}" cy="${n(y)}" r="3" fill="${c.back}" stroke="${c.ink}" stroke-width="1.6"/>`)};
-/** One hand's chart as a drawing, for print. rows: glance.mjs chart(). */
-export function sheet(side,rows,fingers,w,c,size,row=size*3){
-  const label=w*.19,col=(w-label)/5,head=size*2.1,h=head+row*rows.length,mid=i=>label+col*(i+.5);
-  let s=`<rect x="0" y="${n(h-row)}" width="${w}" height="${n(row)}" fill="${c.track}"/>`+text(6,head*.7,size*1.15,`${side} hand`,c,{bold:true});
-  fingers.forEach((f,i)=>{s+=text(mid(i),head*.66,size*1.05,f.name,c,{bold:true,anchor:'middle'})+`<rect x="${n(label+col*i+8)}" y="${n(head-5)}" width="${n(col-16)}" height="3" rx="1.5" fill="${c[f.finger]}"/>`});
+/** A finger from the side, bent to its measured average, with where it opened to behind it in grey. deg: the angles written beside
+ * the joints. The drawing only turns each bone by its number; nothing is worked out here. */
+export function profile(f,side,c,{deg=false}={}){
+  const q=f[side],LONG=f.finger==='thumb'?[32,25]:[36,22,17],angles=k=>f.joints.map(j=>q?.[j]?.[k]?.avg);
+  const bones=k=>{const v=angles(k);if(v.some(x=>!Number.isFinite(x)))return null;let a=0,p=[0,0];return [p,...v.map((d,i)=>{a+=d*Math.PI/180;return p=[p[0]+LONG[i]*Math.cos(a),p[1]+LONG[i]*Math.sin(a)]})]};
+  const path=p=>'M'+p.map(([x,y])=>`${n(x)} ${n(y)}`).join('L'),skin=(p,w,o)=>`<path d="${path(p)}" fill="none" stroke="${o}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const shut=bones('flex'),open=bones('ext'),hand='M-46 -7H0V12H-46',back=c.back;let s='';
+  if(!shut&&!open)return '';
+  if(open&&shut)s+=skin(open,12,c.track);
+  const p=shut??open;s+=`<path d="${hand}" fill="${back}" stroke="${c.ink}" stroke-width="1.6"/>`+skin(p,15,c.ink)+skin(p,12,back)+`<path d="M-45 -6.2H0V11.2H-45Z" fill="${back}"/>`+skin([[-40,0],...p],2.4,c[f.finger])+p.slice(0,-1).map(([x,y])=>`<circle cx="${n(x)}" cy="${n(y)}" r="2.6" fill="${back}" stroke="${c.ink}" stroke-width="1.3"/>`).join('');
+  if(deg){const v=angles(shut?'flex':'ext');let a=0;v.forEach((d,i)=>{const m=(a+d/2)*Math.PI/180;a+=d;s+=text(p[i][0]+19*Math.sin(m),p[i][1]-19*Math.cos(m)+3,9,`${shut?d:signed(d)}°`,c,{anchor:'middle',bold:true})})}
+  return s;
+}
+export const PROFILE='-47 -24 134 96';
+/** One hand's record sheet as a drawing, for print. rows: glance.mjs chart(). */
+export function sheet(side,g,w,c,size,row=size*3){
+  const rows=chart(g,side),label=w*.16,col=(w-label)/5,head=size*3,look=size*7.6,h=head+row*rows.length+look,x0=i=>label+col*i,mid=i=>x0(i)+col/2;
+  let s=`<rect x="0" y="0" width="${w}" height="${n(head)}" fill="${c.track}"/>`+text(6,head*.62,size*1.3,`${side} hand`,c,{bold:true});
+  g.fingers.forEach((f,i)=>{s+=text(mid(i),head*.42,size*1.05,f.name,c,{bold:true,anchor:'middle'})+`<rect x="${n(x0(i)+6)}" y="${n(head*.52)}" width="${n(col-12)}" height="2.5" fill="${c[f.finger]}"/>`+text(x0(i)+col*.27,head*.9,size*.84,'Ext.',c,{anchor:'middle'})+text(x0(i)+col*.72,head*.9,size*.84,'Flex.',c,{anchor:'middle'})});
   rows.forEach((r,k)=>{const y=head+k*row;
-    s+=text(6,y+row*.42,size*1.05,r.name+(r.joint==='dip'?' (thumb IP)':''),c,{bold:true})+text(6,y+row*.78,size*.82,r.plain+(r.normal?`, 0–${r.normal}`:''),c,{fill:c.soft});
-    r.cells.forEach((q,i)=>{if(!q){[`normal MCP 0–${THUMB.mcp}`,`IP 0–${THUMB.ip}`].forEach((t,m)=>{s+=text(mid(i),y+row*(.46+.32*m),size*.82,t,c,{fill:c.soft,anchor:'middle'})});return}s+=(q.bar?whisker(q.bar,c[q.finger],label+col*i+10,y+row*.57,col-20,c):'')+text(mid(i),y+row*.38,size*1.25,q.bend,c,{bold:true,anchor:'middle'})+text(mid(i),y+row*.88,size*.88,q.open,c,{fill:c.soft,anchor:'middle'});
-      if(q.differs||q.openDiffers)s+=`<rect x="${n(label+col*i+3)}" y="${n(y+3)}" width="${n(col-6)}" height="${n(row-6)}" rx="4" fill="none" stroke="${c.ink}" stroke-width="1.8"/>`})});
-  for(let k=0;k<=rows.length;k++)s+=`<path d="M0 ${n(head+k*row)}H${w}" stroke="${c.line}"/>`;
-  for(let i=0;i<=5;i++)s+=`<path d="M${n(label+col*i)} ${i<5?0:0}V${n(h)}" stroke="${c.line}"/>`;
-  return {svg:s+`<rect x="0" y="0" width="${w}" height="${n(h)}" fill="none" stroke="${c.line}"/>`,height:h};
+    s+=text(6,y+row*.42,size*1.1,r.name+(r.joint==='dip'?', thumb IP':''),c,{bold:true})+text(6,y+row*.8,size*.82,r.plain+(r.normal?`, 0–${r.normal}`:''),c);
+    r.cells.forEach((q,i)=>{if(!q){['Thumb normal:',`MCP 0–${THUMB.mcp}, IP 0–${THUMB.ip}`].forEach((t,m)=>{s+=text(mid(i),y+row*(.46+.32*m),size*.82,t,c,{anchor:'middle'})});return}
+      s+=(q.bar?whisker(q.bar,c[q.finger],x0(i)+10,y+row*.56,col-20,c):'')+text(x0(i)+col*.27,y+row*.39,size*1.2,q.ext,c,{bold:true,anchor:'middle'})+text(x0(i)+col*(q.ext===''?.5:.72),y+row*.39,size*1.2,q.flex+(q.again?' *':''),c,{bold:true,anchor:'middle'})+text(mid(i),y+row*.9,size*.84,q.range&&(q.ext===''?'':'flex. ')+q.range,c,{anchor:'middle'});
+      if(q.differs||q.openDiffers)s+=`<rect x="${n(x0(i)+1)}" y="${n(y+1)}" width="${n(col-2)}" height="${n(row-2)}" fill="none" stroke="${c.ink}" stroke-width="1.8"/>`})});
+  const y=head+row*rows.length;s+=text(6,y+look*.4,size*1.1,'Side view',c,{bold:true})+text(6,y+look*.4+size*1.3,size*.82,'grey: how far it opened',c);
+  g.fingers.forEach((f,i)=>{s+=`<svg x="${n(x0(i)+2)}" y="${n(y+1)}" width="${n(col-4)}" height="${n(look-2)}" viewBox="${PROFILE}">${profile(f,side,c)}</svg>`});
+  for(let k=0;k<=rows.length;k++)s+=`<path d="M0 ${n(head+k*row)}H${w}" stroke="${c.ink}" stroke-width=".7"/>`;
+  for(let i=0;i<5;i++)s+=`<path d="M${n(x0(i))} 0V${n(h)}" stroke="${c.ink}" stroke-width=".7"/>`;
+  return {svg:s+`<rect x="0" y="0" width="${w}" height="${n(h)}" fill="none" stroke="${c.ink}" stroke-width="1.2"/>`,height:h};
+}
+/** The back of a hand as an outline to mark on. thumb: 1 to the right (a left hand), -1 to the left. */
+export function outline(c,thumb){
+  const F=[[[14,62],[32,40],[40,22]],[[11,36],[13,10],[14,-12]],[[1,34],[1,4],[1,-20]],[[-9,36],[-11,8],[-12,-12]],[[-18,42],[-23,22],[-26,6]]],P='M-20 40Q-22 74 -14 84V104H12V84Q19 72 15 38Z',W=[11,10,10,10,9];
+  const all=(more,o)=>`<path d="${P}" fill="${o}" stroke="${o}" stroke-width="${more+4}" stroke-linejoin="round"/>`+F.map((p,i)=>`<path d="M${p.map(q=>q.join(' ')).join('L')}" fill="none" stroke="${o}" stroke-width="${W[i]+more}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  return `<g transform="scale(${thumb} 1)">${all(2,c.ink)}${all(0,c.back)}</g>`;
 }
 /** The live screen: each finger fills from flat as it curls, over the range it has reached so far.
  * live: {Left:{thumb:{now,p05,p95}|null}, Right} */
@@ -66,15 +89,4 @@ export function filling(live,names,w,c,size){
     y+=size*.55;
   }
   return {svg:s,height:y};
-}
-const TOP=120;
-/** The arc of one joint: where it stopped when closed is always a range. */
-export function gauge(q,colour,c){
-  const O=[42,84],at=(d,r)=>{const a=Math.max(-15,Math.min(TOP,d))*Math.PI/180;return [n(O[0]+r*Math.cos(a)),n(O[1]-r*Math.sin(a))]};
-  const arc=(a,b,r)=>`M${at(a,r)}A${r} ${r} 0 0 0 ${at(b,r)}`,pie=(a,b,r)=>`M${O}L${at(a,r)}A${r} ${r} 0 0 0 ${at(b,r)}Z`,line=(d,r,w,o)=>`<path d="M${O}L${at(d,r)}" stroke="${o}" stroke-width="${w}" stroke-linecap="round"/>`;
-  let s=`<path d="${arc(0,TOP,56)}" fill="none" stroke="${c.track}" stroke-width="7" stroke-linecap="round"/>`;
-  for(const d of [0,30,60,90,120]){const [x,y]=at(d,70);s+=text(x,y+3,9,d,c,{fill:c.soft,anchor:'middle'})}
-  s+=line(Math.max(0,q?.open?.[1]??0),50,7,c.line);
-  if(q?.closed){const [a,b]=q.closed,z=Math.max(b,a+1);s+=`<path d="${pie(Math.max(0,q.open?.[1]??0),a,50)}" fill="${colour}" fill-opacity=".18"/><path d="${pie(a,z,56)}" fill="${colour}" fill-opacity=".55"/><path d="${arc(a,z,56)}" fill="none" stroke="${colour}" stroke-width="7"/>${line(a,50,2,c.ink)}${line(z,50,2,c.ink)}`}
-  return s+`<path d="M${O[0]-30} ${O[1]}H${O[0]}" stroke="${c.soft}" stroke-width="8" stroke-linecap="round"/><circle cx="${O[0]}" cy="${O[1]}" r="4.5" fill="${c.back}" stroke="${c.ink}" stroke-width="2"/>`;
 }

@@ -59,7 +59,7 @@ export function createResults({box,model,button,el,measure,stamp,phone='unknown'
     for(const [x,y] of at){const c=document.createElementNS(ns,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',3);s.append(c)}
     cell.append(s);el('small',`${day(list[0].time)}: ${v[0]}°, ${day(last(list).time)}: ${last(v)}°`,cell);
   }
-  const make={pdf:async()=>page(rows,stamp,await sheet(rows)).pdf(),csv:()=>toCSV(rows),json:()=>toJSON(rows,{...profile(ranges,ranges.at(-1)?.device??null),curls:ranges})};
+  const make={pdf:async()=>page(rows,stamp,await sheet(rows)).pdf(),csv:async()=>(await sheet(rows)).csv??toCSV(rows),json:()=>toJSON(rows,{...profile(ranges,ranges.at(-1)?.device??null),curls:ranges})};
   async function give(kind){
     const file=`hand-range-${rows.some(r=>r.sample)?'SAMPLE-':''}${new Date().toISOString().slice(0,10)}.${kind}`;
     try{await save(file,await make[kind]());if(kind==='json')unsaved=false;tell(`Saved ${file}.`)}catch(e){console.error(e);tell('Not saved: '+e.message)}
@@ -164,11 +164,11 @@ export function page(rows,stamp,{cover=null,grid=null}={}){
     const from=cams.find(r=>r.time===now.time&&r.side===side);if(from?.device)devices.add(`${from.phone}, id ${from.device}`);
     if(rough.length)missing.push(`${side.toLowerCase()} ${rough.length>12?'most joints':rough.join(', ')} (not seen)`);
   }
-  return report({app:'Hand active range of motion, camera estimate',date:when||new Date().toISOString(),sample:sample?'recorded hand':null,cover,grid,values,notMeasured:grid?[]:missing,notes:[
+  return report({app:'Hand active range of motion, camera estimate',date:when||new Date().toISOString(),sample:sample?'recorded hand':null,cover,grid,values,notMeasured:grid||Array.isArray(cover)?[]:missing,notes:[
     '0° is straight. Extension: minus is short of straight, plus is past straight. Flexion is bent toward the palm.',
     ...(cover?[]:['Estimate from one ordinary camera. Not a clinical measurement and not a diagnosis.']),
     ...HOW,
     ...[...devices].map(d=>`Device: ${d}`),
-    ...(cover?.includes('<image')?['Hand picture adapted from BodyParts3D, © The Database Center for Life Science, CC BY 4.0.']:[]),
+    ...([cover].flat().some(s=>s?.includes('<image'))?['Hand picture adapted from BodyParts3D, © The Database Center for Life Science, CC BY 4.0.']:[]),
     `Made with PosePointer hand model ${stamp}. Nothing is stored by PosePointer.`]});
 }

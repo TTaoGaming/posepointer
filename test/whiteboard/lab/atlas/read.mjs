@@ -1,5 +1,5 @@
 // One frame of tracked hands turned into what a check and a screen need. Pure; shared by the hand model and the goniometer.
-import {rom,palmNormal,FINGERS} from '../rom.mjs';
+import {oneHandModel as rom,palmNormal,settle} from '../../hand-model.js';
 import {curlOf} from '../record/profile.mjs';
 
 /** hands: a tracker's {label, score, image, world} list. aspect: picture width over height.
@@ -11,4 +11,4 @@ export const readHands=(hands,aspect)=>hands.map(h=>{
   return {side,angles,flat,curl:curlOf(p,aspect),square:n?Math.abs(n[2]):1,share:Math.hypot((p[9].x-p[0].x)*aspect,p[9].y-p[0].y),image:p};
 });
 /** The smoothed angles a person watches. Only the screen uses these; a check always gets the raw ones. */
-export const settle=(was,angles)=>Object.fromEntries(FINGERS.map(f=>[f,Object.fromEntries(Object.entries(angles[f]).map(([j,v])=>[j,v===null?null:was?.[f][j]==null?v:was[f][j]+(v-was[f][j])*.5]))]));
+export {settle};

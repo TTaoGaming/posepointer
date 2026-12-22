@@ -34,6 +34,8 @@ export function createSession(){
       // two hands with one name: nobody can say which is which, so neither counts
       for(const side of Object.keys(hands)){const mine=list.filter(h=>h.side===side);if(mine.length===1)hands[side].push({t,hand:mine[0]})}},
     count:side=>hands[side].length,
+    /** How many times this hand has closed so far: what most of its fingers say. */
+    closed:side=>middle(FINGERS.slice(1).map(f=>visits(ends(side,f).closed).filter(g=>g.length>=FEWEST).length)),
     /** For the bands on the live screen: 5th and 95th percentile so far. */
     span(side,finger,joint='total'){
       const v=hands[side].map(f=>joint==='total'?totalNow(f.hand,finger):bendNow(f.hand,finger,joint)).filter(v=>joint==='total'?whole(v):possible(joint,v));
