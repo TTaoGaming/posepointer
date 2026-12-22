@@ -16,6 +16,7 @@ a{color:var(--blue)}img,video{display:block;max-width:100%}
 .hero .in>div:last-child{display:grid;gap:18px;margin-top:16px}
 h1{font-size:clamp(35px,5.4vw,58px);line-height:1.04;letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
 .lead{font-size:19px;line-height:1.42;margin:0 0 16px;color:#d6deee}
+.tech{font-size:18px;line-height:1.35;font-weight:700;color:#5fe0c9;margin:0 0 8px}
 .btn{display:inline-block;background:#fff;color:var(--ink);text-decoration:none;font-weight:700;font-size:18px;padding:13px 24px;border-radius:30px}
 .free{margin:12px 0 0;color:#b4c0d8;font-size:15.5px}
 .hero img{width:100%;border-radius:14px}
@@ -71,25 +72,25 @@ small{display:block;color:#3c4862;font-size:13.5px;line-height:1.5;margin:20px 0
 <header class="hero"><div class="in">
 <div class="brand"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#19c3a6" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#19c3a6"/></svg>PosePointer</div>
 <div><div><h1>A virtual touchscreen in the air</h1>
-<p class="lead">Lift your hand and draw on the big screen. Tap, drag and zoom without touching a thing.</p>
-<a class="btn" href="https://posepointer.com/whiteboard/">Open the whiteboard</a>
-<p class="free">Free for families and individuals. Runs in your browser with an ordinary camera.</p></div>
+<p class="tech">Markerless hand kinematics tracking with an anatomical 3D hand</p><p class="lead">An ordinary camera follows your hand and its joints. Nothing to wear, nothing to hold. Move a 3D hand, check your range, or draw on the big screen.</p>
+<a class="btn" href="https://posepointer.com/">Try the tools</a>
+<p class="free">Free for families and individuals. Runs in your browser.</p></div>
 <img src="img/heart.png" alt="Two skeleton hands drawing a glowing red heart in the air"></div>
 </div></header>
 <div class="wip"><div class="in"><p><b>Work in progress.</b> The hand tracking is built and working. I'm still making the press kit and videos. Have a suggestion? <a href="mailto:hello@posepointer.com">Tell&nbsp;me</a>.</p></div></div>
 <main class="in">
 <section><h2>Useful tools, with games alongside</h2>
 <div class="apps"><div class="tools"><h3 class="g">Tools</h3><div class="core">
-<div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws on a whiteboard"></picture></div><div class="txt"><h3>Whiteboard</h3><p>Draw, tap and zoom in the air.</p><div class="st"><a href="https://posepointer.com/whiteboard/" aria-label="Try Whiteboard now">Try it now</a><i>posepointer.com/whiteboard</i></div></div></div>
-<div class="app"><div class="pic"><img src="img/range-start.png" alt="The Hand range start screen: a 3D index finger with labelled bones"></div><div class="txt"><h3>Hand range</h3><p>See how far your knuckles bend. A camera estimate.</p><div class="st"><span>Coming next</span></div></div></div>
-<div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="A 3D hand with muscles and tendons points, opens and closes"></picture></div><div class="txt"><h3>Hand anatomy</h3><p>Move a 3D hand with bones, muscles and tendons.</p><div class="st"><span>Coming next</span></div></div></div>
+<div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="A 3D hand with muscles and tendons points, opens and closes"></picture></div><div class="txt"><h3>Hand anatomy</h3><p>Move a 3D hand with bones, muscles and tendons.</p><div class="st"><a href="https://posepointer.com/anatomy/" aria-label="Try Hand anatomy now">Try it now</a><i>posepointer.com/anatomy</i></div></div></div>
+<div class="app"><div class="pic"><img src="img/range-start.png" alt="The Hand range start screen: a 3D index finger with labelled bones"></div><div class="txt"><h3>Hand range</h3><p>A goniometer that uses your camera. See about how far your knuckles bend.</p><div class="st"><a href="https://posepointer.com/range/" aria-label="Try Hand range now">Try it now</a><i>posepointer.com/range</i></div></div></div>
+<div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws on a whiteboard"></picture></div><div class="txt"><h3>Whiteboard</h3><p>Draw, tap and zoom in the air.</p><div class="st"><a href="https://posepointer.com/" aria-label="Try Whiteboard now">Try it now</a><i>posepointer.com</i></div></div></div>
 </div><div class="more"><figure><img src="img/sculpt.svg" alt="Drawing of a clay vase being shaped by a pointer"><figcaption>3D sculpting<span>Planned</span></figcaption></figure><figure><img src="img/music.svg" alt="Drawing of colored music pads and a note"><figcaption>Music maker<span>Planned</span></figcaption></figure></div></div>
 <div class="play"><h3 class="g">Games and play</h3><div class="core">
 <div class="app"><div class="pic"><img src="img/balloon.jpg" alt="Cartoon balloons, one popping where a pointer touches it"></div><div class="txt"><h3>Balloon popper</h3><p>No gestures and no controller. Move your hand and pop the balloons.</p><div class="st"><span>In the works</span></div></div></div>
 </div><div class="more"><figure><img src="img/liquid.svg" alt="Drawing of swirls of colored light"><figcaption>Fluid colors<span>Planned</span></figcaption></figure><figure><img src="img/rhythm.svg" alt="Drawing of a hand trail slicing glowing notes"><figcaption>Rhythm game<span>Planned</span></figcaption></figure></div></div></div></section>
 <section class="p2"><h2>Start in three steps</h2>
 <ol>
-<li>Open <a href="https://posepointer.com/whiteboard/">posepointer.com/whiteboard</a> and press <b>Start camera</b>.</li>
+<li>Open <a href="https://posepointer.com/">posepointer.com</a>, choose <b>Whiteboard</b> and press <b>Start camera</b>.</li>
 <li>Show an open hand, fairly flat. You're ready.</li>
 <li><b>Point</b> to touch. Open your hand to lift. A one-second <b>fist</b> rests a hand.</li>
 </ol>
@@ -115,7 +116,7 @@ small{display:block;color:#3c4862;font-size:13.5px;line-height:1.5;margin:20px 0
 <div><h2>Say hello</h2>
 <p>I'm Tommy Tai. I build PosePointer myself, so I can fix things fast. Write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>.</p>
 <p class="dl"><a href="PosePointer-press-kit.pdf">Download this as a two-page PDF</a></p></div></div></div></section>
-<small>The moving pictures and video replay a recorded hand. Works on desktops, laptops and Android devices so far, and varies by device. A practice and access aid, not a clinical device; no outcome data yet. Hand range gives a useful approximation from an ordinary camera; for clinical-grade measurements, use a goniometer or specialist equipment.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand pictures: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, adapted.</small>
+<small>The moving pictures and video replay a recorded hand. Works on desktops, laptops and Android devices so far, and varies by device. A practice and access aid, not a clinical device; no outcome data yet. Hand range gives a useful approximation from an ordinary camera; for clinical-grade measurements, use a hand-held goniometer or specialist equipment.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand pictures: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, adapted.</small>
 </main>
 </body>
 </html>
