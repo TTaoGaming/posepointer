@@ -65,7 +65,7 @@ export function sheet(side,g,w,c,size,row=size*3){
   rows.forEach((r,k)=>{const y=head+k*row;
     s+=text(6,y+row*.42,size*1.1,r.name+(r.joint==='dip'?', thumb IP':''),c,{bold:true})+text(6,y+row*.8,size*.82,r.plain+(r.normal?`, 0–${r.normal}`:''),c);
     r.cells.forEach((q,i)=>{if(!q){['Thumb normal:',`MCP 0–${THUMB.mcp}, IP 0–${THUMB.ip}`].forEach((t,m)=>{s+=text(mid(i),y+row*(.46+.32*m),size*.82,t,c,{anchor:'middle'})});return}
-      s+=(q.bar?whisker(q.bar,c[q.finger],x0(i)+10,y+row*.56,col-20,c):'')+text(x0(i)+col*.27,y+row*.39,size*1.2,q.ext,c,{bold:true,anchor:'middle'})+text(x0(i)+col*(q.ext===''?.5:.72),y+row*.39,size*1.2,q.flex+(q.again?' *':''),c,{bold:true,anchor:'middle'})+text(mid(i),y+row*.9,size*.84,q.range&&(q.ext===''?'':'flex. ')+q.range,c,{anchor:'middle'});
+      s+=(q.bar?whisker(q.bar,c[q.finger],x0(i)+10,y+row*.56,col-20,c):'')+text(x0(i)+col*.27,y+row*.39,size*1.2,q.ext,c,{bold:true,anchor:'middle'})+text(x0(i)+col*(q.ext===''?.5:.72),y+row*.39,size*1.2,q.flex+(q.again?' *':''),c,{bold:true,anchor:'middle'})+text(x0(i)+col*.27,y+row*.9,size*.84,q.extRange,c,{anchor:'middle'})+text(x0(i)+col*(q.ext===''?.5:.72),y+row*.9,size*.84,q.range,c,{anchor:'middle'});
       if(q.differs||q.openDiffers)s+=`<rect x="${n(x0(i)+1)}" y="${n(y+1)}" width="${n(col-2)}" height="${n(row-2)}" fill="none" stroke="${c.ink}" stroke-width="1.8"/>`})});
   const y=head+row*rows.length;s+=text(6,y+look*.4,size*1.1,'Side view',c,{bold:true})+text(6,y+look*.4+size*1.3,size*.82,'grey: how far it opened',c);
   g.fingers.forEach((f,i)=>{s+=`<svg x="${n(x0(i)+2)}" y="${n(y+1)}" width="${n(col-4)}" height="${n(look-2)}" viewBox="${PROFILE}">${profile(f,side,c)}</svg>`});

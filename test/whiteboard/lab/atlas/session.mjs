@@ -14,6 +14,9 @@ const sum=(a,finger)=>{const v=JOINTS(finger).map(j=>a?.[finger][j]);return v.ev
 /** The whole finger, knuckle to tip. Therapists write it as total active motion. */
 const whole=v=>Number.isFinite(v)&&v>=-60&&v<=320;
 const reading=(hand,from,finger,joint)=>{const a=from==='picture'?hand.flat:hand.angles;return joint==='total'?sum(a,finger):a?.[finger][joint]};
+/** False when a joint reads bent backwards further than any finger goes. A fingertip that points at the camera flips between 60
+ * forwards and 60 backwards in the picture reading, and the middle of the two is a bend nobody made. */
+const forward=(hand,from,finger,joint)=>{const a=from==='picture'?hand.flat:hand.angles;return (joint==='total'?JOINTS(finger):[joint]).every(j=>!(a?.[finger][j]<0)||possible(j,a[finger][j]))};
 export const totalNow=(hand,finger)=>{const v=JOINTS(finger).map(j=>bendNow(hand,finger,j));return v.every(Number.isFinite)?v.reduce((x,y)=>x+y,0):null};
 
 export function createSession(){
@@ -25,7 +28,9 @@ export function createSession(){
     if(far<MOVED)return hi<FLAT?{open:all,closed:[]}:{open:[],closed:[]};
     return {open:all.filter(f=>f.c<=lo+far*NEAR.open),closed:all.filter(f=>f.c>=hi-far*NEAR.closed)};
   }
-  const visits=list=>list.reduce((out,f)=>{const was=out.at(-1);if(was&&f.t-was.at(-1).t<GAP)was.push(f);else out.push([f]);return out},[]);
+  /** A slow device reads twice a second, so its next reading always comes later than GAP: one and a half of its own steps then. */
+  const gap=side=>{const a=hands[side],steps=a.slice(1).map((f,i)=>f.t-a[i].t);return Math.max(GAP,1.5*(middle(steps)??0))};
+  const visits=(side,list)=>{const most=gap(side);return list.reduce((out,f)=>{const was=out.at(-1);if(was&&f.t-was.at(-1).t<most)was.push(f);else out.push([f]);return out},[])};
   return {
     /** What the two-hand view needs: each joint as it is measured, so the drawing and the numbers agree. */
     angles:hand=>Object.fromEntries(FINGERS.map(f=>[f,{...hand.angles[f],...Object.fromEntries(JOINTS(f).map(j=>[j,possible(j,bendNow(hand,f,j))?bendNow(hand,f,j):hand.angles[f][j]]))}])),
@@ -35,7 +40,7 @@ export function createSession(){
       for(const side of Object.keys(hands)){const mine=list.filter(h=>h.side===side);if(mine.length===1)hands[side].push({t,hand:mine[0]})}},
     count:side=>hands[side].length,
     /** How many times this hand has closed so far: what most of its fingers say. */
-    closed:side=>middle(FINGERS.slice(1).map(f=>visits(ends(side,f).closed).filter(g=>g.length>=FEWEST).length)),
+    closed:side=>middle(FINGERS.slice(1).map(f=>visits(side,ends(side,f).closed).filter(g=>g.length>=FEWEST).length)),
     /** For the bands on the live screen: 5th and 95th percentile so far. */
     span(side,finger,joint='total'){
       const v=hands[side].map(f=>joint==='total'?totalNow(f.hand,finger):bendNow(f.hand,finger,joint)).filter(v=>joint==='total'?whole(v):possible(joint,v));
@@ -50,9 +55,9 @@ export function createSession(){
           const run=joint==='total'?sessionOf(all,finger,joint,f=>totalNow(f,finger),whole):sessionOf(all,finger,joint);
           return ['extension','flexion'].flatMap(movement=>{
             const list=end[movement==='extension'?'open':'closed'],from=pointsFor(finger,movement),read=(f,p)=>reading(f.hand,p,finger,joint);
-            const v=list.map(f=>read(f,from)).filter(Number.isFinite),other=list.map(f=>read(f,from==='3d'?'picture':'3d')).filter(Number.isFinite);
+            const v=list.map(f=>read(f,from)).filter(Number.isFinite),other=list.filter(f=>forward(f.hand,from==='3d'?'picture':'3d',finger,joint)).map(f=>read(f,from==='3d'?'picture':'3d')).filter(Number.isFinite);
             if(v.length<FEWEST)return [];
-            const tries=visits(list).map(g=>g.map(f=>read(f,from)).filter(Number.isFinite)).filter(g=>g.length>=FEWEST).map(g=>Math.round(middle(g))).slice(0,12);
+            const tries=visits(side,list).map(g=>g.map(f=>read(f,from)).filter(Number.isFinite)).filter(g=>g.length>=FEWEST).map(g=>Math.round(middle(g))).slice(0,12);
             return [{id:`${about.time}/${side}/${finger}/${joint}/${movement}`,kind:'camera',side,finger,joint,movement,motion:'active',bend_deg:Math.round(middle(v)),
               tries:tries.join(' '),trust:joint!=='total'&&reported(finger,joint,movement)?null:'rough',points:from,other_deg:other.length?Math.round(middle(other)):null,
               low_deg:share(v,.05),high_deg:share(v,.95),...run,palm_share:Math.round(near*100)/100,hand_view:square<.5?'side':'palm',...about}];
@@ -62,7 +67,7 @@ export function createSession(){
     })},
     /** Each finger's own curl range, for hand control (../record/profile.mjs). */
     curls({time,device,sample=false}){return Object.keys(hands).flatMap(side=>FINGERS.slice(1).flatMap(finger=>{
-      const end=ends(side,finger),of=list=>visits(list).filter(g=>g.filter(f=>Number.isFinite(f.hand.curl?.[finger])).length>=FEWEST).map(g=>Math.max(0,Math.round(middle(g.map(f=>f.hand.curl?.[finger]).filter(Number.isFinite))))).slice(0,12);
+      const end=ends(side,finger),of=list=>visits(side,list).filter(g=>g.filter(f=>Number.isFinite(f.hand.curl?.[finger])).length>=FEWEST).map(g=>Math.max(0,Math.round(middle(g.map(f=>f.hand.curl?.[finger]).filter(Number.isFinite))))).slice(0,12);
       return end.open.length?[{time,device,sample,side,finger,open:of(end.open),point:[],fist:of(end.closed)}]:[];
     }))},
   };

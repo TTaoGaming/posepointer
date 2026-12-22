@@ -27,6 +27,7 @@ body:not([data-screen=start]) #ready,body:not([data-screen=start]) #how,body:not
 .chart thead th:first-child{font-size:17px}.chart thead th{padding:0}.chart thead th:first-child{padding-left:6px}
 .chart button{width:100%;min-height:44px;border:0;border-bottom:4px solid var(--c);border-radius:0;background:none;padding:0;font-size:14px}
 .chart small{display:block;font-weight:500;font-size:clamp(9.5px,.76*var(--u),15px);letter-spacing:-.4px;white-space:nowrap}.chart td{cursor:pointer}.chart td b{display:inline-block;font-size:min(22px,var(--u));letter-spacing:-.3px;padding:2px 3px;white-space:nowrap}.chart .total b{font-size:min(22px,.93*var(--u));letter-spacing:-.5px;padding:2px 0}.chart .total{background:#eef0f4}
+.chart .low{display:block;margin:0 3px}.chart .low small:first-child:not(:last-child){text-align:left;font-size:clamp(9.5px,.68*var(--u),15px)}.chart .low small+small{text-align:right}
 .chart .err{display:block;position:relative;height:10px;margin:1px 6px;background:linear-gradient(var(--grid),var(--grid)) center/100% 2px no-repeat}
 .chart .err::before{content:"";position:absolute;inset:0 var(--b) 0 var(--a);border:solid var(--c);border-width:0 2px;background:linear-gradient(var(--c),var(--c)) center/100% 3px no-repeat;min-width:4px}
 .chart .err i{position:absolute;top:1.5px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--ink)}

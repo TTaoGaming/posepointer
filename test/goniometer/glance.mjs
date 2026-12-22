@@ -18,11 +18,14 @@ const MOST={mcp:100,pip:120,dip:90,ip:100,total:320};
 function one(rows,fits,now,finger,joint){
   const get=move=>{const all=now?history(rows,now.side,finger,joint,move,!!now.sample):[],r=last(all);return r&&r.time===now.time?{r,all}:null};
   const bent=get('flexion'),flat=get('extension'),any=bent?.r??flat?.r;if(!any)return null;
-  const out={joint,p05:any.p05_deg,p95:any.p95_deg,readings:any.readings??0,seconds:any.seconds??null,line:any.line?any.line.split(' ').map(v=>v==='-'?null:+v):null,open:null,closed:null,weak:false,past:false,best:null,error:'',progress:'',before:null,ext:null,flex:null,openRow:flat?.r??null,row:bent?.r??null};
+  const out={joint,p05:any.p05_deg,p95:any.p95_deg,readings:any.readings??0,seconds:any.seconds??null,line:any.line?any.line.split(' ').map(v=>v==='-'?null:+v):null,open:null,closed:null,weak:false,past:false,best:null,error:'',progress:'',before:null,beyond:null,ext:null,flex:null,openRow:flat?.r??null,row:bent?.r??null};
   const ends=(r,both)=>{const t=(r.tries??'').split(' ').filter(Boolean).map(Number).filter(Number.isFinite),v=[r.low_deg??Math.min(...t,r.bend_deg),r.high_deg??Math.max(...t,r.bend_deg),both?r.other_deg:null].filter(v=>v!==null&&ok(joint,v));return v.length?[Math.min(...v),Math.max(...v)]:null};
-  if(flat)out.open=ends(flat.r,false);
+  if(flat)out.open=ends(flat.r,finger==='thumb'); // a finger's straight end has a better camera method, a thumb's has not
+ 
   const fix=q=>v=>{const c=correct({...q,bend_deg:v},fits);return c?Math.round(c.bend_deg):v};
   if(flat&&joint!=='total')out.ext=end(joint,flat.r,out.open,false,fix(flat.r),byHand(rows,flat.r)?.bend_deg??null);
+  // bent back past the limit: a tracking fault or a real swan neck, and the camera cannot say which. No number, but never silent
+  if(flat&&joint!=='total'&&[flat.r.bend_deg,...(flat.r.tries??'').split(' ').filter(Boolean).map(Number)].some(v=>v<0&&!ok(joint,v))){out.beyond={own:byHand(rows,flat.r)?.bend_deg??null};out.ext=null}
   if(!bent)return out;
   const r=bent.r,fixed=correct(r,fits),fit=fits.get(group(r)),mine=r.device?bent.all.filter(x=>x.device===r.device):[r];
   out.weak=!fixed&&withheld(r);
@@ -65,17 +68,21 @@ const range=(a,b)=>a===b?`${a}`:`${a}–${b}`,mean=a=>Math.round(a.reduce((x,y)=
 export const signed=bend=>bend>0?`-${bend}`:bend<0?`+${-bend}`:'0';
 /** Tries further apart than this do not agree; the forms read to the nearest 5 degrees. Our own choice, not a clinical rule. */
 export const AGREE=10;
+/** Stands where a number would, for a joint a person must check. */
+export const BY_HAND='†';
+/** A range wider than this is half of what most finger joints can do, so it says little. Our own choice as well. */
+const WIDE=45;
 /** Turning a hand 15 degrees moved rendered readings by up to 23 (95 in 100), so a smaller gap between two hands may be the view alone. */
 const VIEW=25,mid=a=>(a[0]+a[1])/2;
 const apart=(a,b,endless)=>!!a&&!!b&&Math.abs(mid(a)-mid(b))>=VIEW&&(a[0]>(endless[1]?Infinity:b[1])||b[0]>(endless[0]?Infinity:a[1]));
 /** One end of one joint: the last three tries, their average, and the lowest and highest reading, which always cover the tries.
- * An average alone would hide tries that disagree (80 and 20 give 50), so differ says so. past: at the end of what a finger can do. */
+ * An average alone would hide tries that disagree (80 and 20 give 50), so again says to measure again; a range too wide to use says it too. past: at the end of what a finger can do. */
 function end(joint,r,held,past,fix,own){
   if(!r)return null;
   const all=(r.tries??'').split(' ').filter(t=>t&&Number.isFinite(+t)).map(t=>fix(+t)),tries=all.slice(-3),real=tries.filter(v=>ok(joint,v)),top=MOST[joint];
   const over=past&&r.bend_deg>0,avg=over?top:real.length?mean(real):ok(joint,r.bend_deg)?fix(r.bend_deg):null;
   const lo=Math.min(...(held??[]),...real,...(avg===null?[]:[avg])),hi=over?top:Math.max(...(held??[]),...real,...(avg===null?[]:[avg]));
-  return avg===null?null:{own,tries,avg,low:lo,high:hi,past:!!over,differ:tries.length>1&&Math.max(...tries)-Math.min(...tries)>AGREE};
+  return avg===null?null:{own,tries,avg,low:lo,high:hi,past:!!over,again:(tries.length>1&&Math.max(...tries)-Math.min(...tries)>AGREE)||hi-lo>WIDE};
 }
 /** Total active motion: the bends added, less what each joint lacks of straight. Null until both ends of every joint were seen. */
 function motion(f,side){
@@ -83,22 +90,22 @@ function motion(f,side){
   if(js.some(q=>!q?.flex||!q.ext))return null;
   // the whole finger was read as one, so its own range is used: adding every joint's worst case would overstate it
   const t=f[side].total?.closed,avg=sum(q=>q.flex.avg-lack(q.ext.avg));
-  return {avg,low:Math.min(avg,(t?.[0]??avg)-sum(q=>lack(q.ext.high))),high:Math.max(avg,(t?.[1]??avg)-sum(q=>lack(q.ext.low))),past:js.some(q=>q.flex.past),differ:js.some(q=>q.flex.differ||q.ext.differ),tries:[]};
+  return {avg,low:Math.min(avg,(t?.[0]??avg)-sum(q=>lack(q.ext.high))),high:Math.max(avg,(t?.[1]??avg)-sum(q=>lack(q.ext.low))),past:js.some(q=>q.flex.past),again:js.some(q=>q.flex.again||q.ext.again),tries:[]};
 }
 /** The record sheet for one hand: fingers across, joints down, then total active motion. Each cell: ext and flex, the averages as a
  * clinic writes them; range: lowest to highest bend; bar: the same as shares of the joint's scale, 0 to 120 or 0 to 270, with the
- * average; again: the tries do not agree; differs: this range and the other hand's do not meet and lie VIEW apart.
+ * average; extRange: the same for extension, in the clinic's signs; again: measure again; differs: this range and the other hand's do not meet and lie VIEW apart.
  * A thumb has no PIP; its IP stands in the end row. */
 export function chart(g,side){
   const other=SIDES.find(s=>s!==side),span=e=>e&&[e.low,e.high];
   return ROWS.map(([joint,name,plain])=>({joint,name,plain,normal:NORMAL[joint]??null,cells:g.fingers.map(f=>{
     const j=joint==='dip'&&f.finger==='thumb'?'ip':joint;if(j==='pip'&&f.finger==='thumb')return null;
     const [q,o]=[side,other].map(s=>joint==='total'?f[s]&&{flex:f[s].motion}:f[s]?.[j]),e=q?.flex,x=q?.ext,more=e?.past?'+':'';
-    return {finger:f.finger,ext:x?signed(x.avg):joint==='total'?'':'–',flex:e?`${e.avg}${more}`:'–',range:e?range(e.low,e.high)+more:'',bar:e?[e.low,e.high,e.avg].map(v=>Math.max(0,Math.min(1,v/topOf(joint)))):null,
-      again:!!(e?.differ||x?.differ),differs:apart(span(e),span(o?.flex),[e?.past,o?.flex?.past]),openDiffers:apart(span(x),span(o?.ext),[false,false])};
+    return {finger:f.finger,ext:q?.beyond?BY_HAND:x?signed(x.avg):joint==='total'?'':'–',flex:e?`${e.avg}${more}`:'–',range:e?range(e.low,e.high)+more:'',extRange:x?x.low===x.high?signed(x.low):`${signed(x.high)} to ${signed(x.low)}`:'',bar:e?[e.low,e.high,e.avg].map(v=>Math.max(0,Math.min(1,v/topOf(joint)))):null,
+      byHand:!!q?.beyond,again:!!(e?.again||x?.again),differs:apart(span(e),span(o?.flex),[e?.past,o?.flex?.past]),openDiffers:apart(span(x),span(o?.ext),[false,false])};
   })}));
 }
 /** Every try of every joint, both hands: the rows of the second page and of the CSV. */
 export const trials=g=>g.fingers.flatMap(f=>f.joints.flatMap(j=>[['flex','Flexion'],['ext','Extension']].map(([key,movement])=>({finger:f.name,joint:CLINIC[j],movement,normal:key==='ext'?0:f.finger==='thumb'?THUMB[j]:NORMAL[j],
-  ...Object.fromEntries(SIDES.map(s=>{const e=f[s]?.[j]?.[key],say=v=>key==='ext'?signed(v):v>MOST[j]?`${MOST[j]}+`:`${v}`;
-    return [s,e&&{tries:e.tries.map(say),avg:say(e.avg)+(e.past?'+':''),low:say(key==='ext'?e.high:e.low),high:say(key==='ext'?e.low:e.high)+(e.past?'+':''),differ:e.differ,own:e.own===null?null:key==='ext'?signed(e.own):`${e.own}`}]}))}))));
+  ...Object.fromEntries(SIDES.map(s=>{const q=f[s]?.[j],e=q?.[key];if(key==='ext'&&q?.beyond)return [s,{tries:[],avg:BY_HAND,low:'',high:'',again:false,byHand:true,own:q.beyond.own===null?null:signed(q.beyond.own)}];const say=v=>key==='ext'?signed(v):v>MOST[j]?`${MOST[j]}+`:`${v}`;
+    return [s,e&&{tries:e.tries.map(say),avg:say(e.avg)+(e.past?'+':''),low:say(key==='ext'?e.high:e.low),high:say(key==='ext'?e.low:e.high)+(e.past?'+':''),again:e.again,own:e.own===null?null:key==='ext'?signed(e.own):`${e.own}`}]}))}))));
