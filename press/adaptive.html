@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PosePointer for adaptive gaming and assistive tech</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0f1b33;--soft:#4a5672;--line:#dbe2ee;--blue:#005cc4;--teal:#0a7565;--night:#0b1220;--tint:#f2f6fb}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--blue)}img,video{display:block;max-width:100%}
+.in{width:min(1040px,100% - 32px);margin:0 auto}
+.hero{background:var(--night);color:#fff;padding:18px 0 26px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:20px}
+.hero .in>div:last-child{display:grid;gap:18px;margin-top:16px}
+h1{font-size:clamp(35px,5.4vw,58px);line-height:1.04;letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
+.lead{font-size:19px;line-height:1.42;margin:0 0 16px;color:#d6deee}
+.tech{font-size:18px;line-height:1.35;font-weight:700;color:#5fe0c9;margin:0 0 8px}
+.btn{display:inline-block;background:#fff;color:var(--ink);text-decoration:none;font-weight:700;font-size:18px;padding:13px 24px;border-radius:30px}
+.free{margin:12px 0 0;color:#b4c0d8;font-size:15.5px}
+.hero img{width:100%;border-radius:14px}
+.wip{background:#e6f5f2;margin:0}.wip p{margin:0;padding:11px 0;font-size:15.5px}
+section{padding:26px 0 4px}
+h2{font-size:25px;line-height:1.2;letter-spacing:-.01em;margin:0 0 12px}
+h3{margin:0;font-size:19px;line-height:1.25}
+p{margin:6px 0}
+.apps{display:grid;gap:22px}.apps h3.g{font-size:16px;color:var(--teal);margin:0 0 8px}
+.core{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.core .app:first-child{grid-column:1/-1}.core .app:first-child .pic{aspect-ratio:16/9}
+.app{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.pic{aspect-ratio:6/5;background:var(--night);overflow:hidden}.pic.light{background:#fdfcff}
+.pic img{width:100%;height:100%;object-fit:contain}
+.txt{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1}
+.txt p{margin:3px 0 10px;font-size:15px;line-height:1.38;color:var(--soft)}
+.st{margin-top:auto;font-size:14px;font-weight:700}
+.st a{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;border-radius:20px;padding:8px 15px}
+.st span{display:inline-block;color:#3d4a63;background:#eaeff6;border-radius:20px;padding:5px 12px}
+.st i{display:none}
+.moves{display:grid;gap:12px;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin:14px -16px 0;padding-left:16px;padding-right:16px;scroll-padding:16px}
+.moves figure{margin:0;scroll-snap-align:start}
+.moves .m{aspect-ratio:3/2;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fdfcff}
+.moves img{width:100%;height:100%;object-fit:cover;object-position:center}
+figcaption{font-size:15px;margin-top:6px}
+ol{margin:0;padding-left:22px}li{margin:4px 0}
+.two{display:grid;gap:14px}
+.two>div{background:var(--tint);border-radius:14px;padding:16px 18px}
+.two h2{font-size:21px;margin-bottom:4px}
+.two ul{margin:8px 0 0;padding-left:20px}
+.tv{display:grid;gap:6px;align-items:center}
+.tv img{width:100%;max-width:440px;margin:0 auto}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.more figure{margin:0}.more img{border-radius:10px;width:100%}
+.more figcaption{font-size:14.5px;line-height:1.3;font-weight:700;margin-top:5px}.more figcaption span{display:block;font-weight:400;color:var(--soft);font-size:13.5px}
+.more img{aspect-ratio:16/11;object-fit:contain;background:var(--night)}
+video{width:100%;border-radius:14px}
+.end{display:grid;gap:4px 40px}
+.end h2{font-size:20px;margin:10px 0 2px}
+.three{display:grid;gap:12px}.three>div{border:1px solid var(--line);border-radius:14px;padding:15px 18px}.three .big{font-size:23px;font-weight:700;color:var(--teal);margin:2px 0 4px}.three p{margin:4px 0}mark{background:#ffe9a8;color:#3d2f00;border-radius:4px;padding:0 3px}.draft{background:#ffe9a8;color:#3d2f00;font-weight:700;text-align:center;padding:8px 16px;font-size:15px}
+small{display:block;color:#3c4862;font-size:13.5px;line-height:1.5;margin:20px 0 30px;border-top:1px solid var(--line);padding-top:12px}
+@media(min-width:760px){
+.hero{padding:22px 0 40px}.hero .in>div:last-child{grid-template-columns:1fr 1.08fr;gap:40px;align-items:center;margin-top:22px}
+.lead{font-size:21px}section{padding:40px 0 6px}h2{font-size:30px}
+.apps{grid-template-columns:calc((100% - 56px)*.75 + 28px) calc((100% - 56px)/4);gap:28px}.tools .core{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.play .core{grid-template-columns:1fr}.core .app:first-child{grid-column:auto}.core .app:first-child .pic{aspect-ratio:6/5}.core{grid-auto-rows:1fr}.apps>div{display:grid;grid-template-rows:auto 1fr auto}.tools .more figure{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}.tools .more img{border-radius:0}.tools .more figcaption{font-size:16px;margin:0}
+.moves{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);grid-auto-columns:auto;overflow:visible;margin:16px 0 0;padding:0}
+.three{grid-template-columns:1fr 1fr;gap:14px}.two{grid-template-columns:1fr 1fr;gap:18px}.two>div{padding:22px 24px}.two h2{font-size:23px}
+.tv{grid-template-columns:1fr 1fr;gap:40px}
+.watch{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:start}.end h2:first-child{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.moves{scroll-behavior:auto}}
+
+body{background:var(--night);color:#fff}a{color:#7fe9d5}.hero{padding-bottom:20px}.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:0;list-style:none}
+.facts li{margin:0;border:1px solid #2c3b59;border-radius:12px;padding:11px 14px;font-weight:700;font-size:16px;background:#121c31}
+.app,.moves .m{border-color:#2c3b59}.app{background:#121c31}.txt p,.more figcaption span{color:#c3cee3}.st span{background:#233253;color:#e4ebf8}.st a{background:#fff;color:var(--ink)}
+.apps h3.g{color:#5fe0c9}.know{background:#121c31;border:1px solid #2c3b59;border-radius:14px;padding:16px 18px;margin-top:26px}.know h2{font-size:21px;margin-bottom:6px}.know ul{margin:0;padding-left:20px}
+.ask{padding:26px 0 0}.ask p{max-width:46em}small{color:#b4c0d8;border-color:#2c3b59}.kit{color:#c3cee3;font-size:15.5px}
+.tools .core .app:first-child{grid-column:1/-1}
+body{font-size:18px}h4{margin:0;font-size:20px;line-height:1.25}.txt p{font-size:17.5px;line-height:1.42;color:#d6deee}.st{font-size:17px}figcaption,.kit{font-size:17.5px}.kit{color:#d6deee}.facts li{font-size:17.5px}.tech{font-size:20px}small{font-size:16.5px;color:#d0d9ea}.apps h3.g{font-size:18px}
+a:focus-visible,button:focus-visible,.moves:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-bottom:12px}.head h2{margin:0}.stop{font:inherit;font-size:17px;font-weight:700;color:#fff;background:none;border:2px solid #7f93b8;border-radius:24px;padding:9px 18px;cursor:pointer}
+@media(max-width:420px){.tools .core{grid-template-columns:1fr}.app .pic{aspect-ratio:16/9}}
+@media(min-width:760px){.facts{grid-template-columns:1fr 1fr 1.1fr 1.7fr}.tools .core .app:first-child{grid-column:auto}.know,.ask{padding:22px 24px}.ask{padding-left:0}.low{display:grid;grid-template-columns:1.15fr 1fr;gap:36px;align-items:start}.ask{margin-top:4px}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="in">
+<div class="brand"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#19c3a6" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#19c3a6"/></svg>PosePointer</div>
+<div><div><h1>No controller. Just your hand.</h1>
+<p class="tech">For adaptive gaming and assistive tech</p>
+<p class="lead">A virtual touchscreen in the air. Turn a screen you already have into a touch screen with your webcam. The video stays on your device.</p>
+<a class="btn" href="https://posepointer.com/">Try the tools</a></div>
+<img src="img/heart.png" alt="Two skeleton hands drawing a glowing red heart in the air"></div>
+</div></header>
+<main class="in">
+<ul class="facts"><li>Nothing to hold</li><li>Nothing to wear</li><li>No account to make</li><li>Free for homes, schools and therapists</li></ul>
+<section><div class="head"><h2>How it works today</h2><button class="stop" type="button" hidden>Stop moving pictures</button></div>
+<div class="moves" style="margin-top:0" tabindex="0" role="group" aria-label="Touch, choose and zoom">
+<figure><div class="m"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/draw-still.png"><img src="img/draw.gif" alt="A hand points and a line appears on the whiteboard"></picture></div><figcaption><b>Touch.</b> Point. Open your hand to lift.</figcaption></figure>
+<figure><div class="m"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/menu-still.png"><img src="img/menu.gif" alt="An open hand rests over the Menu button and the menu opens"></picture></div><figcaption><b>Choose.</b> Hold an open hand over Menu.</figcaption></figure>
+<figure><div class="m"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/zoom-still.png"><img src="img/zoom.gif" alt="Two hands point and move apart and the drawing gets bigger"></picture></div><figcaption><b>Zoom.</b> Point both hands, then spread.</figcaption></figure>
+</div></section>
+<section><h2>Useful tools, with mini-games</h2>
+<div class="apps"><div class="tools"><h3 class="g">Try now</h3><div class="core">
+<div class="app"><div class="pic"><img src="img/rom-card.jpg" alt="A 3D finger above a bar with a white box that shows the spread of the readings. Example numbers."></div><div class="txt"><h4>Hand range</h4><p>Range of motion. See about how far your knuckles bend. A camera estimate.</p><div class="st"><a href="https://posepointer.com/range/" aria-label="Try it now: Hand range">Try it now</a><i>posepointer.com/range</i></div></div></div>
+<div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="A 3D hand with muscles and tendons points, opens and closes"></picture></div><div class="txt"><h4>Hand anatomy</h4><p>See your hand as a 3D hand with part names.</p><div class="st"><a href="https://posepointer.com/anatomy/" aria-label="Try it now: Hand anatomy">Try it now</a><i>posepointer.com/anatomy</i></div></div></div>
+<div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws on a whiteboard"></picture></div><div class="txt"><h4>Whiteboard</h4><p>Draw in the air with one or two hands.</p><div class="st"><a href="https://posepointer.com/" aria-label="Try it now: Whiteboard">Try it now</a><i>posepointer.com</i></div></div></div>
+</div></div>
+<div class="play"><h3 class="g">Mini-games</h3><div class="core">
+<div class="app"><div class="pic"><img src="img/balloon.jpg" alt="Cartoon balloons, one popping where a pointer touches it"></div><div class="txt"><h4>Balloon Pop</h4><p>Pop balloons just by moving your hand. No gestures.</p><div class="st"><span>Almost ready</span></div></div></div>
+</div><p class="kit">Planned: fluid colors and a rhythm game.</p></div></div></section>
+<div class="low"><div class="know"><h2>Good to know</h2>
+<ul><li>It uses three hand shapes today: open palm, point and fist. Fitting it to your own range of movement is in progress.</li><li>Someone presses Start camera first. Touch, pen and mouse work too.</li><li>Works on desktops, laptops and Android devices so far. For a TV, a cable is recommended for less delay.</li></ul></div>
+<div class="ask"><h2>Tell me what would help</h2><p>I'm Tommy Tai and I build this myself. These are early versions. Tell me what to fix: <a href="mailto:hello@posepointer.com">hello@posepointer.com</a></p><p class="kit">Using it in a business? Ask about a license at the same address.<br>Full press kit: <a href="https://posepointer.com/press/">posepointer.com/press</a></p></div></div>
+<small>The hand pictures replay a recorded hand. A practice and access aid, not a clinical device; no outcome data yet. Hand range is a camera estimate, not a clinical measurement.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand pictures: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, adapted.</small>
+</main>
+<script>
+(function(){var b=document.querySelector('.stop'),on=true,list=[].slice.call(document.querySelectorAll('picture img'));if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;b.hidden=false;
+b.onclick=function(){on=!on;list.forEach(function(i){i.src=on?i.src.replace('-still.png','.gif'):i.src.replace('.gif','-still.png')});b.textContent=on?'Stop moving pictures':'Play moving pictures'}})();
+</script>
+</body>
+</html>
