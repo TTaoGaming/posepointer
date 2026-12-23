@@ -1,0 +1,192 @@
+// View adapter: draws whatever the model's sources hold, with three.js. Turning, zoom and picking live here.
+import * as T from '../../vendor/three-0.170.0.module.min.js';
+import {posed,matrices,bindings,SEGMENTS} from './pose.mjs';
+
+const PICKED=0x0a84ff;
+// soft unevenness, so a surface does not look like plastic; muscle gets streaks that run along the hand
+const hash=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s)};
+function noise(x,y,z){
+  const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),f=[x-i,y-j,z-k].map(t=>t*t*(3-2*t));
+  let v=0;for(let c=0;c<8;c++){const d=[c&1,c>>1&1,c>>2&1];v+=hash(i+d[0],j+d[1],k+d[2])*d.reduce((w,b,n)=>w*(b?f[n]:1-f[n]),1)}
+  return v;
+}
+function mottle(geo,layer){
+  const P=geo.attributes.position,C=new Float32Array(P.count*3),streak=layer==='muscles'||layer==='tendons';
+  for(let i=0;i<P.count;i++){
+    const x=P.getX(i),y=P.getY(i),z=P.getZ(i);
+    const n=streak?noise(x*1400,y*90,z*1400):noise(x*420,y*420,z*420)*.6+noise(x*1500,y*1500,z*1500)*.4;
+    const v=1+(n-.5)*(layer==='muscles'?.55:streak?.25:.2);C.fill(v,3*i,3*i+3);
+  }
+  geo.setAttribute('color',new T.BufferAttribute(C,3));
+}
+export function createView(canvas,model,rigOf,looks,onPick){
+  let detail='smooth',look=looks.start,pins=[],angles=null,tags=null;
+  const tint=key=>{const c=looks.looks[look].layers[key];return c?parseInt(c.slice(1),16):null};
+  const marks=canvas.parentElement.querySelector('#pins');
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(24,1,.02,5),cut=new T.Plane(new T.Vector3(0,1,0)),hands={};
+  renderer.clippingPlanes=[cut];renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+  camera.add(new T.HemisphereLight(0xfff6ee,0x4a3f4c,1.25));
+  const rim=new T.DirectionalLight(0xdfe8ff,1.2);rim.position.set(1,.3,-.4);camera.add(rim);
+  const sun=new T.DirectionalLight(0xfff1e2,2.1);sun.position.set(-.9,.9,.8);camera.add(sun);
+  const view={yaw:0,pitch:0,zoom:1,x:0,y:0};
+  let queued=0,anim=null,shown=null,aimed={};
+  const draw=()=>{queued||=requestAnimationFrame(frame)};
+
+  function build(side){
+    const rest=rigOf(side).rest,V=i=>new T.Vector3(...rest[i]);
+    // Stand the hand up: fingers to the top, palm to the viewer. The atlas faces +Z with the arm hanging down.
+    const up=V(12).sub(V(0)).normalize(),palm=new T.Vector3(0,0,1).addScaledVector(up,-up.z).normalize();
+    const turn=new T.Matrix4().makeBasis(new T.Vector3().crossVectors(up,palm),up,palm).transpose();
+    let edge=V(0).applyMatrix4(turn).y-.02;const box=new T.Box3(),v=new T.Vector3(),group=new T.Group();
+    for(let i=0;i<21;i++)box.expandByPoint(V(i).applyMatrix4(turn));
+    box.min.y=edge;box.expandByScalar(.008);
+    const mid=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
+    turn.premultiply(new T.Matrix4().makeTranslation(-mid.x,-mid.y,-mid.z));edge-=mid.y;
+    const pieces=model.sources.flatMap(s=>s.pieces(side,detail)),binds=bindings(rigOf('right').parts,pieces,side);
+    // the graphics chip does the bending: every point follows one or two bones
+    const bones=Array.from({length:SEGMENTS},()=>{const b=new T.Bone();b.matrixAutoUpdate=b.matrixWorldAutoUpdate=false;return b});
+    const skeleton=new T.Skeleton(bones,bones.map(()=>new T.Matrix4()));
+    for(const piece of pieces){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.BufferAttribute(piece.positions.slice(),3).applyMatrix4(turn));
+      if(piece.normals)geo.setAttribute('normal',new T.BufferAttribute(piece.normals.slice(),3).transformDirection(turn));
+      geo.setIndex(new T.BufferAttribute(piece.indices,1));
+      if(!piece.normals)geo.computeVertexNormals();
+      const colour=piece.colour??model.layers.get(model.structures.get(piece.key).layer).colour;
+      const layer=model.structures.get(piece.key).layer;mottle(geo,layer);
+      // a thin glossy coat reads as moist tissue
+      const n=piece.positions.length/3,which=new Uint8Array(4*n),share=new Float32Array(4*n),bind=binds.get(piece.positions);
+      for(let i=0;i<n;i++)if(bind){which[4*i]=bind.s[2*i];which[4*i+1]=bind.s[2*i+1];share[4*i]=bind.w[2*i];share[4*i+1]=bind.w[2*i+1]}else{which[4*i]=piece.segment;share[4*i]=1}
+      geo.setAttribute('skinIndex',new T.BufferAttribute(which,4));geo.setAttribute('skinWeight',new T.BufferAttribute(share,4));
+      const mesh=new T.SkinnedMesh(geo,new T.MeshPhysicalMaterial({color:colour,vertexColors:true,roughness:layer==='bones'?.55:.42,clearcoat:layer==='skin'?.1:.35,clearcoatRoughness:.35,side:T.DoubleSide}));
+      mesh.userData={piece,colour};mesh.frustumCulled=false;mesh.bind(skeleton,new T.Matrix4());group.add(mesh);
+    }
+    // where each finger is, for framing it
+    const fingers=[[1,4],[5,8],[9,12],[13,16],[17,20]].map(([a,b])=>{
+      const box=new T.Box3();for(let i=a;i<=b;i++)box.expandByPoint(V(i).applyMatrix4(turn));
+      return {at:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3()).addScalar(.028)};
+    });
+    return {group,whole:{at:new T.Vector3(),size},fingers,edge,turn,back:turn.clone().invert(),bones,rest};
+  }
+
+  // put the shown hand in the measured pose
+  const name=side=>side==='left'?'Left':'Right';
+  function bend(side){
+    const h=hands[side],points=posed(h.rest,name(side),angles),m=matrices(h.rest,points);
+    h.bones.forEach((b,i)=>{const o=12*i;b.matrixWorld.set(m[o],m[o+1],m[o+2],m[o+9],m[o+3],m[o+4],m[o+5],m[o+10],m[o+6],m[o+7],m[o+8],m[o+11],0,0,0,1).premultiply(h.turn).multiply(h.back)});
+    h.points=points.map(p=>new T.Vector3(...p).applyMatrix4(h.turn));
+    for(const mesh of h.group.children)mesh.boundingSphere=null; // tapping looks for the bent shape
+  }
+  const aim=()=>{
+    const h=hands[model.state.side],f=model.state.finger;if(f===null)return h.whole;if(!tags)return h.fingers[f];
+    // a finger that is being measured swings around its knuckle, so leave room for the whole swing
+    const k=f?4*f+1:2,long=h.points[k].distanceTo(h.points[k+1])*2.6;
+    return {at:h.points[k].clone().add(new T.Vector3(0,long*.2,0)),size:new T.Vector3(long*1.5,long*1.7,long)};
+  };
+  function frame(now){
+    queued=0;
+    const W=canvas.clientWidth,H=canvas.clientHeight;if(!shown||!W||!H)return;
+    if(anim){const t=Math.min(1,(now-anim.t0)/anim.ms),e=1-(1-t)**3;for(const k in anim.to)view[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t<1)draw();else anim=null}
+    const want=aim(),tan=Math.tan(camera.fov*Math.PI/360),wide=Math.max(want.size.x,want.size.z*.6);
+    const far=Math.max(want.size.y/2/tan,wide/2/tan/(W/H))*1.08+want.size.z/2;
+    aimed.at??=want.at.clone();aimed.far??=far;
+    aimed.at.lerp(want.at,.25);aimed.far+=(far-aimed.far)*.25;
+    if(aimed.at.distanceTo(want.at)>1e-4||Math.abs(aimed.far-far)>1e-3)draw();
+    camera.aspect=W/H;camera.zoom=view.zoom;camera.setViewOffset(W,H,-view.x,-view.y,W,H);
+    camera.position.setFromSphericalCoords(aimed.far,Math.PI/2-view.pitch,view.yaw).add(aimed.at);camera.lookAt(aimed.at);
+    camera.updateProjectionMatrix();renderer.render(scene,camera);
+    // names sit in one column beside the finger, each with a line to its part; they never overlap
+    const live=tags&&model.state.finger!==null&&!model.state.part;
+    const spots=(live?tags(model.state.finger).map(t=>({label:t.label,at:hands[shown].points[t.point]})):pins).map(p=>{const v=p.at.clone().project(camera);return {...p,x:(v.x+1)/2*W,y:(1-v.y)/2*H}}).sort((a,b)=>a.y-b.y);
+    let low=8;
+    marks.replaceChildren();
+    const ns='http://www.w3.org/2000/svg',add=(tag,attrs,parent=marks)=>{const e=document.createElement(tag);Object.assign(e,attrs);parent.append(e);return e};
+    const lines=document.createElementNS(ns,'svg');marks.append(lines);
+    const column=Math.max(8,Math.min(...spots.map(s=>s.x),W)-150);
+    for(const s of spots){
+      if(s.y<0||s.y>H||s.x<0||s.x>W)continue;
+      const y=Math.min(H-34,Math.max(low,s.y-17));low=y+40;
+      const b=live?add('span',{textContent:s.label}):add('button',{type:'button',textContent:s.label,onclick:()=>onPick(s.key)});b.style.left=column+'px';b.style.top=y+'px';if(!live)b.dataset.dwell='';
+      const l=document.createElementNS(ns,'path');l.setAttribute('d',`M${column+b.offsetWidth} ${y+17}L${s.x} ${s.y}`);lines.append(l);
+    }
+  }
+  function paint(){
+    const side=model.state.side,was=hands[side];hands[side]??=build(side);
+    if(!was){shown=null;bend(side)}
+    if(shown!==side){if(was)bend(side);scene.clear();scene.add(hands[side].group,camera);shown=side;cut.constant=-hands[side].edge}
+    for(const mesh of hands[side].group.children){
+      const {piece,colour}=mesh.userData,a=model.appearance(piece),m=mesh.material,key=model.structures.get(piece.key).layer,bone=key==='bones';
+      const see=model.layers.get(key).seeThrough,full=a.lit&&!see;
+      mesh.visible=a.visible;mesh.userData.lit=a.lit;
+      m.color.setHex(a.picked?PICKED:tint(key)??colour);
+      m.transparent=!full;m.depthWrite=full;m.opacity=full?1:a.lit?see:bone?.16:.05;m.side=full?T.DoubleSide:T.FrontSide;m.needsUpdate=true;
+      mesh.renderOrder=full?0:see?2:1;
+    }
+    pins=[];
+    if(model.state.finger!==null&&!model.state.part)for(const mesh of hands[side].group.children){
+      const {piece}=mesh.userData,s=model.structures.get(piece.key);
+      if(s.layer!=='bones'||!mesh.visible||!piece.fingers.includes(model.state.finger)||pins.some(p=>p.key===s.key))continue;
+      mesh.geometry.computeBoundingBox();
+      // a mesh shares its points with its neighbours, so take the middle of the triangles it draws
+      const box=new T.Box3(),v=new T.Vector3(),pos=mesh.geometry.attributes.position;
+      for(const i of mesh.geometry.index.array)box.expandByPoint(v.fromBufferAttribute(pos,i));
+      pins.push({key:s.key,label:s.plain.split(', ')[1]??s.plain,at:box.getCenter(new T.Vector3())});
+    }
+    draw();
+  }
+  function go(to){
+    view.yaw=Math.atan2(Math.sin(view.yaw),Math.cos(view.yaw));
+    if(to.yaw-view.yaw>Math.PI)view.yaw+=2*Math.PI;if(view.yaw-to.yaw>Math.PI)view.yaw-=2*Math.PI;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)Object.assign(view,to);else anim={from:{...view},to,t0:performance.now(),ms:380};
+    draw();
+  }
+
+  const ray=new T.Raycaster(),touches=new Map();
+  function partAt(x,y){
+    const r=canvas.getBoundingClientRect(),meshes=hands[shown].group.children.filter(m=>m.visible);
+    const at=(dx,dy)=>{
+      ray.setFromCamera(new T.Vector2((x+dx-r.left)/r.width*2-1,1-(y+dy-r.top)/r.height*2),camera);
+      const hits=ray.intersectObjects(meshes,false).filter(h=>cut.distanceToPoint(h.point)>=0);
+      const solid=hits.filter(h=>!model.layers.get(model.structures.get(h.object.userData.piece.key).layer).seeThrough);
+      return solid.find(h=>h.object.userData.lit)||solid[0]||hits[0];
+    };
+    let hit=at(0,0);
+    for(const d of [6,12])for(let a=0;a<8&&!hit;a++)hit=at(d*Math.cos(a*Math.PI/4),d*Math.sin(a*Math.PI/4));
+    return hit?.object.userData.piece.key??null;
+  }
+  const zoomBy=k=>{view.zoom=Math.max(.8,Math.min(8,view.zoom*k));if(view.zoom<=1)view.x=view.y=0;draw()};
+  const turn=(dx,dy)=>{view.yaw-=dx*.009;view.pitch=Math.max(-1.45,Math.min(1.45,view.pitch+dy*.009));draw()};
+  let moved=0;
+  canvas.addEventListener('pointerdown',e=>{if(e.button)return;canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY]);moved=touches.size>1?99:0;anim=null});
+  canvas.addEventListener('pointermove',e=>{
+    const p=touches.get(e.pointerId);if(!p)return;
+    const dx=e.clientX-p[0],dy=e.clientY-p[1],other=[...touches].find(([id])=>id!==e.pointerId)?.[1];
+    if(other){view.x+=dx/2;view.y+=dy/2;zoomBy(Math.hypot(e.clientX-other[0],e.clientY-other[1])/Math.max(20,Math.hypot(p[0]-other[0],p[1]-other[1])))}
+    else{moved+=Math.hypot(dx,dy);if(moved<=7)return;turn(dx,dy)}
+    p[0]=e.clientX;p[1]=e.clientY;
+  });
+  canvas.addEventListener('pointerup',e=>{if(touches.delete(e.pointerId)&&moved<=7&&!touches.size)onPick(partAt(e.clientX,e.clientY))});
+  canvas.addEventListener('pointercancel',e=>touches.delete(e.pointerId));
+  canvas.addEventListener('wheel',e=>{e.preventDefault();anim=null;zoomBy(Math.exp(-e.deltaY*.0015))},{passive:false});
+  new ResizeObserver(()=>{renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);draw()}).observe(canvas);
+
+  let last='';
+  model.watch(()=>{
+    // a new finger or hand starts centred
+    const now=model.state.side+model.state.finger;if(now!==last){last=now;view.zoom=1;view.x=view.y=0}
+    paint();
+  });
+  return {
+    paint,
+    /** angles as rom.mjs gives them, or null for the resting hand. tags(finger) -> [{label, point}] while measuring. */
+    pose(next,tagsOf=null){angles=next;tags=tagsOf;if(hands[model.state.side]){bend(model.state.side);draw()}},
+    look:()=>look,
+    setLook(next){look=next;paint()},
+    colourOf:key=>tint(key)??model.layers.get(key).colour,
+    detail:()=>detail,
+    setDetail(next){detail=next;for(const k in hands)delete hands[k];paint()},
+    triangles:()=>hands[shown].group.children.reduce((n,m)=>n+m.geometry.index.count/3,0),
+    face(name){go({yaw:name==='Palm'?0:name==='Back'?Math.PI:(name==='Three-quarter'?.62:1)*(model.state.side==='right'?Math.PI/2:-Math.PI/2),pitch:0,zoom:1,x:0,y:0})},
+  };
+}
