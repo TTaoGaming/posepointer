@@ -68,6 +68,7 @@ small{display:block;color:#3c4862;font-size:13.5px;line-height:1.5;margin:20px 0
 .watch{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:start}.end h2:first-child{margin-top:0}}
 @media(prefers-reduced-motion:reduce){.moves{scroll-behavior:auto}}
 
+.dev{margin:0 0 12px;font-size:17.5px;line-height:1.4}
 body{background:var(--night);color:#fff}a{color:#7fe9d5}.hero{padding-bottom:20px}.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:0;list-style:none}
 .facts li{margin:0;border:1px solid #2c3b59;border-radius:12px;padding:11px 14px;font-weight:700;font-size:16px;background:#121c31}
 .app,.moves .m{border-color:#2c3b59}.app{background:#121c31}.txt p,.more figcaption span{color:#c3cee3}.st span{background:#233253;color:#e4ebf8}.st a{background:#fff;color:var(--ink)}
@@ -86,8 +87,8 @@ a:focus-visible,button:focus-visible,.moves:focus-visible{outline:3px solid #fff
 <div class="brand"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#19c3a6" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#19c3a6"/></svg>PosePointer</div>
 <div><div><h1>No controller. Just your hand.</h1>
 <p class="tech">For adaptive gaming and assistive tech</p>
-<p class="lead">A virtual touchscreen in the air. Turn a screen you already have into a touch screen with your webcam. The video stays on your device.</p>
-<a class="btn" href="https://posepointer.com/">Try the tools</a><p style="margin:10px 0 0;font-size:15px"><b>Work in progress.</b> I am still stabilizing it.</p></div>
+<p class="lead">A virtual touchscreen in the air. Your webcam follows your hand and shows it as a 3D hand. Turn a screen you already have into a touch screen. The video stays on your device.</p>
+<p class="dev"><b>Use a laptop or an Android phone with a camera.</b> Not tested on iPad or iPhone yet.</p><a class="btn" href="https://posepointer.com/">Try the tools</a><p style="margin:10px 0 0;font-size:15px"><b>Work in progress.</b> I am still stabilizing it.</p></div>
 <img src="img/heart.png" alt="Two skeleton hands drawing a glowing red heart in the air"></div>
 </div></header>
 <main class="in">
@@ -100,7 +101,7 @@ a:focus-visible,button:focus-visible,.moves:focus-visible{outline:3px solid #fff
 </div></section>
 <section><h2>Useful tools, with mini-games</h2>
 <div class="apps"><div class="tools"><h3 class="g">Try now</h3><div class="core">
-<div class="app"><div class="pic"><img src="img/rom-card.jpg" alt="A 3D finger above a bar with a white box that shows the spread of the readings. Each bar covers two recorded fists. Raw camera estimate, not yet compared with a goniometer."></div><div class="txt"><h4>Hand range</h4><p>Range of motion. See about how far your knuckles bend. A camera estimate.</p><div class="st"><a href="https://posepointer.com/range/" aria-label="Try it now: Hand range">Try it now</a><i>posepointer.com/range</i></div></div></div>
+<div class="app"><div class="pic"><img src="img/rom-card.jpg" alt="A 3D finger above a bar with a white box that shows the spread of the readings. Each bar covers two recorded fists. Raw camera estimate, not yet compared with a goniometer."></div><div class="txt"><h4>Hand range</h4><p>Range of motion. The live tool gives a rough bend number for the four finger knuckles, not the thumb. Error bars are not in it yet.</p><div class="st"><a href="https://posepointer.com/range/" aria-label="Try it now: Hand range">Try it now</a><i>posepointer.com/range</i></div></div></div>
 <div class="app"><div class="pic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-hand-anatomy-still.png"><img src="img/loop-hand-anatomy.gif" alt="A 3D hand with muscles and tendons points, opens and closes"></picture></div><div class="txt"><h4>Hand anatomy</h4><p>See your hand as a 3D hand with part names.</p><div class="st"><a href="https://posepointer.com/anatomy/" aria-label="Try it now: Hand anatomy">Try it now</a><i>posepointer.com/anatomy</i></div></div></div>
 <div class="app"><div class="pic light"><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/loop-whiteboard-still.png"><img src="img/loop-whiteboard.gif" alt="A skeleton hand points and draws on a whiteboard"></picture></div><div class="txt"><h4>Whiteboard</h4><p>Draw in the air with one or two hands. To keep a drawing, press the small ☰ on the left, then “Save to”, before closing.</p><div class="st"><a href="https://posepointer.com/" aria-label="Try it now: Whiteboard">Try it now</a><i>posepointer.com</i></div></div></div>
 </div></div>
@@ -108,7 +109,7 @@ a:focus-visible,button:focus-visible,.moves:focus-visible{outline:3px solid #fff
 <div class="app"><div class="pic"><img src="img/balloon.jpg" alt="Cartoon balloons, one popping where a pointer touches it"></div><div class="txt"><h4>Balloon Pop</h4><p>Pop balloons just by moving your hand. No gestures.</p><div class="st"><span>Almost ready</span></div></div></div>
 </div><p class="kit">Planned: fluid colors and a rhythm game.</p></div></div></section>
 <div class="low"><div class="know"><h2>Good to know</h2>
-<ul><li>It uses three hand shapes today: open palm, point and fist. Fitting it to your own range of movement is in progress.</li><li>Someone presses Start camera first. Touch, pen and mouse work too.</li><li>Works on desktops, laptops and Android devices so far. For a TV, a cable is recommended for less delay.</li></ul></div>
+<ul><li>It uses three hand shapes today: open palm, point and fist. Fitting it to your own range of movement is in progress.</li><li>Someone presses Start camera first. Touch, pen and mouse work too.</li><li>Works on desktops, laptops and Android phones so far. For a TV, a cable is recommended for less delay.</li></ul></div>
 <div class="ask"><h2>Tell me what would help</h2><p>I'm Tommy Tai and I build this myself. These are early versions. Tell me what to fix: <a href="mailto:hello@posepointer.com">hello@posepointer.com</a></p><p class="kit">Using it in a business? Ask about a license at the same address.<br>Full press kit: <a href="https://posepointer.com/press/">posepointer.com/press</a></p></div></div>
 <small>The hand pictures replay a recorded hand. A practice and access aid, not a clinical device; no outcome data yet. Hand range is a camera estimate, not a clinical measurement.<br>Whiteboard: Excalidraw (MIT). Hand tracking: Google MediaPipe (Apache 2.0). Hand pictures: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, adapted.</small>
 </main>
