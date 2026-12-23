@@ -581,13 +581,6 @@
           "icon": "pencil-simple-line"
         }
       ],
-      "more": [
-        "redo",
-        "fit",
-        "mirror",
-        "new",
-        "panels"
-      ],
       "sizes": [
         20,
         30,
@@ -607,17 +600,16 @@
         1
       ],
       "css": {
-        "chip-width": "104px",
+        "chip-width": "120px",
         "chip-height": "96px",
         "edge": "10px",
-        "tool-height": "92px",
-        "step-height": "72px",
         "row-height": "64px",
-        "gap": "12px",
+        "gap": "8px",
         "tray-width": "560px",
-        "text-size": "17px",
-        "icon-size": "36px",
-        "button": "#1d2433e6",
+        "tray-height": "92vh",
+        "text-size": "18px",
+        "icon-size": "32px",
+        "button": "#1d2433f2",
         "button-edge": "#ffffff55",
         "ink": "#ffffff",
         "chosen": "#f3b33d",
@@ -625,22 +617,19 @@
         "tray": "#11151df2"
       },
       "cssShort": {
-        "chip-width": "88px",
-        "chip-height": "72px",
-        "tool-height": "60px",
-        "step-height": "48px",
+        "chip-width": "96px",
+        "chip-height": "64px",
         "row-height": "48px",
-        "gap": "4px",
-        "icon-size": "24px"
+        "gap": "6px",
+        "icon-size": "24px",
+        "tray-height": "100vh"
       },
       "cssBig": {
-        "chip-width": "136px",
-        "chip-height": "120px",
-        "tool-height": "120px",
-        "step-height": "96px",
-        "row-height": "96px",
-        "tray-width": "760px",
-        "text-size": "24px",
+        "chip-width": "160px",
+        "chip-height": "128px",
+        "row-height": "104px",
+        "tray-width": "860px",
+        "text-size": "26px",
         "icon-size": "48px"
       },
       "zoomTall": 0.73,
@@ -652,7 +641,34 @@
       "board": {
         "cameraView": "pip",
         "bar": "menu"
-      }
+      },
+      "pages": {
+        "main": [
+          "undo",
+          "brush",
+          "more",
+          "close"
+        ],
+        "brush": [
+          "smaller",
+          "bigger",
+          "softer",
+          "harder",
+          "add",
+          "carve",
+          "back"
+        ],
+        "more": [
+          "redo",
+          "mirror",
+          "fit",
+          "new",
+          "panels",
+          "settings",
+          "back"
+        ]
+      },
+      "sharedBarLift": "-77vh"
     }
   }
 }
