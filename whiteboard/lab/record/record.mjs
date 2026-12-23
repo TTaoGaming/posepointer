@@ -6,11 +6,18 @@
 
 export const FORMAT = 'posepointer-hand-rom', VERSION = 1;
 export const COLUMNS = ['id', 'kind', 'of', 'time', 'side', 'finger', 'joint', 'movement', 'motion', 'bend_deg', 'by', 'method',
-  'tries', 'trust', 'phone', 'camera', 'palm_share', 'hand_view', 'app_version', 'sample'];
+  'tries', 'trust', 'points', 'other_deg', 'low_deg', 'high_deg', 'p05_deg', 'p95_deg', 'readings', 'skipped', 'seconds', 'line', 'device', 'phone', 'camera', 'palm_share', 'hand_view', 'app_version', 'sample'];
 // tries: the held tries behind a camera value. trust: 'rough' when one front camera cannot carry that joint and movement.
+// points: which of the tracker's points the angle came from, '3d' (also when empty) or 'picture'; other_deg: what the
+// other points gave for the same tries. The two are never mixed in one history or one correction.
+// low_deg, high_deg: 5th and 95th percentile of the readings while this shape was held. p05_deg, p95_deg: the same over the
+// whole session; readings: how many; skipped: how many were left out because no hand can do them; seconds: how long; line: the bend over the
+// session in equal steps, '-' where nothing was read. All of it is the camera's own spread, not its error.
+// joint 'total': the finger's joints added up, knuckle to tip (total active motion).
+// device: a random id made for this file, so readings from two phones never mix. It is kept only in the person's file.
 // palm_share: palm length as a share of the picture height, to see whether the hand was as close as last time.
-const KINDS = ['camera', 'therapist', 'clinic'], NUMBERS = ['bend_deg', 'palm_share'];
-const ONE_OF = {side: ['Left', 'Right'], finger: ['thumb', 'index', 'middle', 'ring', 'little'], joint: ['mcp', 'pip', 'dip', 'ip'],
+const KINDS = ['camera', 'therapist', 'clinic'], NUMBERS = ['bend_deg', 'other_deg', 'low_deg', 'high_deg', 'p05_deg', 'p95_deg', 'readings', 'skipped', 'seconds', 'palm_share'];
+const ONE_OF = {side: ['Left', 'Right'], finger: ['thumb', 'index', 'middle', 'ring', 'little'], joint: ['mcp', 'pip', 'dip', 'ip', 'total'],
   movement: ['flexion', 'extension'], motion: ['active', 'passive']};
 
 /** @typedef {Record<string, string|number|boolean|null>} Row */
@@ -29,7 +36,7 @@ function row(raw, n) {
   if (!KINDS.includes(String(out.kind))) bad('unknown kind');
   if (!out.time || Number.isNaN(Date.parse(String(out.time)))) bad('no time');
   for (const [k, ok] of Object.entries(ONE_OF)) if (!ok.includes(String(out[k]))) bad(`${k} is not one of ${ok.join(', ')}`);
-  if (out.bend_deg === null || Math.abs(Number(out.bend_deg)) > 180) bad('angle out of range');
+  if (out.bend_deg === null || Math.abs(Number(out.bend_deg)) > (out.joint === 'total' ? 360 : 180)) bad('angle out of range');
   if (out.kind !== 'camera' && !out.of) bad('does not say which camera row it belongs to');
   return out;
 }
@@ -59,8 +66,9 @@ export function append(old, added) {
   return out;
 }
 
-/** @param {Row[]} rows */
-export const toJSON = rows => JSON.stringify({format: FORMAT, version: VERSION, rows}, null, 1);
+/** extra: other parts that travel in the same file (profile.mjs). A reader that does not know them skips them.
+ * @param {Row[]} rows @param {object} [extra] */
+export const toJSON = (rows, extra = {}) => JSON.stringify({...extra, format: FORMAT, version: VERSION, rows}, null, 1);
 
 /** One spreadsheet cell. @param {Row[string]} v */
 export function csvCell(v) {

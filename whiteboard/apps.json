@@ -12,6 +12,7 @@
     "label": "Whiteboard",
     "detail": "Draw in the air",
     "url": "apps/excalidraw/index.html",
+    "handReach": false,
     "icon": "pencil-line-fill"
   }
 ]

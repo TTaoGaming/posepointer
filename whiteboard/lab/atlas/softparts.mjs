@@ -1,9 +1,8 @@
-// Source adapter: finger pulleys, hand nerves and fat DRAWN by us around the scanned parts. Illustrations, not scans.
+// Source adapter: finger pulleys and hand nerves DRAWN by us around the scanned parts. Illustrations, not scans.
 // Pulleys: average lengths and order from 192 dissected fingers (De Las Heras 2024, J Anat, doi 10.1111/joa.14031). The
 //   thumb's four names and order follow Hand 2024, doi 10.1177/15589447241302356; its sizes are ours.
 // Nerves: branches and "in front of the arteries" from Gray's Anatomy, 20th ed. 1918, p. 938 (public domain). In the
 //   fingers they follow the scanned arteries; the way through the palm is ours.
-// Fat: the scanned skin moved inwards. Its thickness is ours.
 import {FINGERS} from './model.mjs';
 import {add,sub,dot,unit,cross,CHAIN,band} from './shapes.mjs';
 
@@ -173,23 +172,8 @@ function nerves(rig,ways){
   return out;
 }
 
-function fat(ways,skin){
-  // under the skin all round, with small lobes on the palm side where the pads are
-  const P=skin.positions,N=skin.normals,n=P.length/3,positions=new Float32Array(P.length),owner=new Int8Array(n);
-  for(let i=0;i<n;i++){
-    const p=[P[3*i],P[3*i+1],P[3*i+2]],m=[N[3*i],N[3*i+1],N[3*i+2]];
-    let near=1e9,at=null;ways.forEach((way,f)=>{const q=way.place(p);if(q.far<near){near=q.far;at={...q,f}}});
-    owner[i]=at.s>(at.f?12:4)*MM?at.f:5;
-    const pad=Math.max(0,dot(m,ways[at.f].frame(at.s).palm)),lobes=Math.sin(Math.abs(p[0])*1900)*Math.sin(p[1]*1700+1)*Math.sin(p[2]*1800+2);
-    for(let k=0;k<3;k++)positions[3*i+k]=p[k]-m[k]*(1.3+.35*lobes*pad)*MM;
-  }
-  const lists=Array.from({length:6},()=>[]);
-  for(let i=0;i<skin.indices.length;i+=3){const t=[...skin.indices.subarray(i,i+3)];lists[Math.min(...t.map(v=>owner[v]))].push(...t)}
-  return lists.map((l,f)=>({key:f<5?`${name(f)}, fat pads`:'Hand, fat under the skin',fingers:f<5?[f]:[],positions,normals:N,indices:new Uint32Array(l)}));
-}
-
-export function drawnSoftParts(scans,skin){
-  const layers=[['pulleys','Pulleys',0x58b8a8],['nerves','Nerves',0xf0d23c],['fat','Fat',0xe3b04b]].map(([key,label,colour])=>({key,label,colour,on:false,group:'more',...(key==='fat'?{seeThrough:.6}:{})}));
+export function drawnSoftParts(scans){
+  const layers=[['pulleys','Pulleys',0x58b8a8],['nerves','Nerves',0xf0d23c]].map(([key,label,colour])=>({key,label,colour,on:key==='nerves'}));
   const structures=[],part=(key,standard,layer,fingers,line,source)=>structures.push({key,plain:key,standard,layer,fingers,line,note:NOTE,source});
   FINGERS.forEach((_,f)=>{
     for(const k of f?Object.keys(LENGTH):THUMB){
@@ -201,8 +185,6 @@ export function drawnSoftParts(scans,skin){
   for(const [key,standard,fingers,line] of TRUNK)part(key,standard,'nerves',fingers,line,OURS+"Branches: Gray's Anatomy, 1918, p. 938. The exact path is ours.");
   for(const [,key,standard,fingers] of COMMON)part(key,standard,'nerves',fingers,'Splits in two where the fingers part.',NERVE_SOURCE);
   for(const [key,standard,fingers,scan] of PAIR)part(key,standard,'nerves',fingers,'Feeling for this side of the '+(fingers[0]?'finger':'thumb')+'. It lies in front of the artery.',scan?NERVE_SOURCE:OURS+"Branches: Gray's Anatomy, 1918, p. 938. The exact path is ours.");
-  for(let f=0;f<5;f++)part(`${name(f)}, fat pads`,'Subcutaneous fat of the '+(f?'finger':'thumb'),'fat',[f],'Soft pads on the palm side cushion the grip. The nail is not drawn.',OURS+'Shape follows the scanned skin. Thickness is ours.');
-  part('Hand, fat under the skin','Subcutaneous fat of the hand','fat',[],'Thick in the palm, thin on the back. Drawn here at one depth.',OURS+'Shape follows the scanned skin. Thickness is ours.');
   return {
     layers,structures,
     pieces(side){
@@ -221,7 +203,7 @@ export function drawnSoftParts(scans,skin){
           out.push({key:`${name(f)}, pulley ${k}`,fingers:[f],...mesh});
         }
       });
-      return [...out,...nerves(rig,ways),...fat(ways,skin.pieces(side)[0])];
+      return [...out,...nerves(rig,ways)];
     },
   };
 }

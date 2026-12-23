@@ -4,8 +4,8 @@ import {round,weld,normalsOf} from './smooth.mjs';
 
 const FILES=new URL('../../vendor/anatomy/',import.meta.url);
 const COLOUR={bones:0xf0e2c6,muscles:0xc4524a,tendons:0xd2a23f,arteries:0xd8263c,veins:0x3f6fd0},EXTENSOR=0x4f9b97;
-const LAYERS=[['bones','Bones',true],['muscles','Muscles',false],['tendons','Tendons',true],['arteries','Arteries',false,'more'],['veins','Veins',false,'more']]
-  .map(([key,label,on,group])=>({key,label,on,group,colour:COLOUR[key]}));
+const LAYERS=[['bones','Bones',true],['muscles','Muscles',true],['tendons','Tendons',true],['arteries','Arteries',true],['veins','Veins',true]]
+  .map(([key,label,on])=>({key,label,on,colour:COLOUR[key]}));
 
 // Which finger each point of a shared mesh serves: start from the points on the finger bones and spread along the mesh,
 // so a tendon in the palm belongs to the finger it runs to, not to the nearest bone. (From the OT tools anatomy page.)
@@ -25,19 +25,32 @@ function fingerOfPoints(p){
   return Array.from(id,i=>finger[i]);
 }
 
+// The scanned vein on the back of the hand runs through the finger tendons; in a hand it lies over them. We raise it by
+// just enough to clear them: [degrees around the vein's loop, millimetres]. softparts.test.mjs checks that it clears.
+export const VEIN_LIFT=[[48,2.9],[60,2.8],[72,1.7],[84,1],[116,.4],[130,2.4],[140,3],[156,3.8],[190,3.8],[205,3.6],[216,4.6],[224,5.6],[232,6],[244,5.8],[252,4.4],[260,3.2],[272,0]];
+export function raise(positions,table=VEIN_LIFT){
+  const out=positions.slice();
+  for(let i=0;i<out.length;i+=3){
+    const a=(Math.atan2(out[i]+.26,out[i+1]-.845)*180/Math.PI+360)%360,k=table.findIndex(([d])=>d>=a);
+    const [d1,m1]=table[k<0?table.length-1:k],[d0,m0]=table[k<0?table.length-1:Math.max(0,k-1)];
+    out[i+2]-=(d1>d0?m0+(m1-m0)*(a-d0)/(d1-d0):m1)/1000;
+  }
+  return out;
+}
+
 export async function loadScans(){
   const get=async(name,as)=>{const r=await fetch(new URL(name,as==='list'?import.meta.url:FILES));if(!r.ok)throw new Error(name);return as==='bin'?r.arrayBuffer():r.json()};
   const load=async n=>decodeAsset(await get(n+'.json'),await get(n+'.bin','bin'));
   const finer=async()=>decodeAsset(await get('fine.json','list'),await(await fetch(new URL('fine.bin',import.meta.url))).arrayBuffer());
   const [names,arm,vessels,fine]=await Promise.all([get('names.json','list'),load('upper-limb'),load('vessels'),finer()]);
   const better=new Map(fine.map(p=>[p.id,p]));
-  const parts=[...arm,...vessels],info=new Map(names.map(n=>[n.id,n])),structures=new Map(),built={};
+  const parts=[...arm,...vessels.map(p=>p.id==='FJ2280'?{...p,positions:raise(p.positions)}:p)],info=new Map(names.map(n=>[n.id,n])),structures=new Map(),built={};
   for(const n of names){
     const s=structures.get(n.plain);
     if(s){s.ids.push(n.id);continue}
     structures.set(n.plain,{key:n.plain,plain:n.plain,standard:n.standard,layer:n.layer,fingers:Array.isArray(n.fingers)?n.fingers:[],line:n.line,note:n.note,ids:[n.id]});
   }
-  for(const s of structures.values())s.source=`BodyParts3D ${s.ids.join(', ')}, CC BY 4.0, modified.`;
+  for(const s of structures.values())s.source=`BodyParts3D ${s.ids.join(', ')}, modified. From a copy marked CC BY-SA 2.1 Japan; the owner now offers the data under CC BY 4.0.`;
   const rig=(side,full)=>built[side+(full?'+':'')]??=buildRig(full?parts.map(p=>better.get(p.id)??p):parts,side);
   return {
     layers:LAYERS,structures:[...structures.values()],rig,

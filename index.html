@@ -1,45 +1,86 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-version="2026-12-23T2126Z 0191ca1">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>PosePointer: your hands control a touch app</title>
-<meta name="description" content="Move and tap a touch app by holding your hands up to the camera. A whiteboard, a hand range of motion tool and a hand anatomy viewer, free in your browser.">
-<meta name="theme-color" content="#f8fafc">
+<title>PosePointer: markerless hand tracking with a 3D hand</title>
+<meta name="description" content="A virtual touchscreen in the air. An ordinary camera follows your hand and its joints. Hand anatomy, hand range and a whiteboard, in your browser.">
+<meta name="theme-color" content="#0b1220">
 <link rel="canonical" href="https://posepointer.com/">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="whiteboard/pwa/posepointer-192.png">
 <link rel="stylesheet" href="site.css">
 <script src="fresh.js" defer></script>
 </head>
 <body>
-<header>
-  <p class="brand">PosePointer</p>
-  <h1>Your hands control the screen</h1>
-  <p>Pick a tool, then hold up your hands to the camera. No camera? Touch, pen and mouse work too.</p>
+<header class="hero">
+  <div class="in">
+    <p class="brand"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#19c3a6" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#19c3a6"/></svg>PosePointer</p>
+    <div class="say">
+      <h1>Markerless hand kinematics tracking with an anatomical 3D hand</h1>
+      <p class="lead">A virtual touchscreen in the air. An ordinary camera follows your hand and its joints. Nothing to wear or hold.</p>
+      <p class="free">Free for families and individuals. Runs in your browser.</p>
+    </div>
+    <figure>
+      <picture><source media="(prefers-reduced-motion: reduce)" srcset="img/hand-still.webp"><img src="img/hand-loop.webp" width="600" height="700" alt="A 3D hand: 21 points settle on its joints, then muscles and tendons appear"></picture>
+      <figcaption>The camera finds 21 points on your hand. The 3D hand is from Hand anatomy.</figcaption>
+    </figure>
+  </div>
 </header>
 <main>
-  <ul class="tiles">
+  <section aria-labelledby="tools">
+    <h2 id="tools">Pick a tool</h2>
+    <ul class="tiles">
     <li><a href="whiteboard/">
       <img src="img/whiteboard.jpg" width="800" height="500" alt="">
-      <h2>Whiteboard</h2><p>Draw in the air with one hand or two.</p></a></li>
+      <h2>Whiteboard</h2><p>Rough cut. Draw in the air with one hand or two.</p></a></li>
     <li><a href="whiteboard/?tester=anatomy">
       <img src="img/anatomy.jpg" width="800" height="500" alt="">
-      <h2>Hand anatomy</h2><p>Turn a 3D hand and see each part&#x27;s name.</p></a></li>
+      <h2>Hand anatomy</h2><p>Rough cut. Turn a 3D hand and see each part&#x27;s name.</p></a></li>
     <li><a href="whiteboard/?tester=range">
-      <img src="img/range.jpg" width="800" height="500" alt="">
-      <h2>Hand range</h2><p>See how far your knuckles bend, then print one page.</p></a></li>
-  </ul>
+      <img src="range/tile.jpg" width="800" height="500" alt="">
+      <h2>Hand range</h2><p>Rough cut. Open and close both hands, see how far each joint moves, and print a clinic sheet.</p></a></li>
+    <li><a href="whiteboard/?tester=pop">
+      <img src="pop/tile.jpg" width="800" height="500" alt="">
+      <h2>Balloon pop</h2><p>Rough cut. Move your hand and pop the balloons.</p></a></li>
+    <li><a href="whiteboard/?tester=sculpt">
+      <img src="sculpt/tile.jpg" width="800" height="500" alt="">
+      <h2>Sculpting</h2><p>Rough cut. Shape a clay head with your hands.</p></a></li>
+    <li><a href="whiteboard/?tester=fluid">
+      <img src="fluid/tile.jpg" width="800" height="500" alt="">
+      <h2>Fluid colors</h2><p>Rough cut. Move your hands and make color flow.</p></a></li>
+    <li><a href="whiteboard/?tester=tracer">
+      <img src="tracer/tile.jpg" width="800" height="500" alt="">
+      <h2>Letter tracing</h2><p>Rough cut. Follow the road and trace the letter.</p></a></li>
+    <li><a href="whiteboard/?tester=beatpad">
+      <img src="beatpad/tile.jpg" width="800" height="500" alt="">
+      <h2>Music maker</h2><p>Rough cut. Point to place notes, then play them.</p></a></li>
+    </ul>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>Three gestures</h2>
+      <p>Show an open hand, fairly flat, and you are ready. <b>Point</b> to touch and open to lift. A one-second <b>fist</b> rests that hand.</p>
+      <p>Today the gestures are the same for everyone. Settings that fit your own range of motion are in progress.</p>
+    </div>
+    <div>
+      <h2>On a TV or projector</h2>
+      <p>Set up your camera and device, then use it right there or on a bigger screen. A cable is recommended for less delay.</p>
+    </div>
+  </section>
+
   <section class="know" aria-labelledby="know">
-    <h2 id="know">For the therapist</h2>
+    <h2 id="know">Before you start</h2>
     <ul>
-      <li><b>Setting up.</b> Sit in good light, with the whole hand in the camera's view.</li>
-      <li><b>Privacy.</b> The camera picture is worked on in this browser and is not sent to us. There is no account and no tracking. Range of motion results are gone when you close the page, unless you save them.</li>
+      <li><b>Setting up.</b> Sit in good light, with the whole hand in the camera's view. So far it works on desktops, laptops and Android devices, and varies by device.</li>
+      <li><b>Privacy.</b> The camera picture is worked on in this browser and is not sent to us. There is no account and no analytics. Our web host, GitHub Pages, logs visitors' IP addresses. Range of motion results are gone when you close the page, unless you save them. A drawing stays in this browser, on this device, until you press New board.</li>
       <li><b>Range of motion.</b> The angles need the camera and are estimates. They are not a clinical measurement or a diagnosis, and do not replace a goniometer.</li>
-      <li><b>What works today.</b> One set of hand controls drives all three tools.</li>
+      <li><b>Who makes it.</b> PosePointer is built by one person, so things get fixed fast. Write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>. It is a practice and access aid, with no outcome data yet.</li>
     </ul>
   </section>
 </main>
-<footer><p>Hand anatomy adapted from BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Whiteboard: Excalidraw, MIT licence. Hand tracking: Google MediaPipe, Apache 2.0. Gesture settings tuned with the IPN Hand dataset, Benitez-Garcia and others, CC BY 4.0.</p></footer>
+<footer><p>Scans adapted from BodyParts3D, © The Database Center for Life Science. These files were made from a copy marked <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>; the owner now offers the data under <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Whiteboard: Excalidraw, MIT licence. 3D sculpting: SculptGL, MIT. Fluid colors: WebGL Fluid Simulation, MIT. Music: BeepBox, MIT. Hand tracking: Google MediaPipe, Apache 2.0. Gesture settings tuned with the IPN Hand dataset, Benitez-Garcia and others, CC BY 4.0. <a href="whiteboard/credits.html">All credits and licences</a></p></footer>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Anatomy asset attribution
 
-`upper-limb.bin/.json`, `vessels.bin/.json` and `body.bin/.json` are adapted from **BodyParts3D**, © The Database Center for Life Science,
-licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+`upper-limb.bin/.json`, `vessels.bin/.json` and `body.bin/.json` are adapted from **BodyParts3D**, © The Database Center for Life Science.
+These files were made from a copy marked [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/); the owner now offers the data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 - Licence record: <https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html>
 - Dataset: <https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html> (BodyParts3D 4.0, `isa_BP3D_4.0_obj_99.zip`)

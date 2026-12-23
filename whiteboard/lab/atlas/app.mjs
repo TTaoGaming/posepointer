@@ -3,87 +3,74 @@ import {createHandModel,FINGERS} from './model.mjs';
 import {loadScans} from './scans.mjs';
 import {drawnLigaments} from './ligaments.mjs';
 import {drawnSoftParts} from './softparts.mjs';
-import {loadSkin} from './skin.mjs';
 import {createView} from './view.mjs';
 import {createMeasure} from './measure.mjs';
-import {createResults} from './results.mjs';
 import {sharedCamera} from './tracker.mjs';
+import {createTeach,trackingHint} from './teach.mjs';
+import {cameraView} from './camera-view.mjs';
 
 const $=id=>document.getElementById(id);
 const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
 const css=c=>'#'+c.toString(16).padStart(6,'0');
-const VERSION=document.documentElement.dataset.version;
 const model=createHandModel();
 // Inside the whiteboard's frame: its bar, menu, pointer and camera serve this page too.
 const shared=(()=>{try{return frameElement?.id==='app'?sharedCamera():null}catch{return null}})();
-const forMeasuring='measure' in document.documentElement.dataset;
+let teach=null;
 
 function button(parent,label,act,pressed){
   const b=el('button',label,parent);b.type='button';b.dataset.dwell='';b.addEventListener('click',act);
   if(pressed)model.watch(()=>b.setAttribute('aria-pressed',String(pressed())));
   return b;
 }
-function more(open){$('sheet').hidden=!open;$('more').setAttribute('aria-expanded',String(open))}
+function more(open){$('sheet').hidden=!open;$('more')?.setAttribute('aria-expanded',String(open))}
 
-// Live angles, the short check, and the results sheet
-function measuring(view,looks,clip){
+// The hand on the screen follows the hand in the camera. Readings and reports are Hand range's job.
+function following(view,looks,clip){
   for(const [key,l] of Object.entries(looks.looks)){
     const b=button($('looks'),l.label,()=>{view.setLook(key);model.repaint()});
     model.watch(()=>b.setAttribute('aria-pressed',String(view.look()===key)));
   }
-  const say=$('say');let results;
-  const phone=navigator.userAgentData?.platform||/iPhone|iPad|Android|Mac|Windows|CrOS|Linux/.exec(navigator.userAgent)?.[0]||'unknown';
-  let device=phone;navigator.userAgentData?.getHighEntropyValues?.(['model']).then(d=>{if(d.model)device=`${d.model} (${phone})`}).catch(()=>{});
-  let last='';
+  const say=$('say');let last='';
   const paint=state=>{
-    $('pip').hidden=!state.on;$('cam').hidden=state.recorded||!!state.shared;$('stop').hidden=!state.on;$('go').hidden=state.on&&!!state.say;
-    $('go').textContent=state.busy?'Starting…':state.on?'Check':'Measure';$('go').disabled=state.busy;
-    const hint=state.on?(state.stopped?'The camera stopped. Angles not measured.':state.seen?(model.state.finger===null?'Pick a finger to see its angles':''):'Show one hand to the camera'):model.state.finger===null?'':'Angles not measured';
-    const now=JSON.stringify([state.say,hint]);if(now===last)return;last=now;
-    say.replaceChildren();say.hidden=!state.say&&!hint;
-    if(!state.say){say.textContent=hint;return}
-    el('b',state.say.title,say);if(state.say.count)el('span',state.say.count,say);if(state.say.line)el('small',state.say.line,say);
-    const m=el('meter','',say);m.value=state.say.progress;
+    $('pip').hidden=!state.on||!!state.shared; // on the bar, its own camera view shows the person
+    $('cam').hidden=state.recorded||!!state.shared;
+    teach?.paint();
+    const hint=trackingHint(state,model.state.side==='left'?'Left':'Right');if(hint===last)return;last=hint;
+    say.hidden=!hint;say.textContent=hint;
   };
-  const measure=createMeasure({model,view,video:$('cam'),picture:$('points'),clip,shared,onState:paint,
-    onRows:(check,from)=>results.add(check.rows({time:new Date().toISOString(),phone:device,camera:from.name,app_version:VERSION,sample:from.recorded}))});
-  results=createResults({box:$('results'),model,button,el,measure,stamp:VERSION});
+  const measure=createMeasure({model,view,video:$('cam'),picture:$('points'),clip,shared,onState:paint});
   // a bend is seen from the side
   const sideOn=()=>model.state.finger===null?'Three-quarter':'Thumb';
   const start=async from=>{
-    $('ask').hidden=true;$('results').hidden=true;more(false);
-    if(shared&&!shared.live&&from==='camera'){say.hidden=false;last='';say.textContent='Angles not measured. Start the camera on the bar first.';return}
+    more(false);last='';
+    if(shared&&!shared.live&&from==='camera'){say.hidden=false;say.textContent='Press “Tap to start” on the bar first.';return}
     try{await measure.start(from);view.face(sideOn())}
-    catch(e){console.error(e);say.hidden=false;last='';say.textContent=e.name==='NotAllowedError'?'The camera is blocked here. Angles not measured.':e.name==='NotFoundError'?'No camera found. Angles not measured.':'The camera did not start. Angles not measured.'}
+    catch(e){console.error(e);say.hidden=false;last='';say.textContent=e.name==='NotAllowedError'?'The camera is blocked here.':e.name==='NotFoundError'?'No camera found.':e.name==='NotReadableError'?'Another tab or app is using the camera.':e.name==='TrackerError'?'Hand tracking did not start. Reload the page.':'The camera did not start.'}
   };
-  $('go').addEventListener('click',()=>{if(measure.state.on){$('results').hidden=true;measure.check()}else if(clip)$('ask').hidden=!$('ask').hidden;else start('camera')});
-  $('stop').addEventListener('click',()=>{measure.stop();view.face('Palm')});
-  $('show').addEventListener('click',()=>{if($('results').hidden){more(false);$('ask').hidden=true;results.show()}else $('results').hidden=true});
-  if(clip){button($('ask'),'Use my camera',()=>start('camera'));button($('ask'),'Watch the recorded hand',()=>start('recorded'))}
   if(shared){
     let greeted=false;
     window.posePointerPage={
-      get handsBusy(){return !!measure.state.say}, // hands being measured are not pressing buttons
-      leave:()=>results.rows().length?'Results are not kept. Save them first.':'',
-      hands(f){shared.take(f);if(forMeasuring&&!greeted&&f.hands.length){greeted=true;start('camera')}}};
+      get drawsHands(){return measure.state.on}, // the model is the person's own hand; a second one would cover it
+      actions:[{label:'Layers and views',run:()=>more(true)}], // in the bar's own Menu, so that there is only one
+      hands(f){shared.take(f);if(!greeted&&f.hands.length){greeted=true;start('camera')}}};
   }
   let finger=null;
   model.watch(()=>{
-    paint(measure.state);results.refresh();
+    paint(measure.state);
     if(model.state.finger!==finger){finger=model.state.finger;if(measure.state.on)view.face(sideOn())}
   });
-  return {measure,results};
+  return {measure,start};
 }
 
 function controls(view){
   button($('fingers'),'Whole hand',()=>model.focus(null),()=>model.state.finger===null);
   FINGERS.forEach((f,i)=>button($('fingers'),f,()=>model.focus(i),()=>model.state.finger===i));
-  const order=['skin','bones','muscles','tendons','ligaments','pulleys','nerves','fat','arteries','veins'];
+  const order=['bones','muscles','tendons','ligaments','pulleys','nerves','arteries','veins'];
   for(const l of [...model.layers.values()].sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))){
-    const b=button(l.group==='more'?$('more-layers'):$('layers'),l.label,()=>model.toggle(l.key),()=>model.state.on[l.key]);
+    const b=button($('layers'),l.label,()=>model.toggle(l.key),()=>model.state.on[l.key]);
     const dot=el('i','',b);b.prepend(dot);model.watch(()=>dot.style.background=css(view.colourOf(l.key)));
   }
-  const m=button($('layers'),'More',()=>more($('sheet').hidden));m.id='more';m.setAttribute('aria-expanded','false');
+  if(!shared){const m=button($('layers'),'More',()=>more($('sheet').hidden));m.id='more';m.setAttribute('aria-expanded','false')}
   for(const name of ['Palm','Back','Thumb'])button($('views'),name+' side',()=>{view.face(name);more(false)});
   for(const side of ['left','right'])button($('sides'),side==='left'?'Left hand':'Right hand',()=>{model.side(side);more(false)},()=>model.state.side===side);
   button($('sides'),'Start again',()=>{model.reset();view.face('Palm');more(false)});
@@ -104,7 +91,7 @@ function controls(view){
   };
   $('search').addEventListener('input',list);list();
   model.watch(()=>{
-    const card=$('card'),s=model.state.part&&model.structures.get(model.state.part);
+    const card=$('card'),s=!model.state.quiz&&model.state.part&&model.structures.get(model.state.part);
     card.hidden=!s;card.replaceChildren();if(!s)return;
     el('h2',s.plain,card);el('p',s.standard,card,'std');el('p',s.line,card);
     if(s.note)el('p',s.note,card,'src');
@@ -118,17 +105,19 @@ try{
   const scans=await loadScans();
   model.add(scans);
   model.add(drawnLigaments(scans));
-  const skin=await loadSkin();
-  model.add(drawnSoftParts(scans,skin));
-  model.add(skin);
+  model.add(drawnSoftParts(scans));
   const looks=await (await fetch(new URL('looks.json',import.meta.url))).json();
   // a private preview may carry a recorded hand (tracked points only); a build never has one
   const clip=document.documentElement.dataset.recorded?await (await fetch(document.documentElement.dataset.recorded)).json():null;
-  const view=createView($('gl'),model,side=>scans.rig(side),looks,key=>model.select(key));
+  const view=createView($('gl'),model,side=>scans.rig(side),looks,key=>{if(!model.state.quiz)model.select(key)});
   controls(view);
-  const tools=measuring(view,looks,clip);
+  const tools=following(view,looks,clip);
   model.reset();
-  if(forMeasuring)model.focus(1);
+  $('dock').prepend($('card'));
+  const bank=await (await fetch(new URL('quiz-hand.json',import.meta.url))).json();
+  teach=createTeach({bank,model,view,...tools,button,el,more,shared});
+  // opened by itself: the same camera view the whiteboard's bar gives, around the page's own camera
+  if(!shared)cameraView('anatomy',$('pip'));
   $('status').hidden=true;
   window.handAtlas={model,view,...tools};
 }catch(e){console.error(e);$('status').textContent='The hand did not load: '+e.message}

@@ -22406,7 +22406,290 @@ IM.displayName = "Excalidraw";
 
 // app.js
 window.EXCALIDRAW_ASSET_PATH = new URL("assets/", document.baseURI).href;
-(0, import_client.createRoot)(document.getElementById("root")).render(import_react123.default.createElement("div", { style: { height: "100vh" } }, import_react123.default.createElement(IM, { initialData: { appState: { activeTool: { type: "freedraw", locked: true, lastActiveTool: null, customType: null }, viewBackgroundColor: "#ffffff" } } })));
+(0, import_client.createRoot)(document.getElementById("root")).render(import_react123.default.createElement("div", { style: { height: "100vh" } }, (() => {
+// How this site mounts the stock Excalidraw: the drawing stays on this device, the menu has no links that leave the site,
+// and a "New board" button clears it. site/build.py puts this in place of the plain mount line of the stock bundle and
+// changes nothing else in that file. Everything here goes through Excalidraw's own settings (initialData, onChange,
+// excalidrawAPI, renderTopRightUI, MainMenu).
+// restore is Excalidraw's own first step with every saved drawing.
+// drawings: from site/apps.json. With keep false nothing is stored or read: the board says so, and the browser asks before a drawing is left.
+function boardMount(React, Board, Menu, restore, first, drawings) {
+  const h = React.createElement;
+  const keeps = drawings.keep, NOT_KEPT = "This board does not keep your drawing. Save a copy before you leave.";
+  const open = keeps && new Promise((done, fail) => {
+    const ask = indexedDB.open("posepointer.board", 1);
+    ask.onupgradeneeded = () => ask.result.createObjectStore("board");
+    ask.onsuccess = () => done(ask.result);
+    ask.onerror = ask.onblocked = () => fail(ask.error ?? new Error("the browser's storage is busy"));
+  });
+  const store = (mode, act) => open.then(db => new Promise((done, fail) => {
+    const work = db.transaction("board", mode), got = act(work.objectStore("board"));
+    work.oncomplete = () => done(got.result);
+    work.onerror = work.onabort = () => fail(work.error);
+  }));
+  let api, keep = false, told = false, seen = "", timer;
+  const tell = message => { if (!told) { told = true; api?.setToast({ message, duration: 8000, closable: true }); } };
+  // One damaged line, picture or view would leave the board blank on every visit. So what Excalidraw can't draw is left
+  // out, and the whole saved drawing is set aside under "damaged" until the board is cleared.
+  const number = Number.isFinite, record = v => v !== null && typeof v === "object", types = new Set(["rectangle", "diamond", "ellipse", "line", "arrow", "freedraw", "text", "image", "frame", "magicframe", "embeddable", "iframe"]);
+  const point = p => Array.isArray(p) && number(p[0]) && number(p[1]);
+  const drawable = e => record(e) && typeof e.id === "string" && types.has(e.type) && ["x", "y", "width", "height", "angle"].every(k => number(e[k])) &&
+    (!["line", "arrow", "freedraw"].includes(e.type) || Array.isArray(e.points) && e.points.length > 0 && e.points.every(point)) &&
+    (e.type !== "text" || typeof e.text === "string" && number(e.fontSize)) &&
+    (e.link == null || typeof e.link === "string") && (e.boundElements == null || Array.isArray(e.boundElements) && e.boundElements.every(record));
+  // What else each kind of thing carries, and what Excalidraw may meet there. Something that is not there gets its own default.
+  const text = v => typeof v === "string", list = good => v => Array.isArray(v) && v.every(good), end = v => record(v) && text(v.elementId) && (v.fixedPoint == null || point(v.fixedPoint));
+  const kinds = { ...Object.fromEntries(["strokeWidth", "roughness", "opacity", "seed", "version", "versionNonce", "fontSize", "fontFamily", "lineHeight"].map(k => [k, number])),
+    ...Object.fromEntries(["fillStyle", "strokeStyle", "strokeColor", "backgroundColor", "textAlign", "verticalAlign", "originalText", "containerId", "frameId", "index", "font", "name", "startArrowhead", "endArrowhead", "strokeSharpness"].map(k => [k, text])),
+    groupIds: list(text), pressures: list(number), scale: point, lastCommittedPoint: point, startBinding: end, endBinding: end, roundness: v => record(v) && number(v.type), crop: v => record(v) && Object.values(v).every(number) };
+  const sane = e => drawable(e) && Object.entries(kinds).every(([k, good]) => e[k] == null || good(e[k]));
+  // The rest is asked of Excalidraw itself, one thing at a time and then all together: what it can't open is left out.
+  const opened = items => { try { return restore(structuredClone(items), null, { repairBindings: true }); } catch { return null; } };
+  const sift = (items, kept = []) => {
+    if (!items.length || opened([...kept, ...items])) return items;
+    if (items.length === 1) return [];
+    const half = items.length >> 1, left = sift(items.slice(0, half), kept);
+    return [...left, ...sift(items.slice(half), [...kept, ...left])];
+  };
+  const tiny = e => Array.isArray(e.points) ? e.points.length < 2 : !e.width && !e.height; // Excalidraw drops these: a press that has not moved yet
+  const each = good => (...entry) => { try { return good(...entry); } catch { return false; } }; // one bad entry costs only itself
+  // The pen comes back as it was left. Each setting is taken only if it is one the board can use.
+  const color = v => typeof v === "string" && /^(#[0-9a-f]{3,8}|transparent)$/i.test(v), within = (low, high) => v => number(v) && v >= low && v <= high, among = (...all) => v => all.includes(v);
+  const PEN = { currentItemStrokeColor: color, currentItemBackgroundColor: color, currentItemStrokeWidth: within(.5, 20), currentItemOpacity: within(1, 100),
+    currentItemStrokeStyle: among("solid", "dashed", "dotted"), currentItemFillStyle: among("hachure", "cross-hatch", "solid", "zigzag") };
+  const pen = from => Object.fromEntries(Object.entries(PEN).filter(([key, good]) => good(from[key])).map(([key]) => [key, from[key]]));
+  function sound(saved, files) {
+    const seen = record(saved.view) ? saved.view : {}, view = { ...first.appState, ...pen(seen) };
+    if (typeof seen.viewBackgroundColor === "string") view.viewBackgroundColor = seen.viewBackgroundColor;
+    if (number(seen.scrollX) && number(seen.scrollY) && seen.zoom?.value >= .1 && seen.zoom.value <= 30) Object.assign(view, { scrollX: seen.scrollX, scrollY: seen.scrollY, zoom: { value: seen.zoom.value } });
+    const pictures = Object.fromEntries(Object.entries(record(files) ? files : {}).filter(each(([id, f]) => record(f) && f.id === id && typeof f.dataURL === "string" && /^data:[^,]+,./.test(f.dataURL) && typeof f.mimeType === "string")));
+    // Without its file a picture is only a gray plate over what lies under it.
+    const elements = sift(saved.elements.filter(each(e => sane(e) && (e.isDeleted || !tiny(e)) && opened([e])?.length === 1 && (e.type !== "image" || e.isDeleted || typeof e.fileId === "string" && Object.hasOwn(pictures, e.fileId)))));
+    return { whole: elements.length === saved.elements.length && Object.keys(pictures).length === Object.keys(files ?? {}).length, elements, files: pictures, appState: view };
+  }
+  // One tab edits at a time (see the turn, below). Where a browser can't arrange that, both keep into the same place, and so may a
+  // tab that had to hand over before it was done. So what is there by now and never was on this board came from another tab and
+  // stays. met: the things that are or were on this board, each with its version when last kept.
+  const met = new Map(), meet = list => { for (const e of list) if (typeof e?.id === "string") met.set(e.id, e.version ?? 0); };
+  let shared = false, stored = new Set();
+  const news = keeps && typeof BroadcastChannel === "function" ? new BroadcastChannel("posepointer.board") : null;
+  function together(mine, old) {
+    const byId = new Map(mine.map(e => [e.id, e])), there = Array.isArray(old?.elements) ? old.elements.filter(e => typeof e?.id === "string") : [];
+    const later = new Map(there.filter(e => (e.version ?? 0) > (byId.get(e.id)?.version ?? met.get(e.id) ?? -1)).map(e => [e.id, e])); // new there, or changed there since
+    if (!shared && [...later.values()].some(e => !e.isDeleted && !byId.has(e.id))) { shared = true; api?.setToast({ message: "This board is open in another tab too. Both drawings are kept. Open the board again to see them together.", duration: 8000, closable: true }); }
+    return [...mine.map(e => later.get(e.id) ?? e), ...[...later.values()].filter(e => !byId.has(e.id))];
+  }
+  // A page that closes or reloads may be gone before the storage has written. So what was drawn last is also put, at once,
+  // where it can be found on the next visit: with what was on this board and is not any more. noted: which save that note is of.
+  const LATE = "posepointer.board.late.", mine = LATE + Math.random().toString(36).slice(2);
+  let found = new Map(), noted = 0;
+  function leave({ n, elements, state, files }) {
+    const here = new Set(elements.map(e => e.id)), used = new Set(elements.map(e => e.fileId));
+    const left = { elements, gone: [...met.keys()].filter(id => !here.has(id)), view: { viewBackgroundColor: state.viewBackgroundColor, scrollX: state.scrollX, scrollY: state.scrollY, zoom: state.zoom, ...pen(state) } };
+    const pictures = Object.fromEntries(Object.entries(files).filter(([id]) => used.has(id)));
+    for (const extra of [{ files: pictures }, {}]) try { localStorage.setItem(mine, JSON.stringify({ ...left, ...extra })); noted = n; return; } catch { /* too big with its pictures, or refused */ }
+  }
+  function withLate([saved, files]) {
+    found = new Map();
+    try {
+      for (const key of Object.keys(localStorage).filter(k => k.startsWith(LATE))) {
+        const note = localStorage.getItem(key), late = JSON.parse(note); found.set(key, note);
+        if (!Array.isArray(late?.elements)) continue;
+        const gone = new Set(late.gone), old = Array.isArray(saved?.elements) ? saved.elements.filter(e => !gone.has(e?.id)) : [], byId = new Map(late.elements.map(e => [e?.id, e]));
+        const newer = e => { const l = byId.get(e?.id); byId.delete(e?.id); return l && (l.version ?? 0) > (e.version ?? 0) ? l : e; };
+        saved = { ...saved, view: late.view, elements: [...old.map(newer), ...byId.values()] }; files = { ...late.files, ...files };
+      }
+    } catch (error) { console.warn("What was drawn last could not be read:", error); }
+    return [saved, files];
+  }
+  // The saved drawing, with what was left by a page that closed too fast.
+  const read = () => Promise.race([Promise.all(["now", "files"].map(key => store("readonly", s => s.get(key)))), new Promise((_, fail) => setTimeout(fail, 3000, new Error("the browser's storage did not answer")))])
+    .then(kept => {
+      const [saved, files] = withLate(kept);
+      met.clear();
+      if (!Array.isArray(saved?.elements)) return first;
+      if (Array.isArray(kept[0]?.elements)) meet(kept[0].elements); // what is damaged too: it is set aside below, not kept again
+      const { whole, ...drawing } = sound(saved, files);
+      stored = new Set(Object.keys(kept[1] ?? {}));
+      const damaged = message => {
+        store("readwrite", s => s.put({ saved, files }, "damaged")).catch(() => {});
+        setTimeout(() => api?.setToast({ message, duration: 8000, closable: true }), 1500);
+      };
+      if (!whole) damaged("Part of your saved drawing was damaged and could not be opened.");
+      // A picture shows whether it is whole only when it is read. The board does not wait for that.
+      else Promise.all(Object.values(drawing.files).map(f => { const i = new Image(); i.src = f.dataURL; return i.decode(); })).catch(() => damaged("A picture in your saved drawing is damaged and can't be shown."));
+      return drawing;
+    });
+
+  // The turn to edit is a lock that the browser gives to one tab and takes back by itself when that tab is gone. The other tabs
+  // only look. take: asks for it, and gives up after so many ms, or takes it away from a tab that does not answer (steal).
+  const locks = navigator.locks, LOCK = "posepointer.board";
+  let edits = false, release = null, show = () => {};
+  // A tab that hands over keeps what it has first. What can't be kept stays open here, where a copy can still be saved.
+  const rest = () => { turn(false); save(); return settled().then(() => { if (unkept) turn(true); }); };
+  const turn = yes => { edits = yes; show(yes); };
+  const take = (wait, steal) => !locks ? Promise.resolve(true) : new Promise(done => {
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), wait); let mineNow;
+    locks.request(LOCK, steal ? { steal } : { signal: stop.signal }, () => { clearTimeout(late); return new Promise(over => { release = mineNow = over; done(true); }); }).catch(error => {
+      if (mineNow && release === mineNow) { release = null; rest(); } // another tab took it
+      done(error.name !== "AbortError"); // no such thing here after all: then every tab edits
+    });
+  });
+  const give = () => { const over = release; release = null; over?.(); };
+  // What is stored by now comes onto the board that is already open, all of it: things, pictures, background and place.
+  let looked = 0;
+  const renew = (n = ++looked) => read().then(({ elements = [], files = {}, appState }) => {
+    if (n !== looked) return; // a later look is under way
+    api.addFiles(Object.values(files));
+    const { viewBackgroundColor, scrollX, scrollY, zoom } = appState;
+    api.updateScene({ elements: opened(elements) ?? [], appState: { viewBackgroundColor, ...(zoom && { scrollX, scrollY, zoom }) }, captureUpdate: "NEVER" }); api.history.clear();
+  });
+  let taking = false;
+  async function takeOver(ask) {
+    if (edits || taking || !keep) return;
+    taking = true;
+    try {
+      if (ask) news?.postMessage("ask");
+      if (!(await take(ask ? 2000 : 300) || ask && await take(0, true))) return;
+      await renew(); turn(true);
+    } catch (error) { console.warn("The board could not be taken over:", error); give(); } finally { taking = false; }
+  }
+  if (news) news.onmessage = ({ data }) => {
+    if (data === "forget") return void forget();
+    if (data === "ask" && edits && locks) rest().then(give);
+    else if (edits || document.hidden || !api) return;
+    else if (data === "free") takeOver(false);
+    else if (data === "kept" && !taking) renew().catch(() => {});
+  };
+  // A drawing that could not be read is never written over: this visit then keeps nothing.
+  const start = !keeps ? Promise.resolve().then(() => { edits = true; setTimeout(tell, 1500, NOT_KEPT); return first; }) : take(1000).then(async yes => {
+    try { const drawing = await read(); keep = true; edits = yes; return drawing; } catch (error) {
+      console.warn("This drawing will not be kept:", error);
+      setTimeout(tell, 1500, "This browser is not keeping your drawing. Save a copy before you leave.");
+      give(); edits = true;
+      return first;
+    }
+  });
+
+  // Saves run one after another, each with its number. latest: not kept yet. writing: being kept. unkept: the last one failed.
+  let count = 0, latest = null, writing = null, unkept = false, waiting = [];
+  const settled = () => new Promise(done => { if (latest || writing) waiting.push(done); else done(); });
+  // A save that has ended may only clear the note of itself or of an older one.
+  // stored: the pictures that are kept right now. One that is not may be too big for the note, so leaving would lose it.
+  const unsafe = now => now?.elements.some(e => e.fileId && now.files[e.fileId] && !stored.has(e.fileId));
+  addEventListener("beforeunload", event => {
+    if (keeps ? keep && unsafe(latest ?? writing) : api?.getSceneElements().length) event.preventDefault();
+  });
+  const clean = n => { try { if (noted <= n) localStorage.removeItem(mine); for (const [key, note] of found) if (localStorage.getItem(key) === note) localStorage.removeItem(key); found.clear(); } catch { /* nothing there to clear */ } };
+  function save(closing) {
+    clearTimeout(timer); timer = 0;
+    // A closing page has no time to wait for the save before. The browser runs the two in the order they were asked for.
+    if (closing === true) { latest ??= writing; if (keep && latest) leave(latest); } else if (writing) return;
+    if (!keep || !latest) return;
+    const now = writing = latest, { n, elements, state, files } = now;
+    const view = { viewBackgroundColor: state.viewBackgroundColor, scrollX: state.scrollX, scrollY: state.scrollY, zoom: state.zoom, ...pen(state) }; let used = [];
+    latest = null;
+    // A picture that this save takes away may go any moment from here on. If Undo brings it back meanwhile, it is not kept.
+    const here = new Set(elements.map(e => e.fileId)); stored = new Set([...stored].filter(id => here.has(id)));
+    const put = (s, old) => {
+      const all = together(elements, old), had = typeof old?.pictures === "string" ? old.pictures.split(",") : (Array.isArray(old?.elements) ? old.elements : []).map(e => e?.fileId);
+      if (!all.length) { s.clear(); return s.put({ elements: all, pictures: "", view }, "now"); } // its background stays
+      used = [...new Set(all.map(e => e.fileId))].filter(id => id && (files[id] || had.includes(id))).sort(); const names = used.join();
+      if (names !== old?.pictures) { // pictures are big, so only when one comes or goes
+        const write = others => s.put(Object.fromEntries(used.map(id => [id, files[id] ?? others?.[id]]).filter(([, f]) => f)), "files");
+        if (used.every(id => files[id])) write(); else s.get("files").onsuccess = e => write(e.target.result);
+      }
+      s.put({ elements: all, pictures: names, view }, "now");
+    };
+    // What is there is always read first, in the same step that writes. A page that is gone before the answer writes nothing, and
+    // the next visit finds the note it left.
+    store("readwrite", s => { const asked = s.get("now"); asked.onsuccess = () => put(s, asked.result); return asked; })
+      .then(() => { unkept = false; meet(elements); stored = new Set(used); clean(n); news?.postMessage("kept"); }, error => {
+        unkept = true; console.warn("The drawing was not kept:", error);
+        tell("This drawing could not be kept in this browser. Save a copy before you leave.");
+      }).then(() => {
+        if (writing !== now) return; // a closing page has asked for the next one already
+        writing = null;
+        if (latest) { if (!timer) save(); } else for (const done of waiting.splice(0)) done();
+      });
+  }
+  function changed(all, state, files) {
+    if (!edits) return; // this tab only looks
+    const elements = all.filter(e => !e.isDeleted && !tiny(e));
+    const now = elements.map(e => e.id + e.version).join() + state.viewBackgroundColor + state.scrollX + "," + state.scrollY + "," + state.zoom.value + Object.keys(files).length + Object.values(pen(state)).join();
+    if (now === seen) return;
+    seen = now;
+    latest = { n: ++count, elements, state, files };
+    if (!unkept && unsafe(latest)) save(); else timer ||= setTimeout(save, 400); // a picture that is not kept does not wait: it may be too big for the note of a closing page
+  }
+  addEventListener("pagehide", () => { save(true); if (release) { turn(false); give(); news?.postMessage("free"); } });
+  addEventListener("pageshow", event => { if (event.persisted) takeOver(false); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); else if (!edits && !taking && api) renew().then(() => takeOver(false)).catch(() => {}); });
+  // A tab that only looks takes nothing in: it would be gone with the next look.
+  for (const kind of ["drop", "paste"]) addEventListener(kind, event => { if (api && !edits) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
+  // Excalidraw takes a dropped picture into its history only with the next thing that is done. Picking up the pen is such a thing,
+  // so that comes first, and Undo brings the picture back too.
+  function newBoard() {
+    if (!edits || !api.getSceneElements().length) return;
+    const { type, customType, locked } = api.getAppState().activeTool;
+    api.setActiveTool({ type: "freedraw", locked }); setTimeout(() => {
+      if (type !== "freedraw" && type !== "image") api.setActiveTool({ type, customType, locked }); // picking up the picture tool would ask for a file
+      clearBoard();
+    });
+  }
+  function clearBoard() {
+    const all = api.getSceneElementsIncludingDeleted();
+    api.updateScene({ elements: all.map(e => e.isDeleted ? e : { ...e, isDeleted: true, version: e.version + 1, versionNonce: Math.random() * 2 ** 31 | 0 }),
+      appState: { selectedElementIds: {} }, captureUpdate: "IMMEDIATELY" });
+    api.setToast({ message: "New board. Undo brings the last one back.", duration: 5000, closable: true });
+  }
+  // "Delete my data" was pressed somewhere on this site (whiteboard/lab/store/store.mjs). Nothing of the drawing may be kept again: not by
+  // a save that is under way, not by the note of a closing page, not by Undo. It answers when that is done.
+  async function forget() {
+    const was = keep;
+    keep = false; clearTimeout(timer); timer = 0; latest = null; looked++;
+    await new Promise(done => { const wait = () => writing ? setTimeout(wait, 20) : done(); wait(); });
+    api?.updateScene({ elements: [], appState: { ...first.appState, selectedElementIds: {} }, captureUpdate: "NEVER" }); api?.history.clear();
+    await new Promise(done => setTimeout(done)); // the board says that it changed
+    latest = null; clearTimeout(timer); timer = 0; met.clear(); found.clear(); stored = new Set(); seen = ""; noted = 0;
+    if (was) await store("readwrite", s => s.clear()).catch(() => {});
+    try { for (const key of Object.keys(localStorage).filter(k => k.startsWith(LATE))) localStorage.removeItem(key); } catch { /* nothing there */ }
+    keep = was;
+    news.postMessage("forgotten");
+  }
+  // The stock menu without its group of outside links. The other outside links (help, shape libraries) are hidden, and one
+  // that is still reached goes nowhere. A link that someone put on their own drawing still works.
+  const { DefaultItems: Item, Separator } = Menu;
+  // On a phone the bar of tools fills the screen's width, so there the button is only in the menu.
+  const menu = h(Menu, null, keeps ? null : h(Menu.ItemCustom, { className: "not-kept" }, NOT_KEPT), h(Menu.Item, { onSelect: newBoard, "data-testid": "new-board-menu" }, "New board"), h(Item.LoadScene), h(Item.SaveToActiveFile), h(Item.Export), h(Item.SaveAsImage), h(Item.SearchMenu), h(Item.Help), h(Item.ClearCanvas),
+    h(Separator), h(Item.ToggleTheme), h(Item.ChangeCanvasBackground));
+  const style = document.createElement("style");
+  // Messages come at the top, clear of the bar at the bottom. On a phone a window of the board fills the screen, so its last rows can be scrolled clear of the bar.
+  style.textContent = ".excalidraw .Toast{bottom:auto;top:5rem}.excalidraw--mobile .Modal .Modal__content .Island{padding-bottom:12rem!important}.excalidraw--mobile.excalidraw .ImageExportModal{height:auto;gap:1rem}.excalidraw--mobile .ImageExportModal__preview__canvas{height:26vh}" +
+    // The board's help has no close button on a wide screen: a press beside it closes it, and this says so.
+    ".HelpDialog .Modal__background::after{content:'Press here to close';position:absolute;top:50%;right:1rem;width:7rem;padding:1rem .5rem;border-radius:.75rem;background:#fff;color:#1b1b1f;font:600 1rem system-ui,sans-serif;text-align:center}.excalidraw--mobile .Modal__background::after{display:none}" + ".not-kept{max-width:15rem;padding:.5rem .625rem;font-size:.875rem;white-space:normal}.HelpDialog__header,.library-menu-browse-button{display:none!important}" +
+    ".new-board{min-height:2.25rem;padding:0 .75rem;border:0;border-radius:var(--border-radius-lg);background:var(--island-bg-color);box-shadow:var(--shadow-island);color:var(--text-primary-color);font:inherit;font-size:.75rem;cursor:pointer;white-space:nowrap}" +
+    ".new-board:hover{background:var(--button-hover-bg,var(--color-surface-high))}" +
+    ".looking{position:absolute;inset:0;z-index:5;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center}.one-tab{box-sizing:border-box;width:max-content;max-width:calc(100% - 2rem);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1rem;padding:.75rem 1rem;border-radius:1rem;background:#fff;color:#1b1b1f;box-shadow:0 4px 24px #0003;font:1rem system-ui,sans-serif;text-align:center}" +
+    ".one-tab button{min-height:3rem;padding:0 1.25rem;border:0;border-radius:.75rem;background:#4a47b1;color:#fff;font:600 1rem system-ui,sans-serif;cursor:pointer}";
+  document.head.append(style);
+  addEventListener("click", event => {
+    const link = event.target.closest?.("a[href]");
+    if (link && !link.closest(".excalidraw-hyperlinkContainer") && new URL(link.href, location.href).origin !== location.origin && /^https?:/.test(link.href)) event.preventDefault();
+  }, true);
+  // The board appears once the saved drawing is known, a few milliseconds as a rule. Before that a new line would be lost under it.
+  return h(function Opened() {
+    const [drawing, set] = React.useState(), [editing, turned] = React.useState(true);
+    React.useEffect(() => { start.then(drawing => { show = turned; turned(edits); set(drawing); }); }, []);
+    return drawing ? h(React.Fragment, null, h("div", { style: { height: "100%" }, ref: e => { if (e) e.inert = !editing; } }, h(Board, { initialData: drawing, onChange: changed, excalidrawAPI: a => { api = a; },
+      renderTopRightUI: (phone, state) => phone || state.width < 900 ? null /* no room beside Library; the menu has it too */ : h("button", { type: "button", className: "new-board", "data-testid": "new-board", onClick: newBoard }, "New board") }, menu)),
+      // The board stays as it is under a clear plate, so nothing on it can be reached. (Excalidraw's own view mode takes the tools away, and the page around waits for those.)
+      editing ? null : h("div", { className: "looking" }, h("div", { className: "one-tab", role: "status" }, "You are drawing in another tab. Here you can look.", h("button", { type: "button", onClick: () => takeOver(true) }, "Use this tab")))) : null;
+  });
+}
+
+return boardMount(import_react123.default, IM, pA, Mp, { appState: { activeTool: { type: "freedraw", locked: true, lastActiveTool: null, customType: null }, viewBackgroundColor: "#ffffff" } }, {"keep": true, "kept": "A drawing stays in this browser, on this device, until you press New board.", "notKept": "A drawing is not kept: it is gone when you close or reload the page, unless you save a copy."});
+})()));
 /*! Bundled license information:
 
 scheduler/cjs/scheduler.production.min.js:

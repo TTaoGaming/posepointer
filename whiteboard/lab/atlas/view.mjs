@@ -19,10 +19,56 @@ function mottle(geo,layer){
   }
   geo.setAttribute('color',new T.BufferAttribute(C,3));
 }
+/** One side's hand, standing up with its palm to the viewer, ready to bend. */
+export function buildHand(model,rigOf,side,detail){
+  const rest=rigOf(side).rest,V=i=>new T.Vector3(...rest[i]);
+  // Stand the hand up: fingers to the top, palm to the viewer. The atlas faces +Z with the arm hanging down.
+  const up=V(12).sub(V(0)).normalize(),palm=new T.Vector3(0,0,1).addScaledVector(up,-up.z).normalize();
+  const turn=new T.Matrix4().makeBasis(new T.Vector3().crossVectors(up,palm),up,palm).transpose();
+  let edge=V(0).applyMatrix4(turn).y-.02;const box=new T.Box3(),v=new T.Vector3(),group=new T.Group();
+  for(let i=0;i<21;i++)box.expandByPoint(V(i).applyMatrix4(turn));
+  box.min.y=edge;box.expandByScalar(.008);
+  const mid=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
+  turn.premultiply(new T.Matrix4().makeTranslation(-mid.x,-mid.y,-mid.z));edge-=mid.y;
+  const pieces=model.sources.flatMap(s=>s.pieces(side,detail)),binds=bindings(rigOf('right').parts,pieces,side);
+  // the graphics chip does the bending: every point follows one or two bones
+  const bones=Array.from({length:SEGMENTS},()=>{const b=new T.Bone();b.matrixAutoUpdate=b.matrixWorldAutoUpdate=false;return b});
+  const skeleton=new T.Skeleton(bones,bones.map(()=>new T.Matrix4()));
+  for(const piece of pieces){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(piece.positions.slice(),3).applyMatrix4(turn));
+    if(piece.normals)geo.setAttribute('normal',new T.BufferAttribute(piece.normals.slice(),3).transformDirection(turn));
+    geo.setIndex(new T.BufferAttribute(piece.indices,1));
+    if(!piece.normals)geo.computeVertexNormals();
+    const colour=piece.colour??model.layers.get(model.structures.get(piece.key).layer).colour;
+    const layer=model.structures.get(piece.key).layer;mottle(geo,layer);
+    // a thin glossy coat reads as moist tissue
+    const n=piece.positions.length/3,which=new Uint8Array(4*n),share=new Float32Array(4*n),bind=binds.get(piece.positions);
+    for(let i=0;i<n;i++)if(bind){which[4*i]=bind.s[2*i];which[4*i+1]=bind.s[2*i+1];share[4*i]=bind.w[2*i];share[4*i+1]=bind.w[2*i+1]}else{which[4*i]=piece.segment;share[4*i]=1}
+    geo.setAttribute('skinIndex',new T.BufferAttribute(which,4));geo.setAttribute('skinWeight',new T.BufferAttribute(share,4));
+    const mesh=new T.SkinnedMesh(geo,new T.MeshPhysicalMaterial({color:colour,vertexColors:true,roughness:layer==='bones'?.55:.42,clearcoat:layer==='skin'?.1:.35,clearcoatRoughness:.35,side:T.DoubleSide}));
+    mesh.userData={piece,colour};mesh.frustumCulled=false;mesh.bind(skeleton,new T.Matrix4());group.add(mesh);
+  }
+  // where each finger is, for framing it
+  const fingers=[[1,4],[5,8],[9,12],[13,16],[17,20]].map(([a,b])=>{
+    const box=new T.Box3();for(let i=a;i<=b;i++)box.expandByPoint(V(i).applyMatrix4(turn));
+    return {at:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3()).addScalar(.028)};
+  });
+  return {group,whole:{at:new T.Vector3(),size},fingers,edge,turn,back:turn.clone().invert(),bones,rest};
+}
+
+const name=side=>side==='left'?'Left':'Right';
+/** Puts a built hand in the measured pose. angles as rom.mjs gives them, or null for the resting hand. */
+export function bendHand(h,side,angles){
+  const points=posed(h.rest,name(side),angles),m=matrices(h.rest,points);
+  h.bones.forEach((b,i)=>{const o=12*i;b.matrixWorld.set(m[o],m[o+1],m[o+2],m[o+9],m[o+3],m[o+4],m[o+5],m[o+10],m[o+6],m[o+7],m[o+8],m[o+11],0,0,0,1).premultiply(h.turn).multiply(h.back)});
+  h.points=points.map(p=>new T.Vector3(...p).applyMatrix4(h.turn));
+  for(const mesh of h.group.children)mesh.boundingSphere=null; // tapping looks for the bent shape
+}
 export function createView(canvas,model,rigOf,looks,onPick){
   let detail='smooth',look=looks.start,pins=[],angles=null,tags=null;
   const tint=key=>{const c=looks.looks[look].layers[key];return c?parseInt(c.slice(1),16):null};
-  const marks=canvas.parentElement.querySelector('#pins');
+  const marks=canvas.parentElement.querySelector('#pins'),names=new Map(); // a name keeps its button while the picture moves
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(24,1,.02,5),cut=new T.Plane(new T.Vector3(0,1,0)),hands={};
   renderer.clippingPlanes=[cut];renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
@@ -30,56 +76,22 @@ export function createView(canvas,model,rigOf,looks,onPick){
   const rim=new T.DirectionalLight(0xdfe8ff,1.2);rim.position.set(1,.3,-.4);camera.add(rim);
   const sun=new T.DirectionalLight(0xfff1e2,2.1);sun.position.set(-.9,.9,.8);camera.add(sun);
   const view={yaw:0,pitch:0,zoom:1,x:0,y:0};
-  let queued=0,anim=null,shown=null,aimed={};
+  let queued=0,anim=null,shown=null,aimed={},targets=[],focus=[],choose=null;
+  const layer=canvas.parentElement.appendChild(document.createElement('div'));layer.id='targets';
   const draw=()=>{queued||=requestAnimationFrame(frame)};
 
-  function build(side){
-    const rest=rigOf(side).rest,V=i=>new T.Vector3(...rest[i]);
-    // Stand the hand up: fingers to the top, palm to the viewer. The atlas faces +Z with the arm hanging down.
-    const up=V(12).sub(V(0)).normalize(),palm=new T.Vector3(0,0,1).addScaledVector(up,-up.z).normalize();
-    const turn=new T.Matrix4().makeBasis(new T.Vector3().crossVectors(up,palm),up,palm).transpose();
-    let edge=V(0).applyMatrix4(turn).y-.02;const box=new T.Box3(),v=new T.Vector3(),group=new T.Group();
-    for(let i=0;i<21;i++)box.expandByPoint(V(i).applyMatrix4(turn));
-    box.min.y=edge;box.expandByScalar(.008);
-    const mid=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
-    turn.premultiply(new T.Matrix4().makeTranslation(-mid.x,-mid.y,-mid.z));edge-=mid.y;
-    const pieces=model.sources.flatMap(s=>s.pieces(side,detail)),binds=bindings(rigOf('right').parts,pieces,side);
-    // the graphics chip does the bending: every point follows one or two bones
-    const bones=Array.from({length:SEGMENTS},()=>{const b=new T.Bone();b.matrixAutoUpdate=b.matrixWorldAutoUpdate=false;return b});
-    const skeleton=new T.Skeleton(bones,bones.map(()=>new T.Matrix4()));
-    for(const piece of pieces){
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.BufferAttribute(piece.positions.slice(),3).applyMatrix4(turn));
-      if(piece.normals)geo.setAttribute('normal',new T.BufferAttribute(piece.normals.slice(),3).transformDirection(turn));
-      geo.setIndex(new T.BufferAttribute(piece.indices,1));
-      if(!piece.normals)geo.computeVertexNormals();
-      const colour=piece.colour??model.layers.get(model.structures.get(piece.key).layer).colour;
-      const layer=model.structures.get(piece.key).layer;mottle(geo,layer);
-      // a thin glossy coat reads as moist tissue
-      const n=piece.positions.length/3,which=new Uint8Array(4*n),share=new Float32Array(4*n),bind=binds.get(piece.positions);
-      for(let i=0;i<n;i++)if(bind){which[4*i]=bind.s[2*i];which[4*i+1]=bind.s[2*i+1];share[4*i]=bind.w[2*i];share[4*i+1]=bind.w[2*i+1]}else{which[4*i]=piece.segment;share[4*i]=1}
-      geo.setAttribute('skinIndex',new T.BufferAttribute(which,4));geo.setAttribute('skinWeight',new T.BufferAttribute(share,4));
-      const mesh=new T.SkinnedMesh(geo,new T.MeshPhysicalMaterial({color:colour,vertexColors:true,roughness:layer==='bones'?.55:.42,clearcoat:layer==='skin'?.1:.35,clearcoatRoughness:.35,side:T.DoubleSide}));
-      mesh.userData={piece,colour};mesh.frustumCulled=false;mesh.bind(skeleton,new T.Matrix4());group.add(mesh);
-    }
-    // where each finger is, for framing it
-    const fingers=[[1,4],[5,8],[9,12],[13,16],[17,20]].map(([a,b])=>{
-      const box=new T.Box3();for(let i=a;i<=b;i++)box.expandByPoint(V(i).applyMatrix4(turn));
-      return {at:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3()).addScalar(.028)};
-    });
-    return {group,whole:{at:new T.Vector3(),size},fingers,edge,turn,back:turn.clone().invert(),bones,rest};
-  }
-
-  // put the shown hand in the measured pose
-  const name=side=>side==='left'?'Left':'Right';
-  function bend(side){
-    const h=hands[side],points=posed(h.rest,name(side),angles),m=matrices(h.rest,points);
-    h.bones.forEach((b,i)=>{const o=12*i;b.matrixWorld.set(m[o],m[o+1],m[o+2],m[o+9],m[o+3],m[o+4],m[o+5],m[o+10],m[o+6],m[o+7],m[o+8],m[o+11],0,0,0,1).premultiply(h.turn).multiply(h.back)});
-    h.points=points.map(p=>new T.Vector3(...p).applyMatrix4(h.turn));
-    for(const mesh of h.group.children)mesh.boundingSphere=null; // tapping looks for the bent shape
-  }
+  const build=side=>buildHand(model,rigOf,side,detail),bend=side=>bendHand(hands[side],side,angles);
   const aim=()=>{
-    const h=hands[model.state.side],f=model.state.finger;if(f===null)return h.whole;if(!tags)return h.fingers[f];
+    // zoom to the answers of the question being asked
+    if(focus.length){
+      const box=new T.Box3().setFromPoints(focus),size=box.getSize(new T.Vector3());
+      return {at:box.getCenter(new T.Vector3()),size:new T.Vector3(Math.max(.05,size.x*1.9),Math.max(.07,size.y*1.9),size.z)};
+    }
+    const h=hands[model.state.side],f=model.state.finger;
+    // a picked part keeps its finger in view when it belongs to one finger, and the whole hand otherwise
+    const of=model.state.part?model.structures.get(model.state.part).fingers:null;
+    if(of&&!tags)return of.length===1?{at:h.fingers[of[0]].at,size:h.fingers[of[0]].size.clone().multiplyScalar(1.5)}:h.whole;
+    if(f===null)return h.whole;if(!tags)return h.fingers[f];
     // a finger that is being measured swings around its knuckle, so leave room for the whole swing
     const k=f?4*f+1:2,long=h.points[k].distanceTo(h.points[k+1])*2.6;
     return {at:h.points[k].clone().add(new T.Vector3(0,long*.2,0)),size:new T.Vector3(long*1.5,long*1.7,long)};
@@ -93,23 +105,87 @@ export function createView(canvas,model,rigOf,looks,onPick){
     aimed.at??=want.at.clone();aimed.far??=far;
     aimed.at.lerp(want.at,.25);aimed.far+=(far-aimed.far)*.25;
     if(aimed.at.distanceTo(want.at)>1e-4||Math.abs(aimed.far-far)>1e-3)draw();
-    camera.aspect=W/H;camera.zoom=view.zoom;camera.setViewOffset(W,H,-view.x,-view.y,W,H);
+    // names beside a finger get their own room on the left, so the hand stands clear of them
+    const named=model.state.finger!==null&&!model.state.part&&(tags||pins.length)?Math.min(64,W*.16):0;
+    camera.aspect=W/H;camera.zoom=view.zoom;camera.setViewOffset(W,H,-view.x-named,-view.y,W,H);
     camera.position.setFromSphericalCoords(aimed.far,Math.PI/2-view.pitch,view.yaw).add(aimed.at);camera.lookAt(aimed.at);
     camera.updateProjectionMatrix();renderer.render(scene,camera);
+    place(W,H);
     // names sit in one column beside the finger, each with a line to its part; they never overlap
     const live=tags&&model.state.finger!==null&&!model.state.part;
-    const spots=(live?tags(model.state.finger).map(t=>({label:t.label,at:hands[shown].points[t.point]})):pins).map(p=>{const v=p.at.clone().project(camera);return {...p,x:(v.x+1)/2*W,y:(1-v.y)/2*H}}).sort((a,b)=>a.y-b.y);
+    const spots=(live?tags(model.state.finger).map(t=>({label:t.label,at:hands[shown].points[t.point].clone().lerp(hands[shown].points[t.to??t.point],.5)})):pins).map(p=>{const v=p.at.clone().project(camera);return {...p,x:(v.x+1)/2*W,y:(1-v.y)/2*H}}).sort((a,b)=>a.y-b.y);
     let low=8;
     marks.replaceChildren();
     const ns='http://www.w3.org/2000/svg',add=(tag,attrs,parent=marks)=>{const e=document.createElement(tag);Object.assign(e,attrs);parent.append(e);return e};
+    const nameButton=s=>{const b=names.get(s.key)??add('button',{type:'button',onclick:()=>onPick(s.key)});names.set(s.key,b);b.textContent=s.label;marks.append(b);return b};
     const lines=document.createElementNS(ns,'svg');marks.append(lines);
     const column=Math.max(8,Math.min(...spots.map(s=>s.x),W)-150);
+    const picked=model.state.part&&centreOf(model.state.part);
+    if(picked){
+      const p=picked.clone().project(camera),x=(p.x+1)/2*W,y=(1-p.y)/2*H;
+      // one thin line from the part to the side the name is on
+      const tall=matchMedia('(orientation:portrait)').matches;
+      const l=document.createElementNS(ns,'path');l.setAttribute('class','lead');l.setAttribute('d',tall?`M${x} ${y}L${W-14} ${y}L${W-14} ${H}`:`M${x} ${y}L${W} ${y}`);
+      const dot=document.createElementNS(ns,'circle');for(const [k,v] of [['cx',x],['cy',y],['r',5]])dot.setAttribute(k,v);
+      lines.append(l,dot);
+    }
     for(const s of spots){
       if(s.y<0||s.y>H||s.x<0||s.x>W)continue;
       const y=Math.min(H-34,Math.max(low,s.y-17));low=y+40;
-      const b=live?add('span',{textContent:s.label}):add('button',{type:'button',textContent:s.label,onclick:()=>onPick(s.key)});b.style.left=column+'px';b.style.top=y+'px';if(!live)b.dataset.dwell='';
+      const b=live?add('span',{textContent:s.label}):nameButton(s);b.style.left=column+'px';b.style.top=y+'px';if(!live)b.dataset.dwell='';
       const l=document.createElementNS(ns,'path');l.setAttribute('d',`M${column+b.offsetWidth} ${y+17}L${s.x} ${s.y}`);lines.append(l);
     }
+  }
+  // the middle of the picked part as it is drawn now, bent or not
+  let centre=null;
+  function centreOf(key){
+    if(centre?.key===key+shown)return centre.at;
+    const sum=new T.Vector3(),v=new T.Vector3(),box=new T.Box3();let any=false;
+    for(const mesh of hands[shown].group.children){
+      if(mesh.userData.piece.key!==key)continue;
+      const index=mesh.geometry.index.array,every=Math.max(1,Math.floor(index.length/400))|1;
+      for(let i=0;i<index.length;i+=every){mesh.getVertexPosition(index[i],v);box.expandByPoint(v);any=true}
+    }
+    centre={key:key+shown,at:any?box.getCenter(sum):null};
+    return centre.at;
+  }
+  // the points of one part that are drawn: the forearm bones are cut off below the wrist
+  function seen(key,use){
+    const v=new T.Vector3(),floor=hands[shown].edge;
+    for(const mesh of hands[shown].group.children)if(mesh.userData.piece.key===key){
+      const pos=mesh.geometry.attributes.position;for(const i of mesh.geometry.index.array)if(v.fromBufferAttribute(pos,i).y>=floor)use(v);
+    }
+  }
+  // the middle of one part, from what is seen of it
+  function middleOf(key){const box=new T.Box3();seen(key,v=>box.expandByPoint(v));return box.getCenter(new T.Vector3())}
+  // the point of a part nearest its own middle, so a line to it ends on the part
+  function anchor(key){
+    const mid=middleOf(key),best=new T.Vector3();let near=Infinity;
+    seen(key,v=>{const d=v.distanceToSquared(mid);if(d<near){near=d;best.copy(v)}});
+    return best;
+  }
+  // four answer targets at fixed, evenly spaced places round the zoomed parts, each with a line to its own part
+  function place(W,H){
+    layer.replaceChildren(...targets.map(t=>t.button));if(!targets.length)return;
+    const dx=Math.min(W/2-40,250),dy=Math.min(H/2-40,210),ns='http://www.w3.org/2000/svg';
+    const lines=document.createElementNS(ns,'svg');layer.prepend(lines);
+    const spot=t=>{const v=t.at.clone().project(camera);return [(v.x+1)/2*W,(1-v.y)/2*H]};
+    const corner=i=>[W/2+(i%2?dx:-dx),H/2+(i>1?dy:-dy)];
+    if(targets[0].slot===undefined){
+      // give each part the place that keeps all the lines shortest together, so no two lines cross; then it stays put
+      const spots=targets.map(spot),length=order=>order.reduce((sum,slot,n)=>sum+Math.hypot(spots[n][0]-corner(slot)[0],spots[n][1]-corner(slot)[1]),0);
+      const orders=slots=>slots.length?slots.flatMap(s=>orders(slots.filter(o=>o!==s)).map(rest=>[s,...rest])):[[]];
+      const best=orders(targets.map((_,n)=>n)).sort((a,b)=>length(a)-length(b))[0];
+      targets.forEach((t,n)=>{t.slot=best[n];t.button.textContent='ABCD'[t.slot]});
+      targets.sort((a,b)=>a.slot-b.slot);layer.replaceChildren(lines,...targets.map(t=>t.button));
+    }
+    targets.forEach(t=>{
+      const [x,y]=spot(t),[bx,by]=corner(t.slot);
+      t.button.style.left=bx-32+'px';t.button.style.top=by-32+'px';
+      const l=document.createElementNS(ns,'path'),dot=document.createElementNS(ns,'circle');
+      l.setAttribute('d',`M${bx} ${by}L${x} ${y}`);dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r',5);dot.dataset.key=t.key;
+      lines.append(l,dot);
+    });
   }
   function paint(){
     const side=model.state.side,was=hands[side];hands[side]??=build(side);
@@ -120,7 +196,9 @@ export function createView(canvas,model,rigOf,looks,onPick){
       const see=model.layers.get(key).seeThrough,full=a.lit&&!see;
       mesh.visible=a.visible;mesh.userData.lit=a.lit;
       m.color.setHex(a.picked?PICKED:tint(key)??colour);
-      m.transparent=!full;m.depthWrite=full;m.opacity=full?1:a.lit?see:bone?.16:.05;m.side=full?T.DoubleSide:T.FrontSide;m.needsUpdate=true;
+      // behind a picked part the rest stays about half seen; a quiz fades it further, to show what hides behind
+      const rest=model.state.part&&!model.state.quiz?(bone?.5:.3):bone?.16:.05;
+      m.transparent=!full;m.depthWrite=full;m.opacity=full?1:a.lit?see:rest;m.side=full?T.DoubleSide:T.FrontSide;m.needsUpdate=true;
       mesh.renderOrder=full?0:see?2:1;
     }
     pins=[];
@@ -179,13 +257,32 @@ export function createView(canvas,model,rigOf,looks,onPick){
   });
   return {
     paint,
-    /** angles as rom.mjs gives them, or null for the resting hand. tags(finger) -> [{label, point}] while measuring. */
-    pose(next,tagsOf=null){angles=next;tags=tagsOf;if(hands[model.state.side]){bend(model.state.side);draw()}},
+    /** angles as rom.mjs gives them, or null for the resting hand. tags(finger) -> [{label, point, to?}] while measuring. */
+    pose(next,tagsOf=null){angles=next;tags=tagsOf;centre=null;if(hands[model.state.side]){bend(model.state.side);draw()}},
+    /** Where the 21 hand points are in the picture now, as shares of its width and height (picture.py). */
+    spots:()=>hands[shown].points.map(p=>{const v=p.clone().project(camera);return [(v.x+1)/2,(1-v.y)/2]}),
     look:()=>look,
     setLook(next){look=next;paint()},
     colourOf:key=>tint(key)??model.layers.get(key).colour,
     detail:()=>detail,
-    setDetail(next){detail=next;for(const k in hands)delete hands[k];paint()},
+    centre:key=>anchor(key).toArray(),
+    /** Where the picture is cut off below the wrist; nothing lower is drawn. */
+    floor:()=>hands[shown].edge,
+    /** Zoom to these parts, or back to the whole hand. A turn already on its way is finished at once. */
+    focus(keys){
+      if(keys){Object.assign(view,anim?.to,{zoom:1,x:0,y:0});anim=null;aimed={}}
+      focus=(keys??[]).map(anchor);draw();
+    },
+    /** Answer targets round the parts in view: a list of keys, or none. */
+    targets(keys,onChoose){
+      this.focus(keys);choose=onChoose;targets=(keys??[]).map(key=>{
+        const button=document.createElement('button');button.type='button';button.dataset.dwell='';button.dataset.key=key;
+        button.addEventListener('click',()=>choose(key));return {key,at:anchor(key),button};
+      });
+    },
+    target:key=>targets.find(t=>t.key===key)?.button,
+    setDetail(next){detail=next;centre=null;for(const k in hands)delete hands[k];paint()},
+    turnBy(angle){go({yaw:view.yaw+angle,pitch:view.pitch,zoom:view.zoom,x:view.x,y:view.y})},
     triangles:()=>hands[shown].group.children.reduce((n,m)=>n+m.geometry.index.count/3,0),
     face(name){go({yaw:name==='Palm'?0:name==='Back'?Math.PI:(name==='Three-quarter'?.62:1)*(model.state.side==='right'?Math.PI/2:-Math.PI/2),pitch:0,zoom:1,x:0,y:0})},
   };

@@ -1,11 +1,10 @@
 <!doctype html>
-<html lang="en" data-local-shell="PUBLIC-BETA" data-p4-boot data-p3-build="Public beta">
+<html lang="en" data-version="2026-12-23T2126Z 0191ca1" data-local-shell="PUBLIC-BETA" data-p4-boot data-p3-build="Public beta">
 <head>
   <meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; font-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"><script>if(location.protocol==="http:"&&location.hostname==="posepointer.com")location.replace("https://posepointer.com"+location.pathname+location.search+location.hash)</script>
   <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data:">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>PosePointer Whiteboard · Public beta</title>
-  <link rel="preload" as="image" href="./ui/heart.png">
+  <title>PosePointer</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./pwa/posepointer-192.png">
   <link rel="stylesheet" href="vendor/webawesome/styles/webawesome.css">
@@ -99,12 +98,37 @@
       </div>
       <div class="anatomy">
         <span id="opening-status" role="status" hidden></span>
-        <div id="tutorial-v2" role="img" aria-label="Two ivory hands trace a heart together, then move apart to zoom."></div>
+        <div id="tutorial-v2" role="img" ></div>
         <button id="preview-motion" aria-controls="tutorial-v2" type="button" aria-label="Pause example" hidden>Ⅱ</button>
       </div>
       
       <div class="welcome-copy">
-      <h1 id="start-title">Draw with your hands</h1>
+      <h1 id="start-title"></h1>
+      <p id="start-cut" hidden></p>
+      <script>
+        // The open app's own name and picture, before anything else loads, so no visitor sees another app's. The site build fills in the rows.
+        {
+          const rows = {"excalidraw": {"title": "Draw with your hands", "png": "../img/start/whiteboard.png", "back": "#fefefe", "alt": "An open hand turns to a point, draws a line, then opens to lift.", "cut": "Rough cut"}, "anatomy": {"title": "Hand anatomy", "png": "../img/start/anatomy.png", "back": "#0b1120", "alt": "Two hands open, point and close, first in natural colors, then in teaching colors.", "cut": "Rough cut"}, "range": {"title": "Hand range", "png": "../img/start/range.png", "back": "#191e27", "alt": "Both hands with a band for each finger that shows how far it bends.", "cut": "Rough cut"}, "pop": {"title": "Balloon pop", "png": "../img/start/pop.png", "back": "#17343a", "alt": "A hand sweeps across the screen and pops the balloons it touches.", "cut": "Rough cut"}, "sculpt": {"title": "Sculpting", "png": "../img/start/sculpt.png", "back": "#323232", "alt": "A hand points at a clay head and shapes its face.", "cut": "Rough cut"}, "fluid": {"title": "Fluid colors", "png": "../img/start/fluid.png", "back": "#081932", "alt": "A hand sweeps across the screen and bright color flows behind it.", "cut": "Rough cut"}, "tracer": {"title": "Letter tracing", "png": "../img/start/tracer.png", "back": "#e2432f", "alt": "A computer-made hand follows the road of a big letter A and the letter fills in.", "cut": "Rough cut"}, "beatpad": {"title": "Music maker", "png": "../img/start/beatpad.png", "back": "#000000", "alt": "A hand points at the note editor and picks a bar of a tune.", "cut": "Rough cut"}};
+          const id = new URLSearchParams(location.search).get('tester'), row = Object.hasOwn(rows, id) ? rows[id] : rows.excalidraw;
+          const box = document.getElementById('tutorial-v2');
+          document.getElementById('start-title').textContent = row.title;
+          document.title = row === rows.excalidraw ? 'PosePointer Whiteboard · Public beta' : row.title + ' · PosePointer';
+          if (row.png) box.style.setProperty('background-image', `url("${row.png}")`, 'important');
+          if (row.back) for (const plate of [box, box.parentElement]) plate.style.setProperty('background-color', row.back, 'important');
+          if (row.alt) box.setAttribute('aria-label', row.alt);
+          // How finished this app is ("Rough cut") and when this build was made: here, and on the bar while the app is open.
+          const [, day, hour, minute] = /^(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})Z /.exec(document.documentElement.dataset.version ?? '') ?? [];
+          const made = day ? ' · ' + new Date(`${day}T${hour}:${minute}Z`).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+          const mark = (place, app) => { place.hidden = !app.cut; place.textContent = app.cut ? app.cut + made : ''; };
+          mark(document.getElementById('start-cut'), row);
+          const small = document.createElement('small'), frame = document.getElementById('app');
+          small.id = 'app-cut'; document.getElementById('pill').append(small); mark(small, row);
+          frame.addEventListener('load', () => {
+            let folder; try { folder = frame.contentWindow.location.pathname.split('/').at(-2); } catch {}
+            mark(small, Object.hasOwn(rows, folder) ? rows[folder] : rows.excalidraw);
+          });
+        }
+      </script>
       <p id="start-error" role="alert" hidden></p>
       <header class="p2-actions">
         <wa-button id="start" variant="brand" type="button" aria-describedby="start-note"><wa-icon slot="start" name="play" library="system" aria-hidden="true"></wa-icon><span id="start-label">Start camera</span></wa-button>

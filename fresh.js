@@ -31,10 +31,10 @@ document.addEventListener('click', async event => {
   const tool = new URL(link.href).searchParams.get('tester'); // none: the whiteboard itself
   const have = await within(kept ?? null, 3000, {checked: false});
   const current = !have || have.checked && await within(swapped(have.next), 5000, false);
-  // The whiteboard works offline. The other tools need the site.
-  const reached = !tool || await within(fetch(tool + '/', {method: 'HEAD', cache: 'no-store'}).then(r => r.ok, () => false), 5000, false);
+  // Every app works offline once this device has kept the site (offline.js).
+  const reached = !tool || await within(fetch(tool + '/', {cache: 'no-store'}).then(r => r.ok, () => false), 5000, false);
   opening = false;
-  if (!reached) return say(link, 'This tool needs an internet connection. The whiteboard works offline once it has been opened.');
+  if (!reached) return say(link, 'This needs an internet connection the first time. After that every app works offline.');
   say(link, '');
   location.href = tool && !current ? tool + '/' : link.href;
 });

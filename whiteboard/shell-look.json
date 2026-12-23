@@ -520,6 +520,8 @@
     }
   },
   "showHand": true,
+  "handReach": {"top": 0.1, "side": 0.1, "bottom": 0.3, "center": {"top": 0.2, "side": 0.1, "bottom": 0.2}},
+  "handGapMs": 500,
   "activeZone": {
     "size": 1,
     "x": 0.5,

@@ -1,5 +1,5 @@
 import { createQ1Audio, q1ReceiptCues } from "./a38-q1.js";
-import {selectPad,primaryReceiver,readReceivers,startPictures,targetFor,innerBox,receiverTargets,stockDwellExclusion,observedControls,stockControlBoxes,avoidedControls,receiverPositions,previewClass} from "./receiver-adapter.js";
+import {selectPad,primaryReceiver,readReceivers,startPictures,targetFor,innerBox,receiverTargets,stockDwellExclusion,observedControls,stockControlBoxes,avoidedControls,receiverPositions,previewClass,createHandMoves,createHandsOnce,atHandSpot,isHandSpot} from "./receiver-adapter.js";
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res, err) => function __init() {
@@ -513,7 +513,7 @@ function skinInputs({ cursors: cursors2, size }) {
     return [{
       pointerId:c.pointerId,stretchY:c.stretchY??1,
       hand: { handedness: c.meshSide ?? c.handedness, joints, handSize: Math.hypot(b.x - a.x, b.y - a.y) },
-      inactive:!c.armed||c.dwellOff===true, color: !c.armed||c.dwellOff?"#909090":p5ColorFor(shownSide),
+      inactive:!c.anyShape&&(!c.armed||c.dwellOff===true), color: !c.anyShape&&(!c.armed||c.dwellOff)?"#909090":p5ColorFor(shownSide),
       state,
       size,
       space: "world-pixels"
@@ -1383,8 +1383,8 @@ var init_bones_ivory = __esm({
     init_skin();
     bones_ivory_default = {
       id: "bones-ivory",
-      label: "Ivory + hand tint (BodyParts3D, CC BY 4.0)",
-      attribution: "Anatomy by BodyParts3D, DBCLS, CC BY 4.0",
+      label: "Ivory + hand tint (BodyParts3D)",
+      attribution: "Anatomy by BodyParts3D, DBCLS, licences under Credits",
       async create({ canvas, base: base2 }) {
         const { createGpu: createGpu2 } = await Promise.resolve().then(() => (init_gpu(), gpu_exports));
         return skinDrawing(await createGpu2(canvas, "bones", tokens_default, 0, base2), canvas, 2);
@@ -1667,7 +1667,7 @@ function cursorView(P, parent2, shape) {
     if(!timerGraphics || !usable())return;
     const draw=timerGraphics;
     draw.clear();
-    const chips=zoneHands && p1Prefs?.wristLabels!==false;
+    const chips=zoneHands && !cursors2.some(c=>c.anyShape) && p1Prefs?.wristLabels!==false;
     const layout=chips && cursors2.length?createWristLayout(cursors2,innerWidth,innerHeight,document.getElementById("pill")?.getBoundingClientRect(),priorLayout,
       globalThis.document.querySelector("#panel:not([hidden])")?.getBoundingClientRect()):null;
     priorLayout=layout;
@@ -1753,6 +1753,7 @@ function cursorView(P, parent2, shape) {
     },
     draw(cursors2, pixel) {
       if (!graphics || !addLabel || !usable()) return;
+      cursors2 = cursors2.map(c=>c.anyShape?asMovingHand(c):c); // no "Hold to turn on" where nothing is turned on
       const draw = graphics;
       draw.clear();
       while (labels.length < cursors2.length) labels.push(addLabel());
@@ -1765,7 +1766,7 @@ function cursorView(P, parent2, shape) {
         label.setVisible(!!cursor2 && (shape.showLabels?.() ?? true));
         if (!cursor2) return;
         const { pointerId, seat, point: point4, state } = cursor2;
-        const tip = pixel(dwell.stockProgress(pointerId) === null ? cursor2.visualPoint ?? point4 : point4);
+        const tip = pixel(cursor2.visualPoint ?? point4);
         const px2 = {
           x: tip.x,
           y: tip.y
@@ -1908,7 +1909,7 @@ var init_anatomy = __esm({
     anatomy_default = {
       id: "anatomy",
       label: "Anatomy",
-      attribution: "Anatomy by BodyParts3D, DBCLS, CC BY 4.0 \xB7 driven by 21 landmarks",
+      attribution: "Anatomy by BodyParts3D, DBCLS, licences under Credits \xB7 driven by 21 landmarks",
       async create({ anatomy }) {
         const scene = await anatomy();
         let width = 0, height = 0;
@@ -7913,7 +7914,7 @@ function createLearn(tuning={}){
  return {observe,limits,reset}
 }
 
-var profileChoices={"cursor":{"horizonMs":33,"smoothMaxPx":18},"enabled":true,"maxRaise":0.0,"offOpacity":0.45,"profiles":{"Balanced":{"leadMs":50,"cursor":"smooth","fast":true,"detail":"Recommended \u00b7 smooth hover"},"Steady":{"leadMs":25,"cursor":"locked","fast":false,"detail":"Follows fingertip \u00b7 deliberate presses"},"Responsive":{"leadMs":50,"cursor":"predictive","fast":true,"detail":"Earlier cursor preview \u00b7 may overshoot"}},"selected":"Balanced","session":{"biomechanics":false,"enabled":true,"fast":true,"horizonMs":33,"timing":true},"zone":{"size":0.8,"x":0.5,"y":0.5}};
+var profileChoices={"cursor":{"horizonMs":33,"smoothMaxPx":18},"enabled":true,"maxRaise":0.0,"offOpacity":0.45,"profiles":{"Balanced":{"leadMs":50,"cursor":"smooth","fast":true,"detail":"Recommended \u00b7 smooth hover"},"Steady":{"leadMs":25,"cursor":"smooth","fast":false,"detail":"Follows fingertip \u00b7 deliberate presses"},"Responsive":{"leadMs":50,"cursor":"predictive","fast":true,"detail":"Earlier cursor preview \u00b7 may overshoot"}},"selected":"Balanced","session":{"biomechanics":false,"enabled":true,"fast":true,"horizonMs":33,"timing":true},"zone":{"size":0.8,"x":0.5,"y":0.5}};
 var activeAnticipation=profileChoices.selected;
 function controlPreset(){return profileChoices.profiles[activeAnticipation]}
 function anticipationProfile(){return controlPreset().leadMs}
@@ -8071,12 +8072,25 @@ function createRange(R,settings={}){
  return {observe,cut,reset,dispose}
 }
 
+// A hand on its way out of the camera picture, or dropping fast, curls in the tracker's guess before it is lost.
+// It may not start a press, early or held. Once it stops leaving, the press hold starts from zero.
+function handLeaving(previous, hand, t) {
+  const palm = [0, 5, 9, 13, 17].map((i) => hand?.[i]);
+  if (!palm.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y))) return { leaving: false, seen: null };
+  const seen = { t, x: palm.reduce((n, p) => n + p.x, 0) / 5, y: palm.reduce((n, p) => n + p.y, 0) / 5 };
+  const dt = previous ? (t - previous.t) / 1e3 : 0;
+  if (!(dt > 0 && dt <= 0.15)) return { leaving: false, seen };
+  const vx = (seen.x - previous.x) / dt, vy = (seen.y - previous.y) / dt;
+  // Picture widths or heights per second; a quarter of a second ahead.
+  const out = (v, at) => Math.abs(v) > 0.25 && (v < 0 ? at + v * 0.25 < 0 : at + v * 0.25 > 1);
+  return { leaving: vy > 1 || palm.some((p) => out(vx, p.x) || out(vy, p.y)), seen };
+}
 function curlProvider(config, readThumb = false) {
   const history2 = createCurlSignal(config.early);
   const angleCue = config.jointAngleCue ? createJointAngleCue(config.early.maxGapMs) : null;
   let learned=createLearn(profileChoices),lastSide,seenAt=-Infinity,qualified=null;
-  const resetMotion = () => { history2.reset(); angleCue?.reset(); learned.reset();qualified=null;lastSide=null;seenAt=-Infinity; };
-  let observedStraight = Infinity, observedCurl = -Infinity;
+  const resetMotion = () => { palmSeen=null; history2.reset(); angleCue?.reset(); learned.reset();qualified=null;lastSide=null;seenAt=-Infinity; };
+  let observedStraight = Infinity, observedCurl = -Infinity, palmSeen = null;
   const resetCalibration = () => {
     observedStraight = Infinity;
     observedCurl = -Infinity;
@@ -8182,13 +8196,17 @@ function curlProvider(config, readThumb = false) {
         if (lift <= leadMs) earlyCandidates.lift = lift;
       }
     }
+    // The same frame read twice keeps the earlier answer's footing.
+    const exit = handLeaving(palmSeen && palmSeen.t < t ? palmSeen : palmSeen?.before, image, t);
+    if (exit.seen) palmSeen = { ...exit.seen, before: palmSeen && palmSeen.t < t ? { t: palmSeen.t, x: palmSeen.x, y: palmSeen.y } : palmSeen?.before };
+    if (exit.leaving) learnedMs = 0;
     const thumb = readThumb && fist && [1, 2, 3, 4].every((i) => validPoint(image[i])) ? thumbDirection(image, aspect2) : null;
     const liftScore=undefined;
     return {
       closureSupport:!useWorld && index<=.96 && others.filter(n=>n<=imageLimits.curled).length>=2,
       scores: thumb ? { ...scores, [`thumbs-${thumb}`]: 1 } : scores,
       curl: value,
-      from,learnedMs,personalReady:measured.ready,downLimit,
+      from,learnedMs,personalReady:measured.ready,downLimit,leaving:exit.leaving,
       curlSignal,
       earlyCandidates,
       indexStraightness: useWorld ? undefined : index,
@@ -8320,6 +8338,8 @@ function createRoleMachine(config) {
   const ready = (context, role) => {
     const { early, reading, pending, holds, t } = context;
     if (early?.role !== role || !reading || pending || context.edge || reading.held[role] || reading.raw.disarm) return false;
+    // A leaving hand gets no early press.
+    if(role==="commit"&&reading.leaving)return false;
     const start2 = holds[role];
     const remaining = Math.max(0, reading.readings[role].holdMs - (start2 ? t - start2.t : 0));
     if(role==="commit"&&(!reading.raw.commit||reading.fist||reading.raw.lift||reading.learnedMs>0))return false;
@@ -8400,7 +8420,7 @@ function createRoleMachine(config) {
           }
           const { frames } = config.hold[role];
           const { holdMs: holdMs2 } = reading.readings[role];
-          if (reading.raw[role] && (role !== "commit" || allowCommit)) {
+          if (reading.raw[role] && (role !== "commit" || allowCommit && !reading.leaving)) {
             const start4 = context.holds[role] ?? { t, frames: 0 };
             holds[role] = { t: start4.t, frames: start4.frames + 1 };
           }
@@ -8415,7 +8435,7 @@ function createRoleMachine(config) {
             config.commit==="point" && config.lift==="open" && reading.curlSignal?.continuous &&
             !reading.raw.disarm && !reading.fist && !context.resuming && !context.edge) {
           const trend=reading.curlSignal.outer;
-          if(allowCommit && !held.commit && reading.raw.commit && !reading.raw.lift &&
+          if(allowCommit && !held.commit && !reading.leaving && reading.raw.commit && !reading.raw.lift &&
              reading.earlyCandidates?.commit===0 && reading.earlyCandidates?.disarm===undefined &&
              trend.rate>=config.curl.early.minRate && trend.recentRate>0 &&
              holds.commit?.frames>=config.hold.commit.frames){
@@ -8431,7 +8451,7 @@ function createRoleMachine(config) {
         // No contact or lease is minted here: the existing role guards own it.
         // Match an observed Point against that same hand completed calibration.
         // A forecast is insufficient. Keep all normal contact guards and times.
-        if(reading.from?.fast&&allowCommit&&reading.facing&&reading.raw.commit&&!reading.raw.lift&&
+        if(reading.from?.fast&&!reading.leaving&&allowCommit&&reading.facing&&reading.raw.commit&&!reading.raw.lift&&
            !reading.fist&&!reading.raw.disarm&&!context.resuming&&!context.edge&&!context.pending&&
            !held.commit&&holds.commit?.frames>=config.hold.commit.frames&&
            reading.readings.commit.shape===1&&reading.curlSignal?.continuous){
@@ -8440,7 +8460,7 @@ function createRoleMachine(config) {
         const cue = reading.angleCue;
         if (cue && config.curl.early.enabled && !context.resuming && !context.edge &&
             !context.pending && !reading.fist && !reading.raw.disarm && cue.pose !== "fist") {
-          if (allowCommit && reading.facing && cue.commit && reading.raw.commit && !reading.raw.lift &&
+          if (allowCommit && !reading.leaving && reading.facing && cue.commit && reading.raw.commit && !reading.raw.lift &&
               !held.commit && holds.commit?.frames >= config.hold.commit.frames) {
             held.commit = true;
             reading.angleEdge = reading.p6Edge = "pointerdown";
@@ -8868,7 +8888,7 @@ function handReader(config) {
       nativePoint: detector.point ?? 0,
       word,
       curl: shape.curl,
-      from:shape.from,learnedMs:shape.learnedMs,personalReady:shape.personalReady,downLimit:shape.downLimit,
+      from:shape.from,learnedMs:shape.learnedMs,personalReady:shape.personalReady,downLimit:shape.downLimit,leaving:shape.leaving,
       curlSignal: shape.curlSignal,
       earlyCandidates: shape.earlyCandidates,
       angleCue: shape.angleCue,
@@ -9714,7 +9734,7 @@ function create2({
   };
 }
 var palmPx = (J) => Math.hypot(J[0][0] - J[9][0], J[0][1] - J[9][1]) * 1.5;
-var anatomy_scene_default = { kind: "scene", id: "anatomy", port: "scene@1", label: "Anatomy: bones, muscles and vessels (BodyParts3D, CC BY 4.0)", create: create2 };
+var anatomy_scene_default = { kind: "scene", id: "anatomy", port: "scene@1", label: "Anatomy: bones, muscles and vessels (BodyParts3D)", create: create2 };
 
 
 var EDGES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]];
@@ -11153,7 +11173,7 @@ var anatomy_default2 = {
   kind: "scene",
   id: "anatomy",
   port: "scene@1",
-  label: "Anatomy: bones, muscles and vessels (BodyParts3D, CC BY 4.0)",
+  label: "Anatomy: bones, muscles and vessels (BodyParts3D)",
   lazy: true,
   // Same build: only the layers change, so the scene is kept and its layers switched.
   restyle(scene, before, after) {
@@ -11770,9 +11790,9 @@ var PosePointer = Object.freeze({
     });
   }
 });
-function defaultDelegate(nav = globalThis.navigator) {
-  const mobile = nav?.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(nav?.userAgent || "");
-  return mobile ? "CPU" : "GPU";
+// Every device starts on the safe setting. The graphics chip is only ever tried later, with hands in view.
+function defaultDelegate() {
+  return "CPU";
 }
 var script = embedScript;
 var scriptDelegate = () => ["CPU", "GPU"].includes((script.dataset.delegate || "").toUpperCase()) ? script.dataset.delegate.toUpperCase() : void 0;
@@ -11825,6 +11845,9 @@ function createRapierDespPlugin(deps) {
     port: "predictor@1",
     label: "Rapier lookahead: ghost body per landmark, DESP state, zone colliders",
     create(options = {}) {
+      // Rapier lets nothing move faster than 400 of its units a second. At 1000 units a picture that is 0.4 pictures a second, so a
+      // faster hand got too short a lead. The drawn cursor uses 100 units a picture (4 a second). Touches keep 1000 as tuned.
+      const UNITS = options.unitsPerPicture ?? SCALE;
       if (!RAPIER || typeof RAPIER.World !== "function") throw new Error("[DEGRADED] rapier-desp: Rapier is not loaded. Await RAPIER.init() first. No fallback predictor is used.");
       let probe = null;
       try {
@@ -11843,8 +11866,8 @@ function createRapierDespPlugin(deps) {
         world = new RAPIER.World({ x: 0, y: 0 });
         slots = [];
         const wall = (cx2, cy2, hx, hy) => {
-          const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx2 * SCALE, cy2 * SCALE));
-          world.createCollider(RAPIER.ColliderDesc.cuboid(hx * SCALE, hy * SCALE).setCollisionGroups(gh(WALL, GHOST)).setRestitution(0).setFriction(0), b);
+          const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx2 * UNITS, cy2 * UNITS));
+          world.createCollider(RAPIER.ColliderDesc.cuboid(hx * UNITS, hy * UNITS).setCollisionGroups(gh(WALL, GHOST)).setRestitution(0).setFriction(0), b);
         };
         const T = 0.5, w = B.x1 - B.x0, h = B.y1 - B.y0, cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
         wall(B.x0 - T, cy, T, h / 2 + 2 * T);
@@ -11862,7 +11885,7 @@ function createRapierDespPlugin(deps) {
         hands.forEach((hand, h) => {
           slots[h] ??= hand.map(() => {
             const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setLinearDamping(damping).setCcdEnabled(true).setGravityScale(0));
-            world.createCollider(RAPIER.ColliderDesc.ball(2).setDensity(1).setCollisionGroups(gh(GHOST, WALL)).setRestitution(0).setFriction(0), body);
+            world.createCollider(RAPIER.ColliderDesc.ball(rad * UNITS).setDensity(1).setCollisionGroups(gh(GHOST, WALL)).setRestitution(0).setFriction(0), body);
             return { body, desp: createDesp({ alpha, predict_ms: 0, brake: false, max_lead: maxLead }), vx: 0, vy: 0, ax: 0, ay: 0, vz: 0, lastT: null, lastZ: null };
           });
         });
@@ -11888,8 +11911,8 @@ function createRapierDespPlugin(deps) {
         const g = Math.min(1, Math.max(0, (sp - gate * 0.5) / (gate * 0.5)));
         const ux = d.vx / sp, uy = d.vy / sp, along = s.ax * ux + s.ay * uy, brake = along < 0 ? -along * brakeGain : 0;
         const sx = Math.min(B.x1 - rad, Math.max(B.x0 + rad, d.x)), sy = Math.min(B.y1 - rad, Math.max(B.y0 + rad, d.y));
-        s.body.setTranslation({ x: sx * SCALE, y: sy * SCALE }, true);
-        s.body.setLinvel({ x: d.vx * SCALE, y: d.vy * SCALE }, true);
+        s.body.setTranslation({ x: sx * UNITS, y: sy * UNITS }, true);
+        s.body.setLinvel({ x: d.vx * UNITS, y: d.vy * UNITS }, true);
         s.body.resetForces(true);
         return Object.assign(out, { _g: g, _ux: ux, _uy: uy, _brake: brake, _sp: sp, _sx: sx, _sy: sy });
       };
@@ -11922,14 +11945,14 @@ function createRapierDespPlugin(deps) {
           hands.forEach((_, h) => pend[h].forEach((q, i) => {
             if (q && q._ux !== void 0) active.push({ s: slots[h][i], q });
           }));
-          const vmax = active.reduce((m, { q }) => Math.max(m, (q._sp ?? 0) * SCALE), 0), n = Math.min(160, Math.max(1, Math.round(H / stepMs), Math.ceil(H / 1e3 * vmax / 2.5))), dtS = H / n / 1e3;
+          const vmax = active.reduce((m, { q }) => Math.max(m, (q._sp ?? 0) * UNITS), 0), n = Math.min(160, Math.max(1, Math.round(H / stepMs), Math.ceil(H / 1e3 * vmax / 2.5))), dtS = H / n / 1e3;
           world.timestep = dtS;
           for (let k = 0; k < n; k++) {
             for (const { s, q } of active) {
               const v = s.body.linvel(), along = v.x * q._ux + v.y * q._uy;
               s.body.resetForces(true);
               if (q._brake > 0 && along > 0) {
-                const m = s.body.mass(), F = Math.min(q._brake * SCALE, along / dtS) * m;
+                const m = s.body.mass(), F = Math.min(q._brake * UNITS, along / dtS) * m;
                 s.body.addForce({ x: -q._ux * F, y: -q._uy * F }, true);
               }
             }
@@ -11941,7 +11964,7 @@ function createRapierDespPlugin(deps) {
           }
           for (const { s, q } of active) {
             const p = s.body.translation();
-            const gx = p.x / SCALE, gy = p.y / SCALE, g = q._g;
+            const gx = p.x / UNITS, gy = p.y / UNITS, g = q._g;
             let lx = (gx - q._sx) * g, ly = (gy - q._sy) * g;
             const ln = Math.hypot(lx, ly);
             if (ln > maxLead) {
@@ -12830,6 +12853,7 @@ var layout_default = {
       minHeightPx: 84,
       dockedWidthPx: 560,
       dockedHeightPx: 500,
+      dockedActionsHeightPx: 600,
       dockedMinWidthPx: 300,
       dockedMinHeightPx: 250,
       tightHeightPx: 254,
@@ -13751,13 +13775,14 @@ function trackerHands(scheme2) {
 // A24 job 1. Forecast used by the cursor renderer, never by recognition, hit-testing or delivery.
 // Origins are display-only, outside all cursor and interaction records.
 const displayOrigins = new WeakMap();
-const cursorHorizonMs = 25, cursorCapPx = 18;
+// Its settings are bindings.json "cursorForecast": on, horizonMs, capPx, and for the drawing delayMaxMs, slowPxS, fastPxS.
 function createVisualCursorLead(makeFilter, makePredictor, gapMs) {
-  let previous, direction, good = 0, model, filter, latest;
+  const {horizonMs,capPx}=bindings.cursorForecast;
+  let previous, direction, good = 0, model, filter, latest, repeated = false, heard;
   function reset() {
     model?.reset(); filter?.reset();
-    previous = direction = latest = undefined;
-    good = 0;
+    previous = direction = latest = heard = undefined;
+    good = 0; repeated = false;
   }
   return {
     reset,
@@ -13768,11 +13793,15 @@ function createVisualCursorLead(makeFilter, makePredictor, gapMs) {
       const dx = previous ? (raw.x-previous.x)*size.x : 0;
       const dy = previous ? (raw.y-previous.y)*size.y : 0;
       const span = Math.hypot(dx,dy), speed = dt > 0 ? span/dt : 0;
+      // Cameras repeat a picture now and then. One reading in the same place as the last, mid-move, is no news: the forecast
+      // stays and the next speed is measured across it. A second one is a hand that stopped.
+      if (direction && !repeated && span < 1 && dt > 0 && dt <= gapMs) { repeated = true; heard = t; return latest; }
       const unit = span > 0 ? {x:dx/span,y:dy/span} : null;
-      const continuous = dt > 0 && dt <= gapMs && span >= 1 && speed <= 3 &&
+      const continuous = dt > 0 && t-(heard ?? previous.t) <= gapMs && span >= 1 && speed <= 3 &&
         (!direction || unit.x*direction.x + unit.y*direction.y >= .76);
       if (!continuous) reset();
       previous = {t,x:raw.x,y:raw.y};
+      repeated = false; heard = undefined;
       direction = continuous ? unit : undefined;
       if (!continuous) return;
       filter ??= makeFilter();
@@ -13785,20 +13814,50 @@ function createVisualCursorLead(makeFilter, makePredictor, gapMs) {
       // Read only the Rapier/DESP displacement, excluding the smoothed origin's lag.
       const delta = forecast.visualForecastDelta;
       const forward = delta ? delta.x*size.x*unit.x + delta.y*size.y*unit.y : 0;
-      const lead = Math.max(0,Math.min(cursorCapPx,speed*cursorHorizonMs,forward));
+      const lead = Math.max(0,Math.min(capPx,speed*horizonMs,forward));
       const clamp = v => Math.min(1,Math.max(0,v));
       latest = {x:clamp(raw.x + unit.x*lead/size.x),y:clamp(raw.y + unit.y*lead/size.y)};
       return latest;
     }
   };
 }
+// The same forecast for apps a hand only moves over ("hand":"move"): every hand on screen, in any shape, at the place on
+// the hand the app follows. Only the drawing gets it. The app and every hold get the measured reading.
+function createSpotForecast(makePredictor, gapMs) {
+  const models = new Map();
+  const drop = id => { models.get(id)?.reset(); models.delete(id); };
+  return {
+    reset() { for (const id of [...models.keys()]) drop(id); },
+    // spot(c): the cursor at its followed place, 0 to 1 across the screen. size: the screen in pixels.
+    update(rows, t, size, spot) {
+      for (const id of [...models.keys()]) if (!rows.some(c => c.pointerId === id)) drop(id);
+      if (!makePredictor) return rows;
+      return rows.map(c => {
+        const id = c.pointerId;
+        try {
+          const at = c.landmarks ? spot(c) : null;
+          if (!at || at.inCrop === false) { drop(id); return c; }
+          if (!models.has(id)) models.set(id, createVisualCursorLead(
+            () => one_euro_default2.create({ minCutoff: 1.5, beta: 16 }), makePredictor, gapMs));
+          return { ...c, spotAhead: models.get(id).sample(t, at.point, size) };
+        } catch { drop(id); return c; }
+      });
+    }
+  };
+}
+// The lead as one shift of the whole drawn hand. The measured point stays in the row.
+function ledHand(c) {
+  const to = c.visualPoint ?? c.point;
+  const dx = to.x - c.point.x, dy = to.y - c.point.y, move = p => ({ ...p, x: p.x + dx, y: p.y + dy });
+  return { ...c, visualPoint: to, landmarks: c.landmarks?.map(move), joints: c.joints?.map(move) };
+}
 // Resolved profile wins over the raw query (including settings loaded from a preset).
 function a25InputModes(config, query, createPredictor) {
   const setting = query.getAll("gestureA24");
   return {
     a25GesturePreview: config.inputProfile === "stock" && setting.length === 1 && setting[0] === "on",
-    makeVisualCursorPredictor: config.inputProfile === "stock" && query.get("cursorLead") !== "off"
-      ? () => createPredictor(cursorHorizonMs,true) : undefined
+    makeVisualCursorPredictor: bindings.cursorForecast.on && config.inputProfile === "stock" && query.get("cursorLead") !== "off"
+      ? () => createPredictor(bindings.cursorForecast.horizonMs,true) : undefined
   };
 }
 function createTouchPipeline({
@@ -13960,9 +14019,11 @@ function createTouchPipeline({
           }
         }
         let visualPoint, forecast;
-        if (makeVisualCursorPredictor && hand && allowCommit && cursor2.armed && !cursor2.ignored &&
+        // On a camera the guess belongs to the hand: any shape, armed or not, holding or pressing. Recordings keep their old rule.
+        const readyPalm = allowCommit && cursor2.armed && !cursor2.ignored &&
           cursor2.state === "open" && !cursor2.early && !cursor2.disarmHolding &&
-          !contacting.has(cursor2.pointerId) && !reading?.raw?.commit) {
+          !contacting.has(cursor2.pointerId) && !reading?.raw?.commit;
+        if (makeVisualCursorPredictor && hand && (mapping.liveGeometry || readyPalm)) {
           const id = cursor2.pointerId;
           const fingertip = hand[cursor2.fingertip ?? scheme2.cursor];
           try {
@@ -14242,7 +14303,10 @@ function createTouchAudio(config, enabled, open = browserAudioContext, assets) {
 
 var bindings_default = {
   active: "ipn-c",
-  delegate: { coarse: "cpu", fine: "gpu" },
+  // Recovery copies, used only when bindings.json cannot be read. Without them a bad file would silently end prediction and steadying.
+  cursorForecast: { on: true, horizonMs: 25, capPx: 18, delayMaxMs: 15, slowPxS: 100, fastPxS: 400 },
+  stillHand: { on: true, minCutoff: 2, beta: 40, fullBelow: 0.06, offAbove: 0.2 },
+  delegate: { coarse: "cpu", fine: "cpu" },
   audio: {
     name: "touch-cues",
     masterMute: false,
@@ -15190,7 +15254,6 @@ import { initDwellClicking } from "./vendor/tracky-mouse/src/dwell-clicker.js";
 var selector = '[data-dwell]:not([disabled],[aria-disabled="true"])';
 var tolerance = 14;
 var inside = (box, x, y) => x >= box.left && x < box.right && y >= box.top && y < box.bottom;
-var dwellHolds = [250, 500, 650];
 var menuTimeouts = [1500, 3e3, 5e3];
 // A23: stock UI dwell is a control activation only, evaluated on fresh frames.
 const a30DwellTargets = new WeakMap();
@@ -15281,7 +15344,7 @@ function decorateMenu(panel) {
   const grid=panel.querySelector(".grid");
   const get=name=>Array.from(grid.querySelectorAll("wa-button")).find(b=>b.dataset.do===name);
   const submenus={
-    Menu:["Apps","Camera & view","Controls","More settings","Appearance","Help"],"More settings":["Menu layout","Appearance","Drawing","Credits & notices"],"Camera quality":["Quality help"], Controls:["Dwell"],
+    Menu:["Apps","Camera & view","Controls","More settings","Appearance","Help"],"More settings":["Menu layout","Appearance","Drawing","Your data","Credits & notices"],"Camera quality":["Quality help"], Controls:["Dwell"],
     View:["Tracking","Camera quality","Move preview","Mirror strength","Move toolbar"],
     Appearance:["Hands","Finishes"],
     Help:["About","Trailer"], Hands:["Left color","First color","Right color","Second color","Skin"],
@@ -15544,6 +15607,7 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
   }
   return {
     update, clear, lock, manualChoice,
+    holding(){for(const [,state] of hands.entries())if(!state.frozen)return true;return false;},
     escape(){
       for(const [owner,g] of firedAt) {
         if(g.origin===owner && g.initial===g.target && g.shell && g.target.id==="menu" && !g.manual && now()-g.seen<1000)
@@ -15585,6 +15649,8 @@ function stockDwellClock({ hit, activate, readHold, now, slop, stall, connected,
     }
   };
 }
+// Paused, a hand still reaches Play and Menu, and what Menu opens. Nothing else, so a resting hand does nothing.
+var whilePaused = '#pill [data-action="interactions"],#resume-access,#pill #menu,#panel';
 function menuDwell(lab2, readHold, inspectFrame, controls) {
   let layer = null;
   let surface;
@@ -15617,7 +15683,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       if(gmRun.target==="close" && target===gmRun.close)return target;
       return null;
     }
-    if (target && lab2.contains(target) && !target.closest(a38Inactive)) return target;
+    if (target && lab2.contains(target) && !target.closest(a38Inactive) && (!paused || target.closest(whilePaused))) return target;
     return cfg.inputProfile === "stock" && (paused || toolPage()?.handsBusy) ? null : targetFor(hit,iframe,cfg,intro,x,y);
   }
   function hostBox(target) {
@@ -15893,6 +15959,7 @@ function menuDwell(lab2, readHold, inspectFrame, controls) {
       }
     },
     clear,
+    get holding(){return !!current2||stock.holding()},
     manual(target) {
       if (cfg.inputProfile === "stock") stock.lock(target,true);
       else if (current2 === target) {
@@ -15945,14 +16012,6 @@ function settingsUI(root, bindings2, testers2, read, commit, calibrationReset, c
       current: () => draft.view,
       select: (value) => {
         draft.view = value;
-      }
-    },
-    dwellHold: {
-      label: "Dwell speed",
-      options: dwellHolds.map((ms) => [String(ms), `${ms} ms`]),
-      current: () => String(menu2.hold),
-      select: (value) => {
-        menu2.hold = Number(value);
       }
     },
     menuAway: {
@@ -16084,7 +16143,7 @@ function settingsUI(root, bindings2, testers2, read, commit, calibrationReset, c
     return el;
   }
   function dirty() {
-    apply3.toggleAttribute("disabled", JSON.stringify(draft) === JSON.stringify(read()) && menu2.hold === readMenu().hold && menu2.away === readMenu().away);
+    apply3.toggleAttribute("disabled", JSON.stringify(draft) === JSON.stringify(read()) && menu2.away === readMenu().away);
   }
   function slider(key, label, max, step, unit3) {
     const title = document.createElement("h3");
@@ -16144,7 +16203,7 @@ function settingsUI(root, bindings2, testers2, read, commit, calibrationReset, c
     back.hidden = !group && !advanced;
     const list = groups();
     if (!group) {
-      const basic = ["dwellHold", "view", "cueSounds", "tapOnPoint", "menuAway", "tester"];
+      const basic = ["view", "cueSounds", "tapOnPoint", "menuAway", "tester"];
       const rows = advanced ? Object.entries(list).filter(([id]) => !basic.includes(id)) : basic.filter((id) => id in list).map((id) => [id, list[id]]);
       for (const [key, item] of rows) {
         const current2 = item.options.find(([value]) => value === item.current())?.[1] ?? item.current();
@@ -16457,11 +16516,10 @@ function readMenuPreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     return {
-      hold: dwellHolds.find((value) => value === saved.hold) ?? dwellHolds[0],
       away: menuTimeouts.find((value) => value === saved.away) ?? menuTimeouts[0]
     };
   } catch {
-    return { hold: dwellHolds[0], away: menuTimeouts[0] };
+    return { away: menuTimeouts[0] };
   }
 }
 function saveMenuPreferences(value) {
@@ -16670,7 +16728,7 @@ function cursorBackup(layer, stallMs) {
         const cursor2 = tracked[index];
         ring2.hidden = !cursor2;
         if (!cursor2) return;
-        const { x, y } = pixel(dwell.stockProgress(cursor2.pointerId) === null ? cursor2.visualPoint ?? cursor2.point : cursor2.point);
+        const { x, y } = pixel(cursor2.visualPoint ?? cursor2.point);
         ring2.dataset.state = cursorCue(cursor2);
         ring2.style.left = `${x}px`;
         ring2.style.top = `${y}px`;
@@ -17136,10 +17194,10 @@ function createCursorLead({horizonMs=33}={}){
  function sample({id,t,side,tip,palm,forecast,confirmed,inside,allowed,geometry:g}={}){
   const hold=reason=>({point:valid(tip)?{x:tip.x,y:tip.y}:null,dx:0,dy:0,leadMs:0,offsetPx:0,reason})
   if(!Number.isFinite(t)||t<0||(!Number.isSafeInteger(id)&&!(typeof id==='string'&&id))){reset();return hold('invalid')}
-  if(!horizon||confirmed!==true||allowed!==true||inside!==true||!['Right','Left'].includes(side)||!valid(tip)||!g?.inside(tip,true)){
+  if(!horizon||confirmed!==true||allowed!==true||inside!==true||!valid(tip)||!g?.inside(tip,true)){
    cut(id);return hold(!horizon?'disabled':'ineligible')
   }
-  for(const [k,q] of tracks)if(t-q.t>140||k!==id&&q.side===side)cut(k)
+  for(const [k,q] of tracks)if(t-q.t>140)cut(k)
   const p=tracks.get(id),now={side,t,g,xy:g.screen(tip)}
   if(Array.isArray(palm)&&palm.length===5&&palm.every(valid))now.palm=palm.map(q=>g.screen(q))
   tracks.set(id,now)
@@ -17161,7 +17219,7 @@ function createCursorLead({horizonMs=33}={}){
   }
   const step=Math.min(horizon,dt)*gain
   const leadMs=Math.min(step,18/speed)
-  const aim=valid(forecast)?velocity(g.screen(forecast),now.xy,cursorHorizonMs):v
+  const aim=valid(forecast)?velocity(g.screen(forecast),now.xy,bindings.cursorForecast.horizonMs):v
   const delta={x:aim.x*leadMs,y:aim.y*leadMs}
   const point=g.inverse({x:now.xy.x+delta.x,y:now.xy.y+delta.y})
   if(!g.inside(point,true))return hold('edge')
@@ -17173,9 +17231,11 @@ function createCursorLead({horizonMs=33}={}){
 // Pure presentation only. Inputs are already registered to the camera plane.
 // The original cursor and all hand joints stay untouched for input and anatomy.
 // Canonical input from this measurement only. Never feed output into touch or pose.
-function createFluid(config={}){
+function createFluid({capPx:cap,delayMaxMs=0,slowPxS=0,fastPxS=0}={}){
  const tracks=new Map()
- const cap=Number.isFinite(config.maxPx)?Math.min(18,Math.max(0,config.maxPx)):18
+ // Settings: bindings.json "cursorForecast". A reading is already old when it is drawn: the camera and the tracker took time.
+ // The lead covers that age as measured, at most delayMaxMs.
+ // A hand slower than slowPxS (screen px a second) gets none of it, so a resting cursor holds still; from fastPxS on it is whole.
  const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)
  const clamp=x=>Math.min(1,Math.max(0,x))
  const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y})
@@ -17187,24 +17247,26 @@ function createFluid(config={}){
  function cut(id){tracks.delete(id)}
  function reset(){tracks.clear()}
  function paint(id,wall){
-  const q=tracks.get(id),age=wall-q?.wall
-  if(!q||!Number.isFinite(wall)||age<0||age>=120){cut(id);return null}
-  const ms=Math.min(age,q.duration),d=add(q.bias,scale(q.step,ms))
-  const n=mag(d),offsetPx=Math.min(cap,n)
-  const point=q.g.inverse(add(q.xy,n>cap?scale(d,cap/n):d))
+  const q=tracks.get(id),age=wall-q?.wall // a repeated picture is a reading too: the 120 ms count from it
+  if(!q||!Number.isFinite(wall)||age<0||wall-(q.heard?.wall??q.wall)>=120){cut(id);return null}
+  const ms=q.late+Math.min(age,q.duration),d=add(q.bias,scale(q.step,ms)),n=mag(d)
+  const k=n>cap?cap/n:1,point=q.g.inverse(add(q.xy,scale(d,k)))
   if(!q.g.inside(point,true))return {point:{...q.tip},offsetPx:0,leadMs:0,reason:'edge'}
-  return {point,offsetPx,leadMs:ms*q.gain*(n>cap?cap/n:1),reason:q.reason}
+  return {point,offsetPx:n*k,leadMs:ms*q.gain*k,reason:q.reason}
  }
- function sample({id,side,tip,palm,forecast,confirmed,inside,allowed,geometry:g,t,wall}={}){
+ function sample({id,side,tip,palm,forecast,confirmed,inside,allowed,geometry:g,t,wall,capturedAt}={}){
   if(!Number.isFinite(t)||t<0||!Number.isFinite(wall)||(!Number.isSafeInteger(id)&&!(typeof id==='string'&&id))){reset();return null}
-  if(confirmed!==true||inside!==true||allowed!==true||!['Right','Left'].includes(side)||!valid(tip)||!g?.inside(tip,true)){cut(id);return null}
-  for(const [k,h] of tracks)if(wall-h.wall>=120||t-h.t>140||k!==id&&h.side===side)cut(k)
+  if(confirmed!==true||inside!==true||allowed!==true||!valid(tip)||!g?.inside(tip,true)){cut(id);return null}
+  for(const [k,h] of tracks)if(wall-(h.heard??h).wall>=120||t-(h.heard??h).t>140)cut(k)
   const p=tracks.get(id),xy=g.screen(tip)
-  const q={tip:{x:tip.x,y:tip.y},g,side,t,wall,xy,noise:.75,step:{x:0,y:0},bias:{x:0,y:0},gain:0,duration:0,reason:'fresh'}
+  const late=Number.isFinite(capturedAt)?Math.min(delayMaxMs,Math.max(0,wall-capturedAt)):0
+  const q={tip:{x:tip.x,y:tip.y},g,side,t,wall,xy,noise:.75,step:{x:0,y:0},bias:{x:0,y:0},gain:0,duration:0,late,reason:'fresh'}
   if(Array.isArray(palm)&&palm.length===5&&palm.every(valid))q.palm=palm.map(x=>g.screen(x))
   tracks.set(id,q)
   const dt=t-p?.t
-  if(!p||side!==p.side||g!==p.g||wall<p.wall||dt<1||dt>140)return paint(id,wall)
+  if(!p||side!==p.side||g!==p.g||wall<p.wall||dt<1||t-(p.heard??p).t>140)return paint(id,wall)
+  // One repeated camera picture mid-move is no news, as in createVisualCursorLead: the lead stays as it was.
+  if(p.reason==='motion'&&!p.repeated&&mag(sub(xy,p.xy))<1){p.repeated=true;p.heard={t,wall};tracks.set(id,p);return paint(id,wall)}
   const v=scale(sub(xy,p.xy),1/dt),speed=mag(v)
   if(speed>3){q.reason='jump';return paint(id,wall)}
   q.v=v;q.noise=p.noise
@@ -17227,70 +17289,91 @@ function createFluid(config={}){
   let gain=clamp((travel-1.5)/(2+2*quiet))
   if(prior>.0225)gain*=clamp(2*dot(v,p.v)/(speed*prior))*clamp(speed/prior)
   // Rapier's forecast sets the speed of the lead. The first frame of a move has no forecast yet and uses the measured speed.
-  q.step=scale(valid(forecast)?scale(sub(g.screen(forecast),xy),1/cursorHorizonMs):v,gain);q.duration=Math.min(dt,1000/15);q.gain=gain;q.reason='motion'
+  q.step=scale(valid(forecast)?scale(sub(g.screen(forecast),xy),1/bindings.cursorForecast.horizonMs):v,gain);q.duration=Math.min(dt,1000/15);q.gain=gain;q.reason='motion'
+  if(fastPxS>slowPxS)q.late*=clamp((speed*1000-slowPxS)/(fastPxS-slowPxS))
   return paint(id,wall)
  }
- return {sample,paint,cut,reset}
+ return {sample,paint,cut,reset,cap}
 }
 
 
-function projectFluid(c,g,tracker,t,wall,allowed,clear,observe){
+// Draws a still hand still: the core's own One Euro refinery takes the tremble out of the drawn joints and cursor.
+// Drawing only. Presses, holds and every measured number keep the camera's reading, and a press that is down keeps its own
+// steadying above, so the cursor stays on the line. It lets go as a hand starts to move, so it adds no delay to a move and
+// the forecast still leads. Settings: bindings.json "stillHand". Speeds are in screen widths (or heights) a second.
+function createStillHand({on,minCutoff,beta,fullBelow,offAbove}={}){
+ const hands=new Map()
+ const fresh=()=>one_euro_default2.create({minCutoff,beta})
+ return {
+  keep(rows){for(const id of [...hands.keys()])if(!rows.some(c=>c.pointerId===id))hands.delete(id)},
+  sample(c,t,g){
+   const id=c.pointerId
+   if(!on||!g||!c.joints||c.state==="down"||c.inCrop===false){hands.delete(id);return c}
+   const last=hands.get(id),seen=[c.point,...c.joints]
+   if(!last||t<last.t||t-last.t>140||last.g!==g||last.seen.length!==seen.length){
+    const refinery=fresh(),out=refinery.update({t,hands:[seen]}).hands[0]
+    hands.set(id,{t,g,seen,refinery,out,shift:seen.map(()=>({x:0,y:0}))})
+    return c
+   }
+   if(t>last.t){
+    const out=last.refinery.update({t,hands:[seen]}).hands[0]
+    if(out.length!==seen.length){hands.delete(id);return c}
+    last.shift=out.map((p,i)=>{
+     const speed=Math.hypot(p.x-last.out[i].x,p.y-last.out[i].y)*1000/(t-last.t)
+     const hold=Math.min(1,Math.max(0,(offAbove-speed)/(offAbove-fullBelow)))
+     return {x:(p.x-seen[i].x)*hold,y:(p.y-seen[i].y)*hold}
+    })
+    Object.assign(last,{t,seen,out})
+   }
+   const moved=(p,i)=>({...p,x:p.x+last.shift[i].x,y:p.y+last.shift[i].y})
+   const joints=c.joints.map((p,i)=>moved(p,i+1)),point=moved(c.point,0)
+   let forecast=c.forecast
+   if(forecast){ // the forecast starts from the measured place, so it moves along with the drawn one
+    const back=p=>c.anyShape?p:g.inverse({x:p.x*(g.width-1),y:p.y*(g.height-1)}),a=back(c.point),b=back(point)
+    forecast={...forecast,x:forecast.x+b.x-a.x,y:forecast.y+b.y-a.y}
+   }
+   return {...c,joints,landmarks:JOINT_ANCHORS.map(i=>joints[i]),point,visualPoint:point,forecast}
+  }
+ }
+}
+
+// A lead is a shift of the cursor's own point, so a steadied press keeps its place and never passes the cap.
+function shiftedBy(c,from,to,g){
+ const a=g.transport(from),b=g.transport(to)
+ return {...b,x:c.point.x+b.x-a.x,y:c.point.y+b.y-a.y}
+}
+// Every hand in view leads, whatever its shape and whatever it is doing. Nothing here may ask about arming, holds or presses.
+function projectFluid(c,g,tracker,t,wall,observe,capturedAt){
  const id=c.pointerId
- if(!(allowed&&c.landmarks?.length===21&&c.state==="open"&&c.dwellPose==="palm"&&
-   c.armed&&c.sideConfirmed&&!c.disarmHolding&&!c.dwellOff&&!c.early&&!c.ignored&&c.inCrop===true)){
+ if(c.landmarks?.length!==21||c.inCrop!==true){
    tracker.cut(id);return c
  }
  const raw=i=>g.inverse({x:c.landmarks[i].x*g.width,y:c.landmarks[i].y*g.height})
- const point=observe?tracker.sample({t,id,side:c.handedness,tip:raw(c.fingertip??8),
-     palm:[0,5,9,13,17].map(raw),forecast:c.forecast,confirmed:true,inside:true,allowed:true,geometry:g,wall})?.point
+ // A "hand":"move" app follows a spot on the hand. That spot and its forecast are screen places, so both go back to the camera's.
+ const spot=p=>g.inverse({x:p.x*(g.width-1),y:p.y*(g.height-1)})
+ const tip=c.anyShape?spot(c.point):raw(c.fingertip??8)
+ const point=observe?tracker.sample({t,id,side:c.handedness,tip,
+     palm:[0,5,9,13,17].map(raw),forecast:c.anyShape&&c.forecast?spot(c.forecast):c.forecast,confirmed:true,inside:true,allowed:true,geometry:g,wall,capturedAt})?.point
      :tracker.paint(id,wall)?.point
  if(!point||!g.inside(point))return c
- const p=g.transport(point),d=Math.hypot((p.x-c.point.x)*(g.width-1),(p.y-c.point.y)*(g.height-1))
+ const p=shiftedBy(c,tip,point,g),d=Math.hypot((p.x-c.point.x)*(g.width-1),(p.y-c.point.y)*(g.height-1))
  if(!Number.isFinite(d)||d<.01)return c
- if(d>18.001||!clear(c.point,p)){tracker.cut(id);return c}
+ if(d>tracker.cap+.001){tracker.cut(id);return c}
  return {...c,visualPoint:p}
 }
 
-function presentHover(c,g,tracker,t,allowed,clear){
+function presentHover(c,g,tracker,t){
  const id=c.pointerId
- const ok=allowed&&c.landmarks?.length===21&&c.state==="open"&&c.dwellPose==="palm"&&
-   c.armed&&c.sideConfirmed&&!c.disarmHolding&&!c.dwellOff&&!c.early&&!c.ignored&&c.inCrop===true
- if(!ok){tracker.cut(id);return c}
+ if(c.landmarks?.length!==21||c.inCrop!==true){tracker.cut(id);return c}
  const raw=i=>g.inverse({x:c.landmarks[i].x*g.width,y:c.landmarks[i].y*g.height})
  const tip=raw(c.fingertip??8)
  const r=tracker.sample({t,id,side:c.handedness,tip,palm:[0,5,9,13,17].map(raw),forecast:c.forecast,
   confirmed:true,inside:g.inside(tip),allowed:true,geometry:g})
  if(!(r?.leadMs>0&&r.point&&g.inside(r.point)))return c
- const p=g.transport(r.point)
- if(!clear(c.point,p)){tracker.cut(id);return c}
- return {...c,visualPoint:p}
-}
-function hoverPathClear(a,b){
- const doc=iframe.contentDocument,win=doc?.defaultView
- if(!win||iframe.inert||document.hidden)return false
- const r=iframe.getBoundingClientRect(),W=innerWidth-1,H=innerHeight-1
- const d=Math.hypot((b.x-a.x)*W,(b.y-a.y)*H)
- if(!Number.isFinite(d)||d<.01||d>36||r.width<=0||r.height<=0)return false
- function canvasAt(x,y){
-   if(document.elementFromPoint(x,y)!==iframe)return false
-   const element=doc.elementFromPoint((x-r.left)*win.innerWidth/r.width,(y-r.top)*win.innerHeight/r.height)
-   if(cfg.tester==="excalidraw")return !!element?.matches('canvas.excalidraw__canvas.interactive')
-   // Other apps: lead over open space only, never onto or beside a control.
-   return !!element&&!element.closest('button,a,input,select,textarea,label,summary,[role="button"],[role="tab"],[role="slider"],[data-dwell]')
- }
- // Confirm both ends, the path, and room for the halo near controls.
- const n=Math.ceil(d/3)
- for(let i=0;i<=n;i++){
-   const x=(a.x+(b.x-a.x)*i/n)*W,y=(a.y+(b.y-a.y)*i/n)*H
-   if(!canvasAt(x,y))return false
-   if(i===0||i===n){
-    for(const [u,v] of [[12,0],[-12,0],[0,12],[0,-12]])if(!canvasAt(x+u,y+v))return false
-   }
- }
- return true
+ return {...c,visualPoint:shiftedBy(c,tip,r.point,g)}
 }
 
-function cameraGeometry({width,height,imageWidth,imageHeight,fit=true,direct=false,zone}){
+function cameraGeometry({width,height,imageWidth,imageHeight,fit=true,direct=false,zone,margins}){
  const positive=v=>Number.isFinite(v)&&v>0
  if(![width,height,imageWidth,imageHeight].every(positive))throw Error('Invalid camera dimensions')
  const freeze=Object.freeze
@@ -17300,14 +17383,16 @@ function cameraGeometry({width,height,imageWidth,imageHeight,fit=true,direct=fal
  const x=anchor(zone?.x),y=anchor(zone?.y),spare=1-size
  const box=(left,top,width,height)=>freeze({left,top,width,height})
  const view=box(0,0,width,height)
- const selected=box(spare*x,spare*y,size,size)
- const sourceRect=box(direct?selected.left:spare-selected.left,selected.top,size,size)
+ // With margins the used part of the picture is the part a whole hand can stay inside (see handReach).
+ const selected=margins?box(margins.side,margins.top,1-2*margins.side,1-margins.top-margins.bottom):box(spare*x,spare*y,size,size)
+ const sw=selected.width,sh=selected.height
+ const sourceRect=box(direct?selected.left:1-sw-selected.left,selected.top,sw,sh)
  const fitScale=Math.min(width/imageWidth,height/imageHeight)
  const aw=fit?imageWidth*fitScale:width,ah=fit?imageHeight*fitScale:height
  const activeRect=box((width-aw)/2,(height-ah)/2,aw,ah)
- const w=aw/size,h=ah/size
+ const w=aw/sw,h=ah/sh
  const rect=box(activeRect.left-selected.left*w,activeRect.top-selected.top*h,w,h)
- const visibleRect=size<=1?activeRect:rect
+ const visibleRect=margins||size<=1?activeRect:rect
  const meshSide=side=>!direct&&side==='Left'?'Right':!direct&&side==='Right'?'Left':side
  const project=p=>({...p,x:(rect.left+(direct?1-p.x:p.x)*w)/width,y:(rect.top+p.y*h)/height})
  const joint=p=>({...project(p),z:-(p.z??0)*w})
@@ -17325,17 +17410,18 @@ function cameraGeometry({width,height,imageWidth,imageHeight,fit=true,direct=fal
  const inside=(p,mirrored=true)=>{
   if(!Number.isFinite(p?.x)||!Number.isFinite(p?.y)||p.x< -eps||p.y< -eps||p.x>1+eps||p.y>1+eps)return false
   const u=direct===!!mirrored?1-p.x:p.x
-  return u>=selected.left-eps&&u<=selected.left+size+eps&&p.y>=selected.top-eps&&p.y<=selected.top+size+eps
+  // A hand past the used part is still a hand: it holds the edge of the screen.
+  return !!margins||u>=selected.left-eps&&u<=selected.left+sw+eps&&p.y>=selected.top-eps&&p.y<=selected.top+sh+eps
  }
  // Pixel-edge coordinates into the source raster. Null in transparent padding.
  const sample=(p,b=view)=>{
   const q=inverse(p,b)
   return inside(q)?{x:(1-q.x)*imageWidth,y:q.y*imageHeight}:null
  }
- const clip=[sourceRect.top,spare-sourceRect.left,spare-sourceRect.top,sourceRect.left]
+ const clip=[sourceRect.top,1-sw-sourceRect.left,1-sh-sourceRect.top,sourceRect.left]
  const style=freeze({inset:'auto',left:rect.left+'px',top:rect.top+'px',width:w+'px',height:h+'px',
   objectFit:'fill',transformOrigin:'center center',transform:direct?'none':'scaleX(-1)',
-  clipPath:spare>0?'inset('+clip.map(n=>100*n+'%').join(' ')+')':'none'})
+  clipPath:sw<1||sh<1?'inset('+clip.map(n=>100*n+'%').join(' ')+')':'none'})
  // Only an already-held contact terminating at the image edge may use this.
  const edge=(p,previous)=>{
   const q=project(p),r=visibleRect
@@ -17356,8 +17442,8 @@ function cameraGeometry({width,height,imageWidth,imageHeight,fit=true,direct=fal
   return freeze({size,x:spare?anchor(x+dx/(b.width*spare)):x,y:spare?anchor(y+dy/(b.height*spare)):y})
  }
  const transport=p=>{
-  const q=project(p)
-  return {...q,registeredTip:true,x:q.x*width/Math.max(1,width-1),y:q.y*height/Math.max(1,height-1)}
+  const q=project(p),held=v=>margins?clamp(v,0,1):v
+  return {...q,registeredTip:true,x:held(q.x*width/Math.max(1,width-1)),y:held(q.y*height/Math.max(1,height-1))}
  }
  return freeze({transport,rect,style,activeRect,visibleRect,selected,sourceRect,zone:freeze({size,x,y}),width,height,
    imageWidth,imageHeight,direct,fit,project,joint,inside,meshSide,screen,inverse,sample,edge,drag})
@@ -18017,7 +18103,9 @@ function installShell(look, ops) {
     const right=Math.min(innerWidth-edge.right,camera?camera.left+camera.width:innerWidth);
     const bottom=Math.min(innerHeight-edge.bottom,camera?camera.top+camera.height:innerHeight);
     const fit=(l,t,r,d,dx,dy)=>{
-      const w=Math.min(sizes.dockedWidthPx,r-l),h=Math.min(sizes.dockedHeightPx,d-t);
+      const w=Math.min(sizes.dockedWidthPx,r-l);
+      // On a phone a tool's own actions take a row of the Menu's first page: a taller panel keeps the last row in easy reach.
+      const tall=page==="Menu"&&w<sizes.dockedWidthPx&&toolPage()?.actions?.length?sizes.dockedActionsHeightPx:sizes.dockedHeightPx,h=Math.min(tall,d-t);
       const x=dx<0?r-w:dx>0?l:Math.max(l,Math.min(r-w,(b.left+b.right-w)/2));
       const y=dy<0?d-h:dy>0?t:Math.max(t,Math.min(d-h,(b.top+b.bottom-h)/2));
       return {x,y,w,h};
@@ -18036,6 +18124,13 @@ function installShell(look, ops) {
     if(next===lifted)return;
     lifted=next;
     document.body.style.setProperty("--app-lift",px(next));
+  }
+  // A bar resting at the top left tells the page how much of that corner it takes, so a title or a score can start beside it.
+  function shareCorner(right,bottom){
+    const root=toolPage() && iframe.contentDocument.documentElement;
+    if(!root)return;
+    for(const [name,value] of [["--pp-bar-right",px(Math.round(right))],["--pp-bar-bottom",px(Math.round(bottom))]])
+      if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);
   }
   function commitPill(anchor2) {
     vertical = edgeVertical(anchor2.x * innerWidth, anchor2.y * innerHeight, innerWidth, innerHeight);
@@ -18189,6 +18284,8 @@ function installShell(look, ops) {
     menu2.toggleAttribute("data-open",!!room);
     panel.toggleAttribute("data-bar-camera",!!room && !bar.overflow().includes("camera") && !!pill.querySelector("#pill-camera"));
     clearOfBar(!drag && !vertical && pp.y+h/2>innerHeight/2 ? innerHeight-pp.y+gapAt1280/4 : 0);
+    const corner = pp.x < innerWidth/4 && pp.y < innerHeight/4;
+    shareCorner(corner ? pp.x+w : 0, corner ? pp.y+h : 0);
     pill.style.left = px(left);
     pill.style.setProperty("--bar-y", px(top));
     const notes = [profileNote, storageNote];
@@ -18470,6 +18567,11 @@ function installShell(look, ops) {
       const label = panel.scrollTop >= limit - 1 ? "Top" : "Scroll";
       if (more.dataset.do !== label) more.p7Label(label,label==="Top"?"arrow-up":"arrow-down");
     };
+    // The build stamps its commit's time in UTC on the page. It is shown in the time of the person's own device.
+    const versionNote=()=>{
+      const [,day,hour,minute]=/^(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})Z /.exec(document.documentElement.dataset.version??"")??[];
+      note("Version "+(day?new Date(`${day}T${hour}:${minute}Z`).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):"not stamped"));
+    };
     const note = (s) => {
       const el = document.createElement("p");
       el.className = "note";
@@ -18550,6 +18652,36 @@ function installShell(look, ops) {
           navigate("CLOSE");
           bar.invoke("interactions", trusted);
         },void 0,void 0,"play");
+        break;
+      }
+      case "Your data":{
+        // Everything any app keeps on this device, in one place (flagship/lab/store). Nothing of it is ever sent.
+        note("Your drawing, quiz results and settings stay on this device. Hand range readings are kept only if you turn that on.");
+        const store=()=>import("./lab/store/store.mjs"),said=note("");
+        said.setAttribute("role","status");
+        const tell=(text,box=said)=>{if(box.isConnected)box.textContent=text;refreshScroll?.()};
+        const save=button("Export everything",async trusted=>{
+          if(!trusted)return;
+          try{
+            const text=await (await store()).exportEverything(),link=document.createElement("a");
+            link.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+            link.download="posepointer-my-data-"+new Date().toISOString().slice(0,16).replace(":","")+"Z.json";
+            link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+            tell("Saved as "+link.download);
+          }catch(error){console.warn(error);tell("The file could not be made. Nothing was changed.")}
+        },undefined,"Tap only","arrow-down");
+        save.dataset.tapOnly="";save.removeAttribute("data-dwell");
+        // Two presses, so that a hand that rests here cannot delete anything.
+        const wipe=button("Delete my data",()=>{
+          wipe.hidden=true;tell("This deletes your drawing, results and settings on this device. It cannot be undone.");
+          const keep=button("Keep my data",()=>navigate("REFRESH","Delete my data"),undefined,undefined,"check");
+          const sure=button("Yes, delete it all",async()=>{
+            keep.hidden=sure.hidden=true;tell("Deleting…");
+            try{await (await store()).deleteMyData();tell("Deleted. Settings go back to normal the next time you open this page.")}
+            catch(error){console.warn(error);tell("Not everything could be deleted. Close other PosePointer tabs and try again.")}
+          },undefined,undefined,"rotate-left");
+          refreshScroll?.();
+        },undefined,undefined,"rotate-left");
         break;
       }
       case "Menu layout":{
@@ -18634,6 +18766,7 @@ function installShell(look, ops) {
           refreshControlReadout=update;
           update();
         }
+        link("Your data","data","file");
         const credits=link("Credits & notices","credits","file");
         credits.id="menu-credits";
         credits.dataset.next="";
@@ -18749,6 +18882,23 @@ case "Camera quality": {
           choice.id="quality-"+key;
           presets.push([key,choice]);
         }
+        // What the app picked for this device by itself, and the two ways to change it.
+        const tuned=touchSession.autoChip;
+        let tunedText=null,tunedTimer;
+        if(tuned){
+          tunedText=globalThis.document.createElement("p");
+          tunedText.id="quality-auto-chip";
+          tunedText.className="quality-stats";
+          tunedText.style.gridColumn="1/-1";
+          tunedText.setAttribute("role","status");
+          grid.append(tunedText);
+          button("Use safe setting",()=>{tuned.useSafe();update()},false,"Processor","gauge").id="quality-safe";
+          button("Test again",()=>{tuned.testAgain();update()},false,"Graphics chip","gauge").id="quality-test-again";
+          const follow=()=>{if(!tunedText.isConnected)return;const text=tuned.status().text;
+            if(tunedText.textContent!==text)tunedText.textContent=text;tunedTimer=setTimeout(follow,500)};
+          tunedText.textContent=tuned.status().text;
+          tunedTimer=setTimeout(follow,500);
+        }
         const extras=grid.cloneNode(false);
         extras.id="quality-controls";
         extras.hidden=true;
@@ -18809,6 +18959,8 @@ case "Camera quality": {
           b.removeAttribute("data-dwell");
           b.setAttribute("data-tap-only","");
         }
+        // Where the app tries the chip by itself, the older test by hand is not shown beside it.
+        if(touchSession.autoChip)for(const b of [test,routeChoice])b.hidden=true;
         const report=globalThis.document.createElement("div");
         report.id="quality-backend-result";
         report.className="quality-stats";
@@ -18833,6 +18985,7 @@ case "Camera quality": {
             choice.setAttribute("aria-pressed",String(key===s.preset));
             choice.toggleAttribute("disabled",busy);
           }
+          if(tunedText)tunedText.textContent=tuned.status().text;
           auto.setAttribute("aria-pressed",String(s.mode==="auto"));
           auto.toggleAttribute("disabled",busy);
           if(!extras.hidden){
@@ -18863,7 +19016,7 @@ case "Camera quality": {
           refreshScroll?.();
         }
         const unsubscribe=quality.subscribe(update);
-        releaseQuality=()=>{unsubscribe();trackerBackend.cancel()};
+        releaseQuality=()=>{unsubscribe();trackerBackend.cancel();clearTimeout(tunedTimer)};
         break;
       }
       case "Quality help": {
@@ -18881,7 +19034,7 @@ case "Camera quality": {
 
       case "Credits & notices": {
         grid.hidden=true;
-        note("Hand illustrations adapted from BodyParts3D by DBCLS, licensed under CC BY 4.0.");
+        note("Scans adapted from BodyParts3D, © The Database Center for Life Science. These files were made from a copy marked CC BY-SA 2.1 Japan; the owner now offers the data under CC BY 4.0.");
         note("The heart example uses recorded hand motion. It contains no camera footage.");
         note("Camera processing stays on this device. This browser can remember preferences and cache app files. Save a copy of your drawing before leaving.");
         const links=document.createElement("div");
@@ -18896,7 +19049,7 @@ case "Camera quality": {
       }
       case "About":
         note("PosePointer Whiteboard · Public beta");
-
+        versionNote();
         break;
       case "Help":
         const help=document.createElement("div");
@@ -18916,6 +19069,7 @@ case "Camera quality": {
         if(!tutorialSaved)note("Settings unavailable. This choice lasts only in this tab.");
         link("About","about","circle-question");
         link("Trailer","trailer","play");
+        versionNote();
         if(tutorialOffered)change("Skip tutorial on this device", p1Prefs.skip_tutorial_on_device ? "On" : "Off", p1Prefs.skip_tutorial_on_device, () => {
           setTutorialSkip(!p1Prefs.skip_tutorial_on_device);
         },"check");
@@ -20256,11 +20410,195 @@ async function createTouchRenderer(base2, root, handId, cursorId, stallMs) {
 }
 
 
+// AUTOCHIP BEGIN
+// From flagship/optimize/auto-chip.mjs. Change it there.
+const AUTO_CHIP={key:"posepointer:autochip:v1",settleMs:3000,samples:30,confirmSamples:12,every:3,warmup:3,
+  faster:.8,apart:13,jitter:1.25,jitterPx:1.5,stillPx:4,heavyMs:80,heavier:1.6,slowMs:250,freezeMs:1000,openMs:20000,
+  stallMs:8000,gapMs:1000,lostMs:700,recheckMs:300,idleMs:2000,misses:2,watchMs:10000,testMs:30000,tries:3,unfinished:2};
+function createAutoChip({safe,open,openMain,busy=()=>false,hidden=()=>false,saved:kept=null,keep,device,now=()=>performance.now(),limits=AUTO_CHIP}){
+  const L=limits,mid=list=>list.length?[...list].sort((a,b)=>a-b)[Math.floor(list.length/2)]:0;
+  // keep(row or null) stores it and may answer later. false: it could not be stored.
+  const write=value=>new Promise(done=>done(keep(value?{...value,device}:null))).then(()=>true,()=>false);
+  const TRIAL=["opening","testing"];
+  let active=safe,other=null,phase="waiting",chip="CPU",reason="",closed=false,run=0,tries=0,known=null;
+  let since=null,seenAt=null,calledAt=null,started=0,samples=[],seen=0,cpuTimes=[],before=[],frames=0,sent=0,added=0,slow=0,last=null,pending=null,checkedAt=0,misses=0;
+  const drop=()=>{run++;if(other){try{other.close()}catch{}other=null}active=safe;chip="CPU";samples=[];since=null;slow=0;pending=null;misses=0};
+  // Back to the processor for good on this device, until the app or the browser changes.
+  function fail(why){drop();phase="done";reason=why;known=null;write({chip:"CPU",reason:why})}
+  function retreat(why){drop();phase=++tries>=L.tries?"done":"waiting";reason=why;write(null)}
+  const saved=kept?.device===device?kept:null;
+  const remembered=()=>({chip:"GPU",reason:"faster",cpuMs:known.cpuMs});
+  // A start on the chip it was chosen for. The count stays up if the page dies before the chip has proved itself.
+  async function start(){
+    phase="starting";
+    const mine=run,unfinished=(saved.unfinished??0)+1;
+    if(!await write({...remembered(),unfinished}))return fail("storage is blocked");
+    if(mine!==run||closed)return;
+    let opened;
+    try{opened=await openMain("GPU")}catch{if(mine===run&&!closed)fail("the graphics chip did not start");return}
+    if(mine!==run||closed){opened.close();return}
+    other=opened;active=opened;chip="GPU";phase="watching";started=null;samples=[];seenAt=null;checkedAt=now();
+  }
+  let ready=Promise.resolve();
+  if(saved?.trying)fail("the last try did not finish");
+  else if(saved?.chip==="CPU"){phase="done";reason=saved.reason??""}
+  else if(saved?.chip==="GPU"){
+    known={cpuMs:saved.cpuMs};
+    if((saved.unfinished??0)>=L.unfinished)fail("starts on the graphics chip did not finish");
+    else ready=start();
+  }
+  async function begin(t){
+    phase="opening";started=t;
+    const mine=run;
+    // Written before the chip is touched: a crash or a closed tab leaves this behind and it is never tried again.
+    if(!await write({trying:true}))return fail("storage is blocked");
+    if(mine!==run||closed)return;
+    let opened;
+    try{opened=await open("GPU")}catch{if(mine===run&&!closed)fail("the graphics chip could not be tried here");return}
+    if(mine!==run||closed){opened.close();return}
+    other=opened;phase="testing";started=now();samples=[];frames=0;sent=0;added=0;seen=0;cpuTimes=[];slow=0;last=null;pending=null;
+  }
+  const tipOf=result=>result?.landmarks?.[0]?.[8]??null;
+  const px=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*640;
+  function judge(){
+    const need=L.samples,cpu=samples.filter(s=>s.cpu),gpu=samples.filter(s=>s.gpu);
+    if(samples.length>=10&&!gpu.length&&cpu.length)return fail("the graphics chip found no hand");
+    if(samples.length<need)return;
+    if(gpu.length<cpu.length)return fail("the graphics chip found your hand less often");
+    const both=samples.filter(s=>s.cpu&&s.gpu);
+    if(!both.length||mid(both.map(s=>px(s.cpu,s.gpu)))>L.apart)return fail("the graphics chip put your hand somewhere else");
+    // Steadiness: how far each tip moves between samples in which the processor saw it rest.
+    const rest=both.slice(1).map((s,i)=>[px(s.cpu,both[i].cpu),px(s.gpu,both[i].gpu)]).filter(([c])=>c<=L.stillPx);
+    if(rest.length>=5&&mid(rest.map(r=>r[1]))>mid(rest.map(r=>r[0]))*L.jitter+L.jitterPx)return fail("the graphics chip was less steady");
+    if(!(mid(samples.map(s=>s.gpuMs))<=mid(cpuTimes)*L.faster))return fail("the graphics chip was not clearly faster");
+    // Not switched now: building the chip's own tracker on the page stops the picture. The next start does it.
+    known={cpuMs:mid(before.length?before:cpuTimes)};
+    drop();phase="done";reason="faster";write(remembered());
+  }
+  function second(input,stamp,cpu,t){
+    const mine=run,job={at:t};
+    pending=job;sent++;
+    const s0=now();
+    let answer;
+    try{answer=other.read(input,stamp)}catch{return fail("the graphics chip stopped working")}
+    added+=now()-s0;
+    answer.then(({result,ms})=>{
+      if(mine!==run||closed||pending!==job)return;
+      pending=null;
+      // The first readings build the chip's programs and are not counted.
+      if(++seen<=L.warmup)return;
+      if(ms>L.slowMs&&++slow>=2)return fail("the graphics chip was too slow");
+      samples.push({cpu,gpu:tipOf(result),gpuMs:ms});
+      judge();
+    },()=>{if(mine===run&&!closed)fail("the graphics chip stopped working")});
+  }
+  // On the chip: has it lost a hand that the processor still sees?
+  function check(input,stamp,t){
+    const gone=seenAt===null?t-checkedAt:t-seenAt;
+    if(seenAt!==null&&gone<L.lostMs)return;
+    if(t-checkedAt<(misses||(seenAt!==null&&gone<3000)?L.recheckMs:L.idleMs))return;
+    checkedAt=t;
+    let there=false;
+    try{there=!!tipOf(safe.detectForVideo(input,stamp))}catch{return}
+    misses=there?misses+1:0;
+    if(misses>=L.misses)fail("the graphics chip lost your hand");
+  }
+  function detectForVideo(input,stamp){
+    const t0=now();
+    let result;
+    try{result=active.detectForVideo(input,stamp)}
+    catch(error){
+      if(active!==safe){fail("the graphics chip stopped working");return safe.detectForVideo(input,stamp)}
+      if(other)fail("not enough memory for both");
+      throw error;
+    }
+    const t=now(),ms=t-t0,tip=tipOf(result),found=!!tip;
+    const gap=calledAt===null?0:t0-calledAt;
+    calledAt=t;
+    if(closed)return result;
+    if(hidden()){
+      if(TRIAL.includes(phase)){drop();phase="waiting";write(null)}
+      calledAt=null;
+      return result;
+    }
+    if(found){seenAt=t;since??=t}
+    else if(seenAt===null||t-seenAt>200)since=null;
+    // The page stood still while the chip was being tried: give up on this try.
+    if(TRIAL.includes(phase)&&(gap>L.gapMs||ms>L.freezeMs)){fail("the page slowed during the check");return result}
+    if(phase==="waiting"){
+      before.push(ms);if(before.length>20)before.shift();
+      if(since!==null&&t-since>=L.settleMs&&!busy())void begin(t);
+    }else if(phase==="opening"){
+      if(t-started>L.openMs)fail("the graphics chip did not start");
+    }else if(phase==="testing"){
+      if(t-started>L.testMs){retreat("your hand was not in view long enough");return result}
+      if(pending&&t-pending.at>L.stallMs){fail("the graphics chip did not answer");return result}
+      cpuTimes.push(ms);frames++;
+      const resting=found&&last&&px(tip,last)<=L.stillPx;
+      last=tip;
+      // A heavy phone: the chip reads slowly, or the second tracker is slowing the first one.
+      const heavy=(samples.length>=L.warmup&&mid(samples.map(s=>s.gpuMs))>L.heavyMs)||(cpuTimes.length>=10&&mid(cpuTimes.slice(-10))>mid(before)*L.heavier);
+      // One picture at a time, only while a hand is around, never during a stroke, and on a heavy phone only while it rests.
+      if(!pending&&since!==null&&!busy()&&frames%L.every===0&&(!heavy||resting))second(input,stamp,tip,t);
+    }else if(phase==="watching"){
+      if(ms>L.freezeMs){fail("the graphics chip froze the page");return result}
+      if(found){
+        misses=0;started??=t;
+        samples.push(ms);if(samples.length>20)samples.shift();
+        if(samples.length>=20&&known.cpuMs&&mid(samples)>known.cpuMs){fail("the graphics chip slowed the page");return result}
+        if(t-started>=L.watchMs){phase="done";reason="faster";write(remembered())}
+      }else check(input,stamp,t);
+    }else if(chip==="GPU"){
+      if(found)misses=0;else check(input,stamp,t);
+    }
+    return result;
+  }
+  const words={waiting:"Processor. Checks the graphics chip once your hand is tracked.",opening:"Processor. Checking the graphics chip in the background…",
+    testing:"Processor. Checking the graphics chip in the background…",starting:"Starting on the graphics chip.",watching:"Graphics chip, being watched."};
+  return {
+    detectForVideo,
+    get ready(){return ready},
+    get chip(){return chip},
+    status(){
+      const text=phase!=="done"?words[phase]:chip==="GPU"?"Graphics chip: faster on this device.":
+        reason==="faster"?"Processor for now. The graphics chip was faster, so it is used from the next start.":
+        "Processor (safe setting)"+(reason?": "+reason+".":".");
+      return {chip,phase,reason,text,addedMsPerPicture:sent?added/frames:0};
+    },
+    useSafe(){drop();phase="done";reason="you chose it";known=null;write({chip:"CPU",reason})},
+    testAgain(){drop();phase="waiting";reason="";tries=0;known=null;write(null)},
+    // An ordinary stop is not a crash: forget the unfinished try.
+    close(){
+      if(closed)return;
+      closed=true;
+      if(TRIAL.includes(phase))write(null);
+      else if(known)write(remembered());
+      drop();safe.close();
+    }
+  };
+}
+// The trial tracker, in its own worker: the page only hands over a copy of the picture and takes back the points.
+function besideChip({url,load,Worker:Kind=globalThis.Worker,copy=globalThis.createImageBitmap}){
+  return new Promise((done,no)=>{
+    if(!Kind||!copy||!globalThis.OffscreenCanvas)return no(new Error("no background graphics here"));
+    const worker=new Kind(url,{type:"module"});
+    let waiting=null;
+    const lost=error=>{worker.terminate();waiting?.no(error);waiting=null;no(error)};
+    const ask=(message,transfer=[])=>new Promise((yes,fail)=>{waiting={yes,no:fail};worker.postMessage(message,transfer)});
+    worker.onerror=event=>lost(new Error(event.message||"the worker stopped"));
+    worker.onmessage=({data})=>{const job=waiting;waiting=null;if(data?.error)job?.no(new Error(data.error));else job?.yes(data)};
+    ask(load).then(()=>done({
+      read:async input=>{const picture=await copy.call(globalThis,input);return ask({picture},[picture])},
+      close(){worker.terminate()}
+    }),lost);
+  });
+}
+// AUTOCHIP END
 function labCamera(options, base2, source, delegate, observe, touchFrame) {
   const { video: video2, frameCanvas } = options;
   const portrait = matchMedia("(orientation: portrait)").matches;
   const clock=()=>performance.now();
-  let latest,prepStart;
+  let latest,prepStart,auto=null;
   const loadVision = async () => {
     observe.trackerLoading?.();
     const vision = await import(new URL("tasks-vision/vision_bundle.mjs", base2).href);
@@ -20270,18 +20608,53 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
         if (!baseOptions || typeof baseOptions !== "object" || !("delegate" in baseOptions) || (baseOptions.delegate !== delegate && !(delegate === "GPU" && baseOptions.delegate === "CPU"))) {
           throw new Error("The selected hand model processor could not start");
         }
-        const recognizer = source === "mediapipe" ? await vision.GestureRecognizer.createFromOptions(fileset, options2) : null;
-        const landmarker = recognizer ? null : await vision.HandLandmarker.createFromOptions(fileset, options2);
+        const make = async settings => {
+          const recognizer = source === "mediapipe" ? await vision.GestureRecognizer.createFromOptions(fileset, settings) : null;
+          const landmarker = recognizer ? null : await vision.HandLandmarker.createFromOptions(fileset, settings);
+          return {
+            close() {
+              recognizer?.close();
+              landmarker?.close();
+            },
+            detectForVideo: (input, stamp) => recognizer ? recognizer.recognizeForVideo(input, stamp) : landmarker.detectForVideo(input, stamp)
+          };
+        };
+        let tracker = await make(options2);
+        // Starting on the processor, the app may try the graphics chip later, once hands are tracked.
+        if (options.autoChip && baseOptions.delegate === "CPU") {
+          const build = await globalThis.fetch?.("../build.json").then(r => r.ok ? r.json() : null).catch(() => null);
+          const shared = await import("./lab/store/store.mjs").catch(() => null);
+          const kept = await shared?.setting("core.autoChip").then(JSON.parse).catch(() => null);
+          if (shared) tracker = createAutoChip({safe: tracker, busy: options.autoChip.busy, hidden: () => document.hidden,
+            saved: kept, keep: value => shared.choose("core.autoChip", value ? JSON.stringify(value) : ""),
+            // On trial: in a worker of its own, so the page and the processor's tracker keep running.
+            open: chip => {
+              const wasm = new URL("./", new URL(fileset.wasmBinaryPath, globalThis.location.href));
+              const {canvas, ...settings} = options2;
+              return besideChip({url: new URL("./lab/optimize/chip-worker.mjs", globalThis.location.href), load: {
+                bundle: new URL("../vision_bundle.mjs", wasm).href, wasm: wasm.href.slice(0, -1),
+                kind: source === "mediapipe" ? "gesture" : "hand",
+                settings: {...settings, baseOptions: {...baseOptions, delegate: chip,
+                  modelAssetPath: new URL(baseOptions.modelAssetPath, globalThis.location.href).href}}}});
+            },
+            // Chosen before: built here while the camera is still starting, warmed on an empty picture, then watched.
+            openMain: async chip => {
+              const made = await make({...options2, baseOptions: {...baseOptions, delegate: chip}});
+              const blank = document.createElement("canvas");
+              blank.width = blank.height = 64;
+              made.detectForVideo(blank, 1);
+              return made;
+            },
+            device: navigator.userAgent.slice(0, 250) + " " + (build?.commit ?? "").slice(0, 12)});
+          if (shared) { auto = tracker; await tracker.ready; }
+        }
         return {
-          close() {
-            recognizer?.close();
-            landmarker?.close();
-          },
+          close: () => tracker.close(),
           detectForVideo(input, stamp) {
             const preparing=prepStart;
             prepStart=undefined;
             const started=clock();
-            latest = recognizer ? recognizer.recognizeForVideo(input, stamp) : landmarker.detectForVideo(input, stamp);
+            latest = tracker.detectForVideo(input, stamp);
             const done=clock();
             const prepMs=preparing===undefined?0:started-preparing;
             options.measured?.(done,done-started,(latest?.landmarks?.length??0)>0,prepMs);
@@ -20330,6 +20703,8 @@ function labCamera(options, base2, source, delegate, observe, touchFrame) {
       });
     }
   });
+  Object.defineProperty(camera, "auto", {get: () => auto, configurable: true});
+  Object.defineProperty(camera, "chip", {get: () => auto?.chip ?? camera.delegate, configurable: true});
   return camera;
 }
 function p3Observe(){return {sample(){},delivered(){},reset(){}}}
@@ -20391,6 +20766,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       finishInterruptedStroke: false
     } : null });
   const handLimit = trackerHands(scheme2);
+  const spotForecast = createSpotForecast(a25InputModes(config,new URLSearchParams(),createPredictor).makeVisualCursorPredictor, Math.min(140,safety.stallMs));
   const witnesses2 = { frames: 0, stabilized: 0, joints: 0, interpreted: 0, binds: 0 };
   let lastCapturedAt = -Infinity;
   let lastAt = -Infinity, lastFrameT = 0, stopped = false, stalled = false;
@@ -20454,26 +20830,37 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
   const hover=createCursorLead(profileChoices.cursor),hoverIds=new Set();
   let hoverStats={samples:0,shifted:0,maxPx:0};
   function resetHover(){hover.reset();hoverIds.clear()}
-  const fluid=createFluid({maxPx:profileChoices.cursor.smoothMaxPx});
+  const fluid=createFluid(bindings.cursorForecast);
+  const stillHand=createStillHand(bindings.stillHand);
+  let capturedAt; // when the camera took the picture that is being drawn
   const emptyFluid=()=>({samples:0,paints:0,shifted:0,maxPx:0});
   let batch=null,fluidStats=emptyFluid();
   function stats(){document.documentElement.dataset.fluidStats=JSON.stringify({...fluidStats,mode:hoverMode})}
   function fluidReset(restore=false){
     const b=batch;batch=null;fluid.reset();
-    if(restore&&b&&!stopped)renderer.cursorOnly(b.real,b.map);
+    if(restore&&b&&!stopped)paintBetween(b,b.real);
+  }
+  // Between two readings only the cursor is drawn again. Where the hand itself is the cursor ("hand":"move") the whole hand is,
+  // unless this screen needs over 8 ms for that: then the hand keeps the camera's pace.
+  let handCost=0;
+  function paintBetween(b,rows){
+    if(!handMoves()||handCost>8||innerWidth!==b.size.width||innerHeight!==b.size.height){renderer.cursorOnly(rows,b.map);return}
+    const start=performance.now();
+    renderer.draw(b.t,b.size,rows,b.map,b.preview);
+    handCost+=.1*(performance.now()-start-handCost);
   }
   function canPaint(){
-    return hoverMode==="smooth"&&view!=="none"&&!zoneEditing&&!gmActive&&!stalled&&!paused&&!stopped&&
-      !document.hidden&&mapping.liveGeometry&&config.inputProfile==="stock"&&!delivery.hasContact();
+    return (hoverMode==="smooth"||handMoves())&&!stalled&&!paused&&!stopped&&
+      !document.hidden&&mapping.liveGeometry&&config.inputProfile==="stock";
   }
   function fluidPass(b,wall,observe){
-    return b.real.map(c=>{
-      const p=projectFluid(c,b.g,fluid,b.t,wall,dwell.stockProgress(c.pointerId)===null,hoverPathClear,observe);
+    return b.calm.map(c=>{
+      const p=projectFluid(c,b.g,fluid,b.t,wall,observe,b.capturedAt);
       if(p!==c){
         fluidStats.shifted++;
         fluidStats.maxPx=Math.max(fluidStats.maxPx,Math.hypot((p.visualPoint.x-c.point.x)*(b.g.width-1),(p.visualPoint.y-c.point.y)*(b.g.height-1)));
       }
-      return p
+      return c.anyShape?ledHand(p):p
     })
   }
   // Phaser owns the display clock. Never sample the recognizer or touch here.
@@ -20486,23 +20873,22 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       }
       const rows=fluidPass(b,wall,false);
       if(!rows.some((c,i)=>Math.hypot(c.visualPoint.x-b.last[i].visualPoint.x,c.visualPoint.y-b.last[i].visualPoint.y)>1e-6))return;
-      renderer.cursorOnly(rows,b.map);b.last=rows;fluidStats.paints++;
+      paintBetween(b,rows);b.last=rows;fluidStats.paints++;
     }catch{fluidReset(true);root.dataset.fluidFault="reset"}
   }
   function paintOverlay(t, size, cursors, currentMapping, preview) {
     try {
-      const real=cursors.map(c=>displayHand(c,size));
+      const real=cursors.map(c=>displayHand(toSpot(c),size));
       let shown=real;
       try{
-        const eligible=hoverMode==="predictive"&&view!=="none"&&!zoneEditing&&!gmActive&&!stalled&&!paused&&!stopped&&
-          !document.hidden&&currentMapping.liveGeometry&&config.inputProfile==="stock"&&
-          !delivery.hasContact()&&real.every(c=>c.state!=="down"&&!c.early);
+        const eligible=hoverMode==="predictive"&&!stalled&&!paused&&!stopped&&
+          !document.hidden&&currentMapping.liveGeometry&&config.inputProfile==="stock";
         if(!eligible)resetHover();
         else{
           for(const id of hoverIds)if(!real.some(c=>c.pointerId===id)){hover.cut(id);hoverIds.delete(id)}
           shown=real.map(c=>{
             hoverIds.add(c.pointerId);
-            const next=presentHover(c,projection,hover,t,dwell.stockProgress(c.pointerId)===null,hoverPathClear);
+            const next=presentHover(c,projection,hover,t);
             hoverStats.samples++;
             if(next!==c){
               hoverStats.shifted++;
@@ -20516,9 +20902,12 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       }catch{resetHover();shown=real;root.dataset.hoverFault="disabled"}
       try {
         const wall=performance.now();
-        if(canPaint()&&real.length&&real.every(c=>c.state!=="down"&&!c.early)){
+        if(canPaint()&&real.length){
           if(batch)for(const c of batch.real)if(!real.some(q=>q.inCrop!==false&&q.pointerId===c.pointerId))fluid.cut(c.pointerId);
-          batch={real:real.filter(c=>c.inCrop!==false),map:currentMapping,g:projection,t,wall};
+          // A hand that is itself the cursor stays drawn while its middle is past the edge.
+          batch={real:handMoves()?real:real.filter(c=>c.inCrop!==false),map:currentMapping,g:projection,t,wall,capturedAt,size,preview};
+          stillHand.keep(batch.real);
+          batch.calm=batch.real.map(c=>stillHand.sample(c,t,projection));
           shown=batch.last=fluidPass(batch,wall,true);fluidStats.samples++;
         }else fluidReset();
         if(stopped)fluidStats=emptyFluid();
@@ -20688,7 +21077,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     beside("movement", () => motionTask.cut());
     beside("practice", () => gmActive?.interrupt());
     beside("hand look", () => profiles.cut());
-    beside("cursor", () => {resetHover();fluidReset()});
+    beside("cursor", () => {resetHover();fluidReset();spotForecast.reset()});
     cameraEpoch++;
     clearEarlyTimer();
     beside("signals", () => signals.reset());
@@ -20774,9 +21163,18 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       handLevel.light(sum / (data.length / 4) / 255);
     } catch { /* No light reading. Speed alone decides. */ }
   }
+  // Reach: the camera loses a hand held low in its picture (measured: about three quarters of the way down), so the
+  // bottom of the screen comes from higher up. The picture and the cursor use the same map, so they stay together.
+  function handReach() {
+    // The middle of the hand sits lower in the picture than the fingertip, so it has its own reach.
+    const rule = shellLook.handReach?.[handMoves() ? spotOnHand() : ""] ?? shellLook.handReach, zone = shellLook.activeZone;
+    // An app's row can say "handReach": false. The whiteboard does, so that a circle drawn in the air stays as round as before.
+    return rule && testers.get(cfg.tester)?.handReach !== false && zone.size === .8 && zone.x === .5 && zone.y === .5 ? rule : undefined;
+  }
   function frame3(frame4) {
     if (stopped) return;
     try {
+      try { frame4 = observe.clean?.(frame4) ?? frame4; } catch { root.dataset.layerFault = "hands once"; } // a fault here never stops the hand
       if (!config.clip && !mediaJob) {
         readLight(frame4.t);
         handLevel.frame(frame4.t);
@@ -20796,7 +21194,8 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       const size = { width: innerWidth, height: innerHeight };
       const image = frame4.imageSize ?? (config.clip ? { width: 1280, height: 720 } : { width: canvas.width, height: canvas.height });
       const preview = previewFor(size);
-      const key = [view, size.width, size.height, image.width, image.height, shellLayoutKey()].join(":");
+      const reach = handReach();
+      const key = [view, size.width, size.height, image.width, image.height, shellLayoutKey(), reach?.top, reach?.bottom].join(":");
       if (key !== lastLayout) {
         fluidReset();
         const ratio = image.width / image.height;
@@ -20805,7 +21204,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
         if(!config.clip){
           projection=cameraGeometry({...size,imageWidth:image.width,imageHeight:image.height,
             fit:current.mapping==="fit",direct:current.mirror==="direct",reach:current.reach==="short"?.66:1,
-            overscan:config.overscan/100,zone:current.activeZone});
+            overscan:config.overscan/100,zone:current.activeZone,margins:reach});
           mapping={...touchMapping(size,unit3,0),aspect:ratio,liveGeometry:true,
             heldStroke:id=>!gmActive && config.tester==="excalidraw" && !paused && !manualBusy() &&
               !zoneEditing && captured.has(id) && delivery.heldStroke?.(id),
@@ -20854,6 +21253,11 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
         meshSide:projection.direct?cursor2.handedness:cursor2.handedness==="Left"?"Right":"Left",
         joints: cursor2.joints?.map(p=>({...project2(p),z:-(p.z??0)*mapping.picture.width*(projection.w??1)}))
       }));
+      // An app a hand presses in got its forecast in the engine above. An app a hand only moves over gets it here.
+      if(handMoves()&&mapping.liveGeometry&&!paused)
+        cursors2=spotForecast.update(cursors2,frame4.signalT??frame4.t,{x:Math.max(1,size.width-1),y:Math.max(1,size.height-1)},
+          c=>atHandSpot(c,spotOnHand()));
+      else spotForecast.reset();
       for (const event of next.events) {
         if (event.type !== "pointermove") witnesses2.binds++;
       }
@@ -20884,6 +21288,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       if(gmActive)gmSafely(()=>gmActive.update(cursors2,frame4.t));
       beside("menu", () => observeDwellFrames ? onCursors(cursors2,frame4,next.events) : onCursors(cursors2));
       if(valid()&&!config.clip&&!mediaJob&&!gmActive&&!document.hidden)beside("movement", () => motionTask.observe(frame4,cursors2));
+      capturedAt = frame4.capturedAt;
       drawOnly(frame4.t, size, beside("hand look", () => profiles.project(frame4,cursors2,mapping.aspect), cursors2), mapping, preview);
       lastCapturedAt = frame4.capturedAt;
       lastAt = performance.now();
@@ -20916,7 +21321,13 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     cut("zone");lastLayout="";
   }
   const quality=config.clip||mediaJob?null:captureOptions(video2,()=>!stopped&&!document.hidden,changeZone);
+  let inRound=false;
+  const roundNotes=event=>{if(event.data?.type==="game-round")inRound=event.data.what==="start"};
+  globalThis.addEventListener?.("message",roundNotes);
   const source = labCamera({
+    ...quality&&config.delegate==="cpu"?{autoChip:{busy:()=>!!(toolPage()?.handsBusy||inRound||dwell?.holding||delivery.hasContact?.()||gmRun?.live||
+      motionTask.status().phase==="recording"||trackerBackend.running||quality.changing||
+      cursors2.some(c=>c.state==="down"||c.early==="commit"||c.early==="lift"))}}:{},
     measured:quality?.sample,planFrame:quality?.plan,
     ...quality?{...quality.initial,...matchMedia("(orientation: portrait)").matches?
       {width:quality.initial.height,height:quality.initial.width}:{}}:{},
@@ -20943,7 +21354,8 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
       quality.testHold(on);
       if(on){watchdog.stop();changeZone()}
     },
-    get processor(){ return source.running ? source.delegate : null; },
+    get processor(){ return source.running ? source.chip : null; },
+    get autoChip(){ return source.auto; },
     setPicture,
     profileControls:shellLook.sessionHand?.enabled===true && config.inputProfile==="stock" ?
       {enabled:profiles.enabled,toggle:profiles.toggle,status:profiles.status}:null,
@@ -20957,6 +21369,7 @@ async function createTouchSession({ mediaJob=null,config, scheme: scheme2, safet
     stop(reason = "stop") {
       if (stopped) return;
       stopped = true;
+      globalThis.removeEventListener?.("message",roundNotes);
       profiles.stop();
       motionTask.clear();
       needsOpenAfterStall = false;
@@ -21170,11 +21583,42 @@ function refuseReceiver(reason) {
   throw new Error(reason);
 }
 var testers = readReceivers(apps,refuseReceiver);
+// "hand":"move" on an app's row: moving the hand is enough. The arm, press and finger-shape rules are not used for that
+// app and not changed for any other. The hold clock sees each tracked hand as a plain open hand, so its own rules
+// (moving off cancels, no repeat until the hand has left, a pause of stallMs starts again) all still hold.
+function handMoves(){return cfg.inputProfile==="stock" && testers.get(cfg.tester)?.hand==="move";}
+var handMover;
+var handsOnce=createHandsOnce();
+var handSpot;
+function spotOnHand(){
+  if(handSpot===undefined){const row=testers.get(cfg.tester),asked=new URLSearchParams(location.search).get("spot");handSpot=[asked,row.spot].find(isHandSpot)??"fingertip";}
+  return handSpot;
+}
+function toSpot(c){
+  if(!handMoves())return c;
+  return {...atHandSpot(c,spotOnHand()),forecast:c.spotAhead,anyShape:true}; // forecast: on the screen, at that spot. anyShape: the drawing shows no "turned off" look
+}
+function asMovingHand(c){return {...c,armed:true,sideConfirmed:true,state:"open",dwellPose:"palm",dwellOff:false,early:undefined,
+  holdTimer:undefined,disarmHolding:false,disarmedByGesture:false,gesture:undefined,blend:undefined};}
+// Runs beside the hold clock: a fault here is noted and skipped, and holding still goes on working.
+function besideMoves(run){
+  try{run()}catch(error){
+    if(document.documentElement.dataset.layerFault!=="hand moves")console.warn("The hand moves layer failed. Holding still goes on.",error);
+    document.documentElement.dataset.layerFault="hand moves";
+  }
+}
+function moveHands(cursors2,blocked){
+  // Another tool may have come with a frame of its own.
+  if(handMover?.frame!==iframe){handMover?.clear();handMover={frame:iframe,...createHandMoves(iframe,undefined,shellLook.handGapMs)};}
+  const on=handMoves() && intro.hidden && !blocked && !paused && !document.hidden;
+  handMover.update(on?cursors2.filter(c=>c.landmarks&&!c.ignored&&Number.isFinite(c.point?.x)&&Number.isFinite(c.point?.y)).map(c=>{
+    // The measured reading, never a guess: a guess must not pop a balloon.
+    const p=c.point;return {id:c.pointerId,x:p.x*Math.max(1,innerWidth-1),y:p.y*Math.max(1,innerHeight-1)};}):[],!on);
+}
 var routeQuery = new URLSearchParams();
 if(testers.has(new URLSearchParams(location.search).get("tester")))routeQuery.set("tester",new URLSearchParams(location.search).get("tester"));
 var receiverId = routeQuery.get("tester") ?? primaryReceiver;
 if (!testers.has(receiverId)) refuseReceiver("Choose an available app.");
-if (typeof window.TouchEvent !== "function") refuseReceiver("This browser cannot send touch events.");
 routeQuery.set("tester", receiverId);
 // Warm the real receiver as soon as its same-origin route is validated.
 iframe.inert=true;
@@ -21265,7 +21709,7 @@ async function p7ChangeAppearance(prefs, forceVisual=false) {
 }
 var p1SettingsKey = "posepointer.038.settings.v1";
 var p1Opacity = [10,20,30,40,50,60,70,80,90,100];
-const cursorModes=["locked","predictive","smooth"];
+const cursorModes=["predictive","smooth"]; // every choice predicts
 const cursorName=mode=>mode[0].toUpperCase()+mode.slice(1);
 const validProfile=mode=>typeof mode==="string"&&Object.hasOwn(profileChoices.profiles,mode);
 function applyControlProfile(save=true){
@@ -21283,7 +21727,8 @@ try {
   const saved = JSON.parse(localStorage.getItem(p1SettingsKey) || "{}");
   if(["Quick","Standard","Advanced"].includes(saved.menuLayout))p1Prefs.menuLayout=saved.menuLayout;
   if(validProfile(saved.profile))p1Prefs.profile=saved.profile;
-  if(cursorModes.includes(saved.cursorOverride))p1Prefs.cursorOverride=saved.cursorOverride;
+  const savedCursor=saved.cursorOverride==="locked"?"smooth":saved.cursorOverride; // "locked" was a choice without prediction
+  if(cursorModes.includes(savedCursor))p1Prefs.cursorOverride=savedCursor;
   if(typeof saved.earlyRecognition==="boolean")p1Prefs.earlyRecognition=saved.earlyRecognition;
   if (typeof saved.wristLabels === "boolean") p1Prefs.wristLabels=saved.wristLabels;
   if (typeof saved.skip_tutorial_on_device === "boolean") p1Prefs.skip_tutorial_on_device = saved.skip_tutorial_on_device;
@@ -21341,7 +21786,7 @@ var menuPreferences = readMenuPreferences();
 var menu = floatingMenu(fab, element("fab-menu"), () => menuPreferences.away);
 const q10Probe = q10CreateProbe(routeQuery,window);
 var dwell = menuDwell(lab, () => shellLook.dwellMs, !!q10Probe, {
-  busy: () => delivery.hasContact?.() || paused,
+  busy: () => delivery.hasContact?.(),
   accepts: c => shellLook.dwell === true && c.armed && c.sideConfirmed && !c.dwellOff && !c.early &&
     c.gesture?.name !== "Closed_Fist" && !c.disarmHolding && !c.blend?.disarm?.shape &&
     (c.dwellPose === "palm" || c.dwellPose === "point") &&
@@ -21391,11 +21836,11 @@ const menuPages = {
     tracking: "Tracking", strength: "Mirror strength", controls: "Controls", dwell: "Dwell time",
     appearance: "Appearance", finishes: "Finishes", hands: "Hands", skin: "Hand skin",
     left: "Left color", right: "Right color", customLeft: "Custom left", customRight: "Custom right",
-    apps: "Apps", drawing: "Drawing", help: "Help", about: "About", trailer: "Trailer"
+    apps: "Apps", drawing: "Drawing", data: "Your data", help: "Help", about: "About", trailer: "Trailer"
 };
 const menuLinks = {
     menu: ["apps", "view", "controls", "more", "help", "appearance"],
-    more: ["layout", "credits", "appearance", "drawing"],
+    more: ["layout", "credits", "appearance", "drawing", "data"],
     view: ["quality", "toolbar", "preview", "tracking", "strength"], quality: ["qualityHelp"],
     controls: ["dwell"], appearance: ["finishes", "hands"], hands: ["skin", "left", "right"],
     left: ["customLeft"], right: ["customRight"], help: ["about", "trailer"]
@@ -21404,7 +21849,7 @@ const menuParents = {
     more: "menu", layout: "more", credits: "more", view: "menu", quality: "view", qualityHelp: "quality",
     toolbar: "view", preview: "view", tracking: "view", strength: "view", controls: "menu", dwell: "controls",
     finishes: "appearance", hands: "appearance", skin: "hands", left: "hands", right: "hands",
-    customLeft: "left", customRight: "right", drawing: "more", apps: "menu", help: "menu", about: "help", trailer: "help"
+    customLeft: "left", customRight: "right", drawing: "more", data: "more", apps: "menu", help: "menu", about: "help", trailer: "help"
 };
 function isMenuEdge(value) {
     if (!Object.hasOwn(menuLinks, value.from))
@@ -21677,7 +22122,7 @@ var shell = installShell(shellLook, {
   clear: dwell.clear,
   accepted: q1Accepted,
   idle: (owner,manual=false) => !busy && !rotating && (running || cameraStopped) && intro.hidden && !appContacts.size &&
-    (owner===undefined || (running && !paused && !document.hidden && !delivery.hasContact?.())) &&
+    (owner===undefined || (running && !document.hidden && !delivery.hasContact?.())) &&
     (manual && !delivery.hasContact?.() || !touchSession?.cursors.some(c => c.early==="commit" || c.early==="lift" ||
       (c.state==="down" && !(owner!==undefined && c.pointerId===owner && c.dwellPose==="point")))),
   obstacles: () => stockControlBoxes(iframe, cfg.tester),
@@ -21820,7 +22265,7 @@ function loadTester() {
   }
   const url = new URL(receiver.url, base);
   iframe.title = receiver.label;
-  if (cfg.tester !== "excalidraw") element("start-title").textContent = receiver.label;
+  element("start-title").textContent = cfg.tester === "excalidraw" ? "Draw with your hands" : receiver.label;
   if (iframe.src !== url.href) {
     bindReceiver(null);
     receiverInputs?.abort();clearNative();
@@ -21990,7 +22435,7 @@ function frameReady(){
   receiverInputs?.abort();clearNative();
   const doc = iframe.contentDocument;
   const receiver = testers.get(cfg.tester);
-  if (!doc || !receiver || !cfg.touch || !matchesTesterDocument(doc.URL, new URL(receiver.url, base).href) || typeof doc.defaultView?.TouchEvent !== "function") {
+  if (!doc || !receiver || !cfg.touch || !matchesTesterDocument(doc.URL, new URL(receiver.url, base).href)) {
     bindReceiver(null);
     return;
   }
@@ -22118,9 +22563,17 @@ function gmMount(box,kind,paused){
      box.style.removeProperty('background-image')
      return
    }
-   // An app may bring its own short example: {gif,png,back,alt} in startPictures. Without one, or if it fails to load, the shared one shows.
+   // Each app brings its own short example, {gif,png,back,alt}, or a still without gif. If it fails to load, a plain plate shows, never another app's.
    const own=opening&&!ownFailed&&startPictures[cfg.tester]
-   const src=own?(still?own.png:own.gif):still||failed?poster:loop
+   if(opening)element('preview-motion').hidden=!own?.gif
+   if(opening&&!own){
+     image.removeAttribute('src');image.hidden=true
+     box.removeAttribute('aria-label')
+     box.style.removeProperty('background-image')
+     return
+   }
+   image.hidden=false
+   const src=own?(still?own.png:own.gif??own.png):still||failed?poster:loop
    box.setAttribute('aria-label',own?own.alt:image.alt)
    if(opening)for(const plate of[box,box.parentElement])plate.style.setProperty('background-color',own?own.back:'','important')
    if(image.getAttribute('src')===src)return
@@ -22139,7 +22592,6 @@ function gmMount(box,kind,paused){
    if(src&&src!==loop&&src!==poster){ownFailed=true;show(entry.paused);return}
    if(src!==loop)return
    failed=true;entry.paused=true;show(true)
-   if(opening)element('preview-motion').hidden=true
  }
  gmMounts.set(box,entry);box.replaceChildren(image)
  if(opening){
@@ -22444,7 +22896,6 @@ function gmShowStart(){
  const show=()=>{
    const entry=gmMount(box,"opening",reduce.matches)
    function renderToggle(){
-     toggle.hidden=false
      toggle.textContent=entry.paused?"▶":"Ⅱ"
      toggle.setAttribute("aria-label",entry.paused?"Play example":"Pause example")
    }
@@ -23167,20 +23618,21 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
         scheme: selected,
         safety: bindings.safety,
         base: new URL("vendor/", base),
-        send: samples=>gmStage&&gmActive?.done()?[]:gmRun?.live ? gmRun.ready&&!gmRun.target?gmSafely(()=>gmRun.port.dispatchFrame(samples,true))??[]:[] : mediaJob&&!mediaJob.draw?[]:cfg.inputProfile==="stock"&&(waitingForIntro||!intro.hidden)?[]:send(freshOnly(samples)),
+        send: samples=>gmStage&&gmActive?.done()?[]:gmRun?.live ? gmRun.ready&&!gmRun.target?gmSafely(()=>gmRun.port.dispatchFrame(samples,true))??[]:[] : mediaJob&&!mediaJob.draw?[]:cfg.inputProfile==="stock"&&(waitingForIntro||!intro.hidden||handMoves())?[]:send(freshOnly(samples)),
         cue() {}, // Cues come from delivery receipts, not pre-delivery edges.
         allowTouch: () => !(gmStage&&gmActive?.done())&&(!gmRun?.live||gmRun.ready)&&(!mediaJob||mediaJob.draw)&&!waitingForIntro && !shell.carrying() && (cfg.inputProfile!=="stock" || intro.hidden),
         armed: () => {
         },
         createPredictor: (horizon = cfg.leadMs, display = false) => predictor.create({
           ...touchPredictionOptions(bindings, cfg.timing, horizon),
-          ...(display && { reportLead:true, speedGate:.02 })
+          ...(display && { reportLead:true, speedGate:.02, unitsPerPicture:100 })
         }),
         fault(e) {
           if (!error) a38Play("error");
           error = message(e);
         },
         observe: Object.assign(sample=>cameraStatus.observe(sample),{
+          clean:frame=>handMoves()?handsOnce(frame):frame, // one hand is one pointer
           trackerLoading(){
             if(launchId===launched&&busy)startupPhase("tracker",2,"Starting hand tracking…");
           }
@@ -23188,7 +23640,10 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
         observeDwellFrames:true,
         onCursors(cursors2, sourceFrame, edges) {
           if(mediaJob)return;
+          cursors2=cursors2.map(toSpot);
           shareHands(sourceFrame);
+          // No reading (a stop or a stall), the practice or an exit: no hand is over the app.
+          if(handMover&&(!sourceFrame||gmRun?.live||gmLeave||deliveryOff))besideMoves(()=>handMover.clear());
           if(gmRun?.live){
             // While live, targetAt restricts hits to the current exercise and coach.
             // A line already captured by the practice board owns the hand.
@@ -23209,7 +23664,7 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
           if(staleHands.size){
             if(sourceFrame)for(const id of staleHands){
               const c=cursors2.find(c=>c.pointerId===id);
-              if(!c||c.landmarks&&practicePose(c)==="palm")staleHands.delete(id);
+              if(!c||c.landmarks&&(practicePose(c)==="palm"||handMoves()))staleHands.delete(id);
             }
             if(!staleHands.size&&gmResume)gmClearExit();
             cursors2=cursors2.filter(c=>!staleHands.has(c.pointerId));
@@ -23222,6 +23677,8 @@ async function launch(trigger,choice,keepReplayTutorialClosed=false,trusted=fals
           const directControls = cfg.inputProfile !== "stock" && (menu.manualOpen || !sheet.hidden && directSettings);
           const pointing = (cursor3) => (cursor3.fingertip === undefined && cursor3.gesture?.name === "Pointing_Up") || (cursor3.blend?.commit.shape ?? 0) >= 0.5;
           const blocked = !running || touchSession?.quality?.changing || directControls || manualBusy() || dock.hasAttribute("data-dragging");
+          besideMoves(()=>moveHands(cursors2,blocked));
+          if (handMoves()) { cursors2=cursors2.map(asMovingHand); edges=[]; }
           if (intro.hidden) {
             menu.hover(dwell.update(cursors2, blocked, pointing, edges));
           } else {
@@ -23327,6 +23784,7 @@ function render() {
   element("stamp").textContent = "PosePointer Whiteboard · Public beta";
   const appChanged = lab.dataset.tester !== cfg.tester;
   lab.dataset.tester = cfg.tester;
+  document.documentElement.toggleAttribute("data-hand-moves", handMoves());
   lab.dataset.previewLayout = previewClass(cfg.tester);
   lab.dataset.view = cfg.view;
   const layout = layoutFor(cfg.tester, innerWidth, innerHeight);
