@@ -28,3 +28,5 @@ zip.js BSD 3-clause (c) 2013 Gildas Lormeau
 sketchfab-oauth2 ISC (c) Sketchfab
 Environment pictures: hdrihaven.com, CC0 (the SculptGL README names the source)
 Matcap, brush alpha, UV and cursor pictures: drawn by site/sculpt-menu/prepare.py, replacing SculptGL files with no stated source.
+
+icons/: Phosphor Icons 2.1.1, MIT. Full text in icons/LICENSE.

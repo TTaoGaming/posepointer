@@ -38,8 +38,14 @@
   "pill": {
     "menuDisplay": "icon-label",
     "gripStyle": "dots",
-    "default": "hotbar",
-    "layouts": {"hotbar":["interactions","camera","mirror","menu"],
+    "default": "menu",
+    "layouts": {
+      "hotbar": [
+        "interactions",
+        "camera",
+        "mirror",
+        "menu"
+      ],
       "menu": [
         "menu"
       ],
@@ -506,7 +512,7 @@
   "easyPractice": {
     "enabled": false
   },
-  "cameraView": "mirror",
+  "cameraView": "pip",
   "cameraQuality": {
     "render": "auto",
     "cameraShort": 1080,
@@ -514,9 +520,24 @@
     "model": "auto",
     "targetFps": 30,
     "presets": {
-      "low": {"cameraShort": 720, "cameraFps": 30, "model": "light", "targetFps": 30},
-      "medium": {"cameraShort": 1080, "cameraFps": 60, "model": "auto", "targetFps": 30},
-      "high": {"cameraShort": 1080, "cameraFps": 60, "model": "detail", "targetFps": 60}
+      "low": {
+        "cameraShort": 720,
+        "cameraFps": 30,
+        "model": "light",
+        "targetFps": 30
+      },
+      "medium": {
+        "cameraShort": 1080,
+        "cameraFps": 60,
+        "model": "auto",
+        "targetFps": 30
+      },
+      "high": {
+        "cameraShort": 1080,
+        "cameraFps": 60,
+        "model": "detail",
+        "targetFps": 60
+      }
     }
   },
   "showHand": true,
@@ -524,5 +545,114 @@
     "size": 1,
     "x": 0.5,
     "y": 0.5
+  },
+  "appSettings": {
+    "sculpt": {
+      "about": "Everything about the sculpting screen. The build copies this into whiteboard/shell-look.json as appSettings.sculpt. Hold-still time is dwellMs in that same file.",
+      "tools": [
+        {
+          "n": 0,
+          "label": "Clay",
+          "icon": "hand-tap"
+        },
+        {
+          "n": 9,
+          "label": "Pull",
+          "icon": "hand-grabbing"
+        },
+        {
+          "n": 3,
+          "label": "Smooth",
+          "icon": "waves"
+        },
+        {
+          "n": 1,
+          "label": "Puff",
+          "icon": "arrows-out-simple"
+        },
+        {
+          "n": 4,
+          "label": "Flat",
+          "icon": "square"
+        },
+        {
+          "n": 6,
+          "label": "Line",
+          "icon": "pencil-simple-line"
+        }
+      ],
+      "more": [
+        "redo",
+        "fit",
+        "mirror",
+        "new",
+        "panels"
+      ],
+      "sizes": [
+        20,
+        30,
+        45,
+        65,
+        95,
+        135,
+        190
+      ],
+      "strengths": [
+        0.1,
+        0.25,
+        0.4,
+        0.55,
+        0.7,
+        0.85,
+        1
+      ],
+      "css": {
+        "chip-width": "104px",
+        "chip-height": "96px",
+        "edge": "10px",
+        "tool-height": "92px",
+        "step-height": "72px",
+        "row-height": "64px",
+        "gap": "12px",
+        "tray-width": "560px",
+        "text-size": "17px",
+        "icon-size": "36px",
+        "button": "#1d2433e6",
+        "button-edge": "#ffffff55",
+        "ink": "#ffffff",
+        "chosen": "#f3b33d",
+        "chosen-ink": "#151515",
+        "tray": "#11151df2"
+      },
+      "cssShort": {
+        "chip-width": "88px",
+        "chip-height": "72px",
+        "tool-height": "60px",
+        "step-height": "48px",
+        "row-height": "48px",
+        "gap": "4px",
+        "icon-size": "24px"
+      },
+      "cssBig": {
+        "chip-width": "136px",
+        "chip-height": "120px",
+        "tool-height": "120px",
+        "step-height": "96px",
+        "row-height": "96px",
+        "tray-width": "760px",
+        "text-size": "24px",
+        "icon-size": "48px"
+      },
+      "zoomTall": 0.73,
+      "zoomWide": 0.85,
+      "floorGrid": false,
+      "comeBackMs": 700,
+      "handOpacity": 0.3,
+      "fadedOpacity": 0.12,
+      "board": {
+        "cameraView": "pip",
+        "bar": "menu"
+      }
+    }
   }
 }
