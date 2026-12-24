@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-version="2026-12-24T2305Z f260557">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="../../pwa/posepointer-192.png">
+
+<title>Fluid colors</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#081932;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* Where each hand is: a soft bright ring between two dark edges, with a thin bright line outside them in case a streak of paint lies right under
+   the ring. Over the paint and never in the way of a touch. */
+#rings i{position:fixed;left:0;top:0;box-sizing:border-box;width:var(--size);height:var(--size);margin:calc(var(--size) / -2) 0 0 calc(var(--size) / -2);border:var(--band) solid var(--color);border-radius:50%;pointer-events:none;box-shadow:0 0 0 var(--edge) var(--edge-color),0 0 0 calc(var(--edge) + var(--line)) var(--color),inset 0 0 0 var(--edge) var(--edge-color),0 0 var(--glow) calc(var(--glow) / 2) var(--halo)}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0} /* the name, for screen readers */
+/* The one instruction; it goes when color follows a hand and comes back when every hand has been gone a few seconds. */
+#hint{position:fixed;left:0;right:0;bottom:max(24%,calc(env(safe-area-inset-bottom) + 130px));margin:0;padding:0 24px;color:#fff;font:600 clamp(22px,3.4vmin,44px)/1.3 system-ui,sans-serif;text-align:center;text-shadow:0 1px 10px #000c;pointer-events:none;transition:opacity .6s}
+#hint.gone{opacity:0}
+#problem{position:fixed;inset:0;display:grid;place-items:center;margin:0;padding:24px;color:#fff;font:600 22px/1.4 system-ui,sans-serif;text-align:center}
+#problem[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas role="img" aria-label="Colors that flow where you move"></canvas>
+<h1></h1>
+<p id="hint"></p>
+<p id="problem" role="alert" hidden></p>
+<script src="lighter.js"></script>
+</body>
+</html>
