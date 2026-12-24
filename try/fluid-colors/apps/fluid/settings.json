@@ -1,0 +1,68 @@
+{
+  "about": "Every look, sound, word and input setting of Fluid colors. moods are the presets in the Menu; look and stroke are for finer tuning. A mood's rings are its three colors made lighter than the paint, for the ring at each pointer (first, second, accent).",
+  "start": "tide",
+  "moods": {
+    "tide": { "label": "Tide", "ground": "#081932", "first": "#2BE4FF", "second": "#3557FF", "accent": "#FF7A59", "rings": ["#B4F5FF", "#C2CDFF", "#FFC0B0"] },
+    "ember": { "label": "Ember", "ground": "#140609", "first": "#FF3E7F", "second": "#FF8A2A", "accent": "#FFE9A8", "rings": ["#FFBDD4", "#FFBE85", "#FFF2CC"] },
+    "neon": { "label": "Neon", "ground": "#190B35", "first": "#FF41DE", "second": "#69FFBA", "accent": "#F2FF57", "rings": ["#FFB3F2", "#C4FFE3", "#FAFFC0"] }
+  },
+  "ring": { "size": "clamp(64px, 11vmin, 92px)", "band": "8px", "edge": "5px", "line": "4px", "edgeColor": "#000", "glow": "16px", "fadeMs": 350 },
+  "hint": { "backMs": 3000 },
+  "words": {
+    "title": "Fluid colors",
+    "hint": "Move your hand to make color flow",
+    "color": "Color: ",
+    "sound": "Sound",
+    "clear": "Clear",
+    "noDrawing": "This browser cannot draw the colors. Try another browser.",
+    "stopped": "The colors stopped. Reload the page to start again.",
+    "notLoaded": "The colors did not load. Reload the page to try again."
+  },
+  "stroke": {
+    "DAB_GAP": 0.07,
+    "MOST_DABS": 8,
+    "OPENING_SPLASHES": 9
+  },
+  "look": {
+    "PAINT_STRENGTH": 0.12,
+    "PAINT_MOST": 1.6,
+    "SPLAT_RADIUS": 0.32,
+    "SPLAT_FORCE": 4100,
+    "CURL": 20,
+    "DENSITY_DISSIPATION": 0.55,
+    "VELOCITY_DISSIPATION": 0.42,
+    "PRESSURE": 0.8,
+    "SHADING": true,
+    "ACCENT_SHARE": 0.12,
+    "ACCENT_EVERY_MS": 2500,
+    "BRIGHTEST": 0.92,
+    "BODY": 0.74,
+    "RIM": 2.2,
+    "RIM_WIDTH": 4,
+    "FULL_AT": 1.05,
+    "GLOW": 0.6,
+    "SILK": 0.16,
+    "SHINE": 0.3,
+    "BLOOM_INTENSITY": 0.8,
+    "BLOOM_THRESHOLD": 0.25,
+    "BLOOM_SOFT_KNEE": 0.7,
+    "CROWDED_SHARE": 0.6,
+    "CROWDED_FADE": 3
+  },
+  "picture": {
+    "full": { "SIM_RESOLUTION": 128, "DYE_RESOLUTION": 1024, "PRESSURE_ITERATIONS": 20, "BLOOM": true, "MOST_SHARP": 2 },
+    "light": { "SIM_RESOLUTION": 96, "DYE_RESOLUTION": 256, "PRESSURE_ITERATIONS": 10, "BLOOM": false, "MOST_SHARP": 0.6 }
+  },
+  "slow": {
+    "maxGapMs": 500,
+    "ms": 40,
+    "pictures": 40
+  },
+  "sound": {
+    "hz": 164,
+    "span": 110,
+    "gain": 0.035,
+    "attack": 0.05,
+    "release": 0.19
+  }
+}

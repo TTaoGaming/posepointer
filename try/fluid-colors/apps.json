@@ -1,0 +1,14 @@
+[
+ {
+  "id": "fluid",
+  "label": "Fluid colors",
+  "detail": "Move to make color flow",
+  "icon": "palette-fill",
+  "help": "Move your open hand and color follows it. Colors and Clear are at the top of this Menu.",
+  "stays": "The colors stay on the screen.",
+  "url": "apps/fluid/index.html",
+  "hand": "move",
+  "spot": "center",
+  "drawnHand": "clear"
+ }
+]
