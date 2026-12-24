@@ -1,4 +1,9 @@
 // The graphics-chip tracker on trial, beside the page. Pictures come in, points and the time taken go out.
+// The tracker's own code sends usage figures to Google once a minute. Every page refuses that by its Content-Security-Policy, but a worker
+// file has no such rule, so here only this site's own files can be asked for. Check: site/nothing-sent.check.mjs.
+const ours = self.fetch.bind(self)
+self.fetch = (input, init) => new URL(input?.url ?? input, self.location.href).origin === self.location.origin
+  ? ours(input, init) : Promise.reject(new TypeError('Only this site can be asked from here'))
 let task, last = 0
 async function load({bundle, wasm, kind, settings}) {
   // Without this, a browser with no graphics here could quietly track on the processor and look like a result.
