@@ -1,0 +1,641 @@
+{
+  "cursorFingertips": [
+    "index"
+  ],
+  "kind": "pose-menu-study",
+  "version": 3,
+  "opening": "animated",
+  "palette": "B",
+  "mirror": "mirror",
+  "pip": "hide",
+  "pipX": 1,
+  "pipY": 0,
+  "cursor": "quiet",
+  "cursorRing": {
+    "motion": "empty",
+    "ready": 9,
+    "onButton": 5,
+    "pressed": 6,
+    "halo": 9,
+    "haloAlpha": 0.28,
+    "lostAlpha": 0.45,
+    "outline": 2.5,
+    "edge": 1.5,
+    "holdRadius": 24,
+    "holdWidth": 5,
+    "maxRadius": 72, "maxDrawnRadius": 170,
+    "maxSpill": 6,
+    "gap": 4,
+    "track": 0.7,
+    "easeMs": 45,
+    "pulseMs": 280,
+    "pulseGrow": 14,
+    "notReady": "#66717D",
+    "light": "#FFFFFF",
+    "dark": "#0B1620"
+  },
+  "menu": "glass",
+  "toolbar": "glass",
+  "paper": "plain",
+  "apps": [
+    "primary",
+    "alternate"
+  ],
+  "layout": "A",
+  "dock": "bottom",
+  "dockX": 0.5,
+  "dockY": 1,
+  "app": "primary",
+  "dwell": true,
+  "dwellMs": 650,
+  "dwellDurationsMs": {
+    "fast": 450,
+    "normal": 650,
+    "slow": 900
+  },
+  "mapping": "stretch",
+  "reach": "room",
+  "cue": "silent",
+  "maxGapPx": 18,
+  "pill": {
+    "menuDisplay": "icon-label",
+    "gripStyle": "dots",
+    "default": "hotbar",
+    "layouts": {"hotbar":["interactions","camera","mirror","menu"],
+      "menu": [
+        "menu"
+      ],
+      "two": [
+        "interactions",
+        "menu"
+      ],
+      "three": [
+        "interactions",
+        "audio",
+        "menu"
+      ],
+      "four": [
+        "interactions",
+        "mirror",
+        "audio",
+        "menu"
+      ],
+      "four-rotate": [
+        "interactions",
+        "rotate",
+        "audio",
+        "menu"
+      ],
+      "five-camera": [
+        "interactions",
+        "camera",
+        "mirror",
+        "audio",
+        "menu"
+      ],
+      "six": [
+        "interactions",
+        "camera",
+        "mirror",
+        "rotate",
+        "audio",
+        "menu"
+      ],
+      "three-camera": [
+        "interactions",
+        "camera",
+        "menu"
+      ],
+      "four-camera": [
+        "interactions",
+        "camera",
+        "audio",
+        "menu"
+      ]
+    },
+    "iconSet": "phosphor",
+    "iconSets": {
+      "phosphor": {
+        "icons": {
+          "grip": "dots-six-vertical-fill",
+          "interactions": "pause-fill",
+          "camera": "video-camera-fill",
+          "mirror": "picture-in-picture-fill",
+          "rotate": "arrow-clockwise-fill",
+          "audio": "speaker-slash-fill",
+          "menu": "list-fill"
+        },
+        "iconsAlt": {
+          "interactions": "play-fill",
+          "camera": "video-camera-slash-fill",
+          "mirror": [
+            "monitor-fill",
+            "picture-in-picture-fill",
+            "eye-slash-fill"
+          ],
+          "audio": "speaker-high-fill"
+        },
+        "iconDefaults": {
+          "grip": "dots-six-vertical-fill",
+          "interactions": [
+            "pause-fill",
+            "play-fill"
+          ],
+          "camera": [
+            "video-camera-fill",
+            "video-camera-slash-fill"
+          ],
+          "mirror": [
+            "monitor-fill",
+            "picture-in-picture-fill",
+            "eye-slash-fill"
+          ],
+          "rotate": "arrow-clockwise-fill",
+          "audio": [
+            "speaker-slash-fill",
+            "speaker-high-fill"
+          ],
+          "menu": "list-fill"
+        }
+      },
+      "system": {
+        "icons": {
+          "grip": "grip-lines",
+          "interactions": "pause",
+          "camera": "file-video",
+          "mirror": "picture-in-picture",
+          "rotate": "rotate-right",
+          "audio": "volume-xmark",
+          "menu": "bars"
+        },
+        "iconsAlt": {
+          "interactions": "play",
+          "camera": "eye-slash",
+          "mirror": [
+            "eye",
+            "picture-in-picture",
+            "eye-slash"
+          ],
+          "audio": "volume"
+        },
+        "iconDefaults": {
+          "grip": "grip-lines",
+          "interactions": [
+            "pause",
+            "play"
+          ],
+          "camera": [
+            "file-video",
+            "eye-slash"
+          ],
+          "mirror": [
+            "eye",
+            "picture-in-picture",
+            "eye-slash"
+          ],
+          "rotate": "rotate-right",
+          "audio": [
+            "volume-xmark",
+            "volume"
+          ],
+          "menu": "bars"
+        }
+      }
+    }
+  },
+  "dwellLabels": {
+    "fast": "Fast",
+    "normal": "Normal",
+    "slow": "Slow"
+  },
+  "placement": {
+    "orientation": "nearest-edge",
+    "gapAt1280": 32,
+    "pill": {
+      "x": 0.5,
+      "y": 1
+    },
+    "preview": {
+      "x": 1,
+      "y": 0
+    }
+  },
+  "theme014": {
+    "v001": "#142128",
+    "v002": "#20323b",
+    "v003": "#f4faf7",
+    "v004": "#b5c9c7",
+    "v005": "#55706f",
+    "v006": "#8af1bd",
+    "v007": "#ffd38f",
+    "v008": "#a4efd0",
+    "v009": "#102c24",
+    "v010": "#0d1418",
+    "v011": "white",
+    "v012": ".1",
+    "v013": "#e5edf2",
+    "v014": "2px",
+    "v015": "#32efc4",
+    "v016": "#f4a8ff",
+    "v017": "#ffbf4a",
+    "v018": "#ff7272",
+    "v019": ".24",
+    "v020": "#0d14183d",
+    "v021": ".8",
+    "v022": "4px",
+    "v023": "18px",
+    "v024": "#0006",
+    "v025": "rgba(255, 255, 255, .64)",
+    "v026": "rgba(255,255,255,.88)",
+    "v027": "rgba(255, 255, 255, .78)",
+    "v028": "rgba(15, 23, 42, .10)",
+    "v029": "10px",
+    "v030": "34px",
+    "v031": "rgba(15, 23, 42, .18)",
+    "v032": "1px",
+    "v033": "3px",
+    "v034": "#142b43",
+    "v035": "#4e6174",
+    "v036": "#0968d8",
+    "v037": "rgba(10, 124, 255, .12)",
+    "v038": "rgba(255, 255, 255, .72)",
+    "v039": "#b25000",
+    "v040": "#fff",
+    "v041": "180%",
+    "v042": "#000",
+    "v043": "rgba(255, 255, 255, .55)",
+    "v044": "rgba(245, 247, 250, .55)",
+    "v045": "#f8fcff",
+    "v046": "#e7eff6",
+    "v047": "#fffffffb",
+    "v048": "#ffffffca",
+    "v049": "#152639",
+    "v050": "30px",
+    "v051": "86px",
+    "v052": "#27496221",
+    "v053": "16px",
+    "v054": "#1f4e7510",
+    "v055": "#111b27",
+    "v056": "#134f9e",
+    "v057": "#0c468e",
+    "v058": "#164683",
+    "v059": "#e9f1fc",
+    "v060": "#8b2529",
+    "v061": "#deb8b9",
+    "v062": ".55",
+    "v063": "#445b70",
+    "v064": "#126659",
+    "v065": "#bcd9d5",
+    "v066": "#a6bed2",
+    "v067": "#e7eff65c",
+    "v068": "58px",
+    "v069": "#14263d29",
+    "v070": "#14263d18",
+    "v071": "#fffffff9",
+    "v072": "#f8fcffef",
+    "v073": "#30495a",
+    "v074": "#152333",
+    "v075": "#354c60",
+    "v076": "#1056b3",
+    "v077": "#ffffffed",
+    "v078": "#f8fcfffa",
+    "v079": "#132b43",
+    "v080": "22px",
+    "v081": "68px",
+    "v082": "#0b25464d",
+    "v083": "#0b213454",
+    "v084": "#40566b",
+    "v085": "#10244513",
+    "v086": "#e6eff8",
+    "v087": "#183752",
+    "v088": "#006c73",
+    "v089": "#536072",
+    "v090": "#862d27",
+    "v091": "#105a4b",
+    "v092": "1.5px",
+    "v093": "#17283a",
+    "v094": "#ddecfc",
+    "v095": "#edf1f5",
+    "v096": "#aab9ca",
+    "v097": "#132438",
+    "v098": "#e0f3ef",
+    "v099": "#a02f2a",
+    "v100": "#1455a9",
+    "v101": "#b7ddff",
+    "v102": "#334b5c",
+    "v103": "#141d25",
+    "v104": "#161e28",
+    "v105": "#253541",
+    "v106": "#1352ad",
+    "v107": "#dceaff",
+    "v108": "#174894",
+    "v109": "#e3ecff",
+    "v110": "rgba(251,253,255,.96)",
+    "v111": "#dcf6ee",
+    "v112": "#d6e7fd",
+    "v113": "#f3f7fb",
+    "v114": "#fafdffed",
+    "v115": "24px",
+    "v116": "90px",
+    "v117": "#2446671b",
+    "v118": "9px",
+    "v119": "#2446670d",
+    "v120": "#53677a",
+    "v121": "#f1f6f9",
+    "v122": "#475869",
+    "v123": "#556676",
+    "v124": "#1f3247",
+    "v125": ".9",
+    "v126": "#46607d35",
+    "v127": ".5",
+    "v128": "#192c40",
+    "v129": "#e6f4faee",
+    "v130": "#f7fbffec",
+    "v131": "#233d591a",
+    "v132": "#203d541b",
+    "v133": "#182b3be6",
+    "v134": "#141d25a8",
+    "v135": "#1056b343",
+    "v136": "black",
+    "v137": "#12362e",
+    "v138": "14px",
+    "v139": "#152f4821",
+    "v140": "#25354130",
+    "v141": "#050913",
+    "v142": "#394f62",
+    "v143": "#fffffff7",
+    "v144": "#f5faffeb",
+    "v145": "#acc3d269",
+    "v146": "7px",
+    "v147": "#16384e1f",
+    "v148": "#fff5ef",
+    "v149": "#812819",
+    "v150": "20px",
+    "v151": "#36241e26",
+    "v152": ".15",
+    "v153": "#526579",
+    "v154": "#e6ebf0",
+    "v155": "#cdd7e0",
+    "v156": "#172c441a",
+    "v157": "#e6ecf1",
+    "v158": "#f5f7f8",
+    "v159": "#e1e9ef",
+    "v160": "#2877d3",
+    "v161": "#fbfcfdfc",
+    "v162": "#e9eef3",
+    "v163": "#114d98",
+    "v164": "#11294420",
+    "v165": "#18385914",
+    "v166": "#8194a754",
+    "v167": "#8b9bab",
+    "v168": "#0003",
+    "v169": "#1428401f",
+    "v170": "6px",
+    "v171": "#14284008",
+    "v172": "#172d4212",
+    "v173": "#43597426",
+    "v174": "32px",
+    "v175": "#17304c21",
+    "v176": "8px",
+    "v177": "#162d4510",
+    "v178": "25px",
+    "v179": "135%",
+    "v180": "rgba(250,252,254,.94)",
+    "v181": "#62768c",
+    "v182": "#fff3",
+    "v183": "#eef9ff",
+    "v184": "#a3cdef",
+    "v185": "#174779",
+    "v186": "#102b4d14",
+    "v187": "#1724390e",
+    "v188": "#fffdf4",
+    "v189": "#ffdec9",
+    "v190": "#172e45f7",
+    "v191": "#f4f7fa",
+    "v192": "#cedaeb",
+    "v193": "#39516a",
+    "v194": "#ffffff35",
+    "v195": "#27465e",
+    "v196": "#425368",
+    "v197": "#cfe0f3",
+    "v198": "15px",
+    "v199": "#25334420",
+    "v200": "5px",
+    "v201": "#1119229c",
+    "v202": "#11192240",
+    "v203": "#111922",
+    "v204": "#163a35",
+    "v205": "#204e45",
+    "v206": "ButtonText",
+    "v207": "Highlight",
+    "v208": "#354856",
+    "v209": "#18293c",
+    "v210": "#8395a9",
+    "brandOnLoud": "white",
+    "v211": "#10233336",
+    "v212": "#ffffffaf",
+    "v213": "#d1efea",
+    "v214": "#d2ddf5",
+    "v215": "#f1f6fa",
+    "v216": "#ffffffde",
+    "v217": "#172939",
+    "v218": "#ffffffb8",
+    "v219": "140%",
+    "v220": "35px",
+    "v221": "#16468312",
+    "v222": "#1646830f",
+    "v223": "#e8f0f7",
+    "v224": "#344963",
+    "v225": "#f8faffed",
+    "v226": "#e6effb",
+    "v227": "#174889",
+    "v228": "#155ebc",
+    "v229": "#28517f",
+    "v230": "#162638",
+    "v231": "#526273",
+    "v232": "#d1f6eb",
+    "headerBlur": "var(--wa-space-s)",
+    "gripSurface": "var(--wa-color-neutral-fill-normal)"
+  },
+  "opening_mode": "still",
+  "skip_tutorial_on_device": false,
+  "handAccents": {
+    "enabled": true,
+    "Left": "#D6373F",
+    "Right": "#0072B2"
+  },
+  "handAppearance": {
+    "defaultSkin": "bones-ivory",
+    "wireframe": "openxr",
+    "skins": [
+      {
+        "label": "Ivory bones",
+        "scene": "bones-ivory"
+      },
+      {
+        "label": "Ribbon",
+        "scene": "ribbon"
+      }
+    ],
+    "coarse": 16,
+    "fine": 1,
+    "presets": [
+      { "label": "Red and blue", "Left": "#D6373F", "Right": "#0072B2" },
+      { "label": "Both gray", "Left": "#5C6670", "Right": "#5C6670" }
+    ],
+    "swatches": [
+      {
+        "label": "Crimson",
+        "color": "#D6373F"
+      },
+      {
+        "label": "Ocean blue",
+        "color": "#0072B2"
+      },
+      {
+        "label": "Forest",
+        "color": "#008169"
+      },
+      {
+        "label": "Orchid",
+        "color": "#8D5CAA"
+      },
+      {
+        "label": "Amber",
+        "color": "#B77206"
+      },
+      {
+        "label": "Gray",
+        "color": "#5C6670"
+      }
+    ]
+  },
+  "edgeReachDefaultPct": 0,
+  "dwellGestures": [
+    "palm",
+    "point"
+  ],
+  "displayClock": "sync",
+  "sessionHand": {
+    "enabled": true,
+    "windowMs": 750,
+    "initialFrames": 4,
+    "returnFrames": 3
+  },
+  "cursorColors": "anatomical",
+  "guidedPractice": {
+    "enabled": true,
+    "holdMs": 500,
+    "dwellMs": 650,
+    "menu": true
+  },
+  "handModel": {
+    "cue": {"point": {"indexMax": 30, "outerMin": 44, "keepIndexMax": 42, "keepOuterMin": 31}, "open": {"indexMax": 30, "outerMax": 23, "keepMax": 39}, "fist": {"min": 70, "keepMin": 55}, "press": {"closeSpeedMin": 70, "indexSpeedMax": 65, "indexSpeedBeforeMax": 85, "indexLookAheadS": 0.05, "indexMax": 35, "jumpCurlMin": 55, "jumpSpeedMin": 140, "jumpReopenSpeedMax": 650}, "lift": {"indexMax": 30, "outerMax": 38, "openSpeedMin": 75}},
+    "shapes": {"pointReach": 1.15, "armPointReach": 1.25, "foldReach": 1.15, "palmThumbGap": 0.065, "palmFingerReach": 0.07, "palmThumbGapOfHand": 0.36, "palmFingerReachOfHand": 0.39, "thumbBendMax": 45, "thumbUpright": 0.65, "nearlyStraight": 39},
+    "stroke": {"indexMax": 42, "outerMin": 44, "indexChangeMax": 25, "outerChangeMax": 55, "sizeMin": 0.75, "sizeMax": 1.33, "jumpHandSizes": 2, "shapeSlack": 0.6, "carryMs": 100, "farShare": 0.5, "steadyPx": 1.4},
+    "learn": {"steady": 0.03, "openMax": 0.02, "pointMin": 0.09, "spanMin": 0.05, "downShare": 0.72, "raiseMax": 0.02, "keep": 9, "forgetMs": 150},
+    "range": {"leadMs": 50, "leadMaxMs": 75, "horizonMs": 33, "horizonMaxMs": 50, "aligned": 0.9, "finishStepMax": 0.15, "previewOfHand": 0.5},
+    "cursor": {"restSpeed": 0.0225, "rampSpeed": 0.0525, "speedMax": 3, "straight": 0.76, "hoverMaxMs": 33, "forgetMs": 140, "holdMs": 120, "glideFps": 15, "moveMinPx": 1.5, "quietMaxPx": 1.5, "quietBasePx": 0.65, "noiseStartPx": 0.75, "noiseShare": 0.15, "holdBackPx": 0.72, "rampBasePx": 2, "rampQuiet": 2},
+    "drawn": {"minCutoff": 1, "beta": 10, "alpha": 0.5, "leadMs": 40, "maxLead": 0.08},
+    "ahead": {"desp": {"alpha": 0.5, "maxLead": 0.08}, "mass": {"memoryMs": 60, "maxLead": 0.08}, "kalman": {"accelNoise": 2e-08, "measureNoise": 2e-05, "maxLead": 0.08}, "rapier": {"alpha": 0.75, "maxLead": 0.08, "dampingPerS": 1, "accelMs": 15, "speedGate": 0.08, "brakeGain": 5, "stepMs": 8}},
+    "reading": {"scoreMin": 0.5, "settle": 0.5, "backwardDeg": -40},
+    "clinical": {
+      "on": false,
+      "study": {"name": "", "link": "", "within": 10},
+      "spreads": 1.64,
+      "fullBarAt": 0.6,
+      "cantTellOver": 40,
+      "rough": {"over": 20, "reach": 1.96, "words": "Rough guess, wide range"},
+      "steepest": 2.8,
+      "leastNearer": 2,
+      "mostWorse": 0.5,
+      "leastMovement": 0.9,
+      "view": {"front": 0.87, "edge": 0.5, "turnedTimes": 2},
+      "fist": {"knuckle": {"from": 30, "to": 60}, "middle": {"from": 50, "to": 80}, "half": 45},
+      "joints": {
+        "thumb.mcp": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 50, "leastStraight": 10, "leastBent": 20, "low": -40, "high": 90},
+        "thumb.ip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 80, "leastStraight": 10, "leastBent": 20, "low": -60, "high": 100},
+        "index.mcp": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 90, "leastStraight": 10, "leastBent": 20, "low": -45, "high": 110},
+        "index.pip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 100, "leastStraight": 10, "leastBent": 25, "low": -60, "high": 130},
+        "index.dip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 70, "leastStraight": 10, "leastBent": 20, "low": -60, "high": 100},
+        "middle.mcp": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 90, "leastStraight": 10, "leastBent": 20, "low": -45, "high": 110},
+        "middle.pip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 100, "leastStraight": 10, "leastBent": 25, "low": -60, "high": 130},
+        "middle.dip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 70, "leastStraight": 10, "leastBent": 20, "low": -60, "high": 100},
+        "ring.mcp": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 90, "leastStraight": 10, "leastBent": 20, "low": -45, "high": 110},
+        "ring.pip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 100, "leastStraight": 10, "leastBent": 25, "low": -60, "high": 130},
+        "ring.dip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 70, "leastStraight": 10, "leastBent": 20, "low": -60, "high": 100},
+        "little.mcp": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 90, "leastStraight": 10, "leastBent": 20, "low": -45, "high": 110},
+        "little.pip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 100, "leastStraight": 10, "leastBent": 25, "low": -60, "high": 130},
+        "little.dip": {"straight": {"miss": 0, "spread": 0}, "bent": {"miss": 0, "spread": 0}, "reach": 70, "leastStraight": 10, "leastBent": 20, "low": -60, "high": 100}
+      }
+    },
+    "path": {"carryOnLostLine": true, "steadyPress": false, "betweenPoints": false, "drawSmoothed": false, "boundedHand": false}
+  },
+  "core": {
+    "touchSmoothing": { "minCutoff": 1.5, "beta": 16 },
+    "forgetAfterMs": 250,
+    "stages": [
+      { "stage": "ik", "part": "fittedHand", "on": false },
+      { "stage": "smoothing", "part": "oneEuro", "on": true, "minCutoff": 1, "beta": 10 },
+      { "stage": "prediction", "part": "physics", "on": true, "engine": "rapier", "horizonMs": 25, "alpha": 0.75, "maxLead": 0.08, "dampingPerS": 1, "brakeGain": 5, "accelMs": 15, "speedGate": 0.08, "stepMs": 8 },
+      { "stage": "prediction", "part": "desp", "on": false, "horizonMs": 25, "alpha": 0.5, "maxLead": 0.08 }
+    ]
+  },
+  "fittedHand": {
+    "enabled": false,
+    "drives": "all",
+    "noise": {"across": 0.03, "depth": 0.3, "depth3D": 0.3},
+    "stray": 0,
+    "depthFrom3D": 0.5,
+    "trust": {"bendApart": 90},
+    "links": [
+      {"terms": [["index.dip.bend", 1], ["index.pip.bend", -0.52]], "rest": 0, "spread": 12},
+      {"terms": [["middle.dip.bend", 1], ["middle.pip.bend", -0.75]], "rest": 0, "spread": 12},
+      {"terms": [["ring.dip.bend", 1], ["ring.pip.bend", -0.52]], "rest": 0, "spread": 12},
+      {"terms": [["little.dip.bend", 1], ["little.pip.bend", -0.8]], "rest": 0, "spread": 12},
+      {"terms": [["index.pip.bend", 1], ["middle.pip.bend", -1]], "rest": 0, "spread": 12},
+      {"terms": [["middle.pip.bend", 1], ["ring.pip.bend", -1]], "rest": 0, "spread": 12},
+      {"terms": [["ring.pip.bend", 1], ["little.pip.bend", -1]], "rest": 0, "spread": 12},
+      {"terms": [["index.mcp.bend", 1], ["middle.mcp.bend", -1]], "rest": 0, "spread": 12},
+      {"terms": [["middle.mcp.bend", 1], ["ring.mcp.bend", -1]], "rest": 0, "spread": 12},
+      {"terms": [["ring.mcp.bend", 1], ["little.mcp.bend", -1]], "rest": 0, "spread": 12}
+    ],
+    "palm": {"ring": 15, "little": 25, "pull": 8},
+    "usual": { "own": 0, "points": [[0, 0, 0], [0.238, -0.24, 0.155], [0.624, -0.357, 0.24], [0.91, -0.484, 0.276], [1.141, -0.58, 0.307], [0.978, -0.194, 0], [1.367, -0.267, 0], [1.603, -0.314, 0], [1.825, -0.353, 0], [1, 0, -0.022], [1.436, 0, -0.022], [1.726, 0, -0.022], [1.984, 0, -0.022], [0.945, 0.229, -0.016], [1.343, 0.329, -0.016], [1.601, 0.397, -0.016], [1.823, 0.452, -0.016], [0.825, 0.459, 0], [1.109, 0.619, 0], [1.303, 0.721, 0], [1.484, 0.811, 0]] },
+    "jointSpeed": 600,
+    "forgetAfterS": 0.25,
+    "learn": { "frames": 15, "flat": 0.9, "bendInPicture": 30, "bendWithDepth": 50, "lean": 35 },
+    "depthShare": { "frames": 15, "min": 0.2, "max": 1 },
+    "limits": {
+      "mcp": [-40, 110], "spread": [-30, 30], "pip": [-20, 120], "dip": [-30, 90],
+      "thumb": { "cmc": [-50, 50], "mcp": [-40, 80], "ip": [-45, 90], "spread": [-50, 50], "roll": [-50, 50], "mcpSpread": [-25, 25] }
+    },
+    "pulls": { "fingerSpread": 12, "thumbSpread": 25, "thumbRoll": 25, "thumbMcpSpread": 12 }
+  },
+  "easyPractice": {
+    "enabled": false
+  },
+  "cameraView": "mirror",
+  "cameraQuality": {
+    "render": "auto",
+    "cameraShort": 480,
+    "cameraFps": 30,
+    "model": "auto",
+    "targetFps": 30,
+    "presets": {
+      "low": {"cameraShort": 360, "cameraFps": 30, "model": "light", "targetFps": 30},
+      "medium": {"cameraShort": 480, "cameraFps": 30, "model": "auto", "targetFps": 30},
+      "high": {"cameraShort": 1080, "cameraFps": 60, "model": "detail", "targetFps": 60}
+    }
+  },
+  "showHand": true,
+  "handReach": {"top": 0.1, "side": 0.1, "bottom": 0.3, "center": {"top": 0.2, "side": 0.1, "bottom": 0.2}},
+  "drawnHand": {"clear": {"opacity": 0.92, "color": "#FFF6E0", "edge": 2.5, "edgeColor": "#06101A"}},
+  "labelMs": 2000,
+  "handGapMs": 500,
+  "activeZone": {
+    "size": 1,
+    "x": 0.5,
+    "y": 0.5
+  }
+}
