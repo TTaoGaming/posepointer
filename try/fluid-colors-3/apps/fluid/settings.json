@@ -1,0 +1,277 @@
+{
+ "about": "Every look, word and input setting of Fluid colors that is ours. script.js is the stock app and keeps its own settings; each theme, style and level names only the stock settings it changes, and they are laid over the stock ones in that order: theme, style, level. colors: what a theme paints with, in place of the stock app's random colors; ground: the background. feel: how a hand's movement turns into paint, counted in palms of that hand, so near and far count the same. ours: what neither the hands nor the choices need, each with its switch: a quiet current when nobody is there; lighter paint on a slow device; paint that keeps its speed there too.",
+ "startTheme": "rainbow",
+ "startStyle": "stock",
+ "themes": {
+  "rainbow": {
+   "label": "Rainbow",
+   "ground": "#000000",
+   "swatch": [
+    "#FF3B5C",
+    "#3DF07A",
+    "#4A6BFF"
+   ],
+   "strength": 1.25
+  },
+  "tide": {
+   "label": "Tide",
+   "ground": "#03101F",
+   "colors": [
+    "#16C8FF",
+    "#2F55FF",
+    "#19F0C8",
+    "#FF6A48"
+   ],
+   "change": {
+    "BLOOM_INTENSITY": 0.7,
+    "SUNRAYS_WEIGHT": 0.8
+   }
+  },
+  "ember": {
+   "label": "Ember",
+   "ground": "#0E0304",
+   "colors": [
+    "#FF2A1C",
+    "#FF7A12",
+    "#FFC02E"
+   ],
+   "change": {
+    "CURL": 14,
+    "DENSITY_DISSIPATION": 0.8,
+    "BLOOM_INTENSITY": 1.1,
+    "BLOOM_THRESHOLD": 0.5,
+    "SUNRAYS_WEIGHT": 0.9
+   }
+  },
+  "neon": {
+   "label": "Neon",
+   "ground": "#07020F",
+   "colors": [
+    "#FF1FD8",
+    "#1BFFA0",
+    "#7A3BFF",
+    "#F4FF3A"
+   ],
+   "change": {
+    "CURL": 45,
+    "SPLAT_RADIUS": 0.2,
+    "BLOOM_INTENSITY": 1.2,
+    "BLOOM_THRESHOLD": 0.45
+   }
+  },
+  "forest": {
+   "label": "Forest",
+   "ground": "#02120B",
+   "colors": [
+    "#22E06A",
+    "#0FB59A",
+    "#B6E62E"
+   ],
+   "change": {
+    "CURL": 20,
+    "VELOCITY_DISSIPATION": 0.4,
+    "BLOOM_INTENSITY": 0.7
+   }
+  },
+  "sunset": {
+   "label": "Sunset",
+   "ground": "#13061F",
+   "colors": [
+    "#FF5A36",
+    "#FF2F86",
+    "#8C3BFF",
+    "#FFB52E"
+   ],
+   "change": {
+    "SPLAT_RADIUS": 0.34,
+    "CURL": 18,
+    "BLOOM_INTENSITY": 0.9
+   }
+  },
+  "pearl": {
+   "label": "Pearl",
+   "ground": "#0B0F16",
+   "colors": [
+    "#C9D8F2",
+    "#8FB0E0",
+    "#F0BCD2"
+   ],
+   "change": {
+    "SPLAT_RADIUS": 0.4,
+    "CURL": 10,
+    "DENSITY_DISSIPATION": 1.2,
+    "BLOOM_INTENSITY": 0.35,
+    "BLOOM_THRESHOLD": 0.7,
+    "SUNRAYS": false
+   },
+   "strength": 1.7
+  },
+  "paper": {
+   "label": "Paper",
+   "ground": "#F7F2E8",
+   "light": true,
+   "colors": [
+    "#E5243B",
+    "#0B63E5",
+    "#F2A100",
+    "#12936A"
+   ],
+   "change": {
+    "BLOOM": false,
+    "SUNRAYS": false,
+    "CURL": 16,
+    "DENSITY_DISSIPATION": 0.9
+   },
+   "strength": 2.6
+  }
+ },
+ "styles": {
+  "stock": {
+   "label": "Fluid",
+   "detail": "As the stock app moves"
+  },
+  "smoke": {
+   "label": "Smoke",
+   "detail": "Soft and wide",
+   "change": {
+    "SPLAT_RADIUS": 0.7,
+    "SPLAT_FORCE": 3200,
+    "CURL": 5,
+    "DENSITY_DISSIPATION": 1.3,
+    "VELOCITY_DISSIPATION": 0.8,
+    "SHADING": false
+   }
+  },
+  "swirl": {
+   "label": "Swirl",
+   "detail": "Fast curls",
+   "change": {
+    "SPLAT_RADIUS": 0.18,
+    "SPLAT_FORCE": 7600,
+    "CURL": 50,
+    "DENSITY_DISSIPATION": 0.7,
+    "VELOCITY_DISSIPATION": 0.1
+   }
+  },
+  "ribbon": {
+   "label": "Ribbon",
+   "detail": "Slow calm trails",
+   "change": {
+    "SPLAT_RADIUS": 0.12,
+    "SPLAT_FORCE": 1500,
+    "CURL": 0,
+    "DENSITY_DISSIPATION": 0.45,
+    "VELOCITY_DISSIPATION": 1.6
+   }
+  }
+ },
+ "levels": {
+  "full": {
+   "label": "Full",
+   "change": {
+    "MOST_SHARP": 2
+   }
+  },
+  "middle": {
+   "label": "Middle",
+   "change": {
+    "DYE_RESOLUTION": 512,
+    "MOST_SHARP": 1.25,
+    "SUNRAYS": false
+   }
+  },
+  "light": {
+   "label": "Light",
+   "change": {
+    "SIM_RESOLUTION": 96,
+    "DYE_RESOLUTION": 256,
+    "PRESSURE_ITERATIONS": 12,
+    "MOST_SHARP": 0.8,
+    "BLOOM": false,
+    "SUNRAYS": false
+   }
+  }
+ },
+ "mostStep": 0.033,
+ "feel": {
+  "palm": {
+   "normal": 0.18,
+   "least": 0.5,
+   "most": 2.5
+  },
+  "smoothMs": 90,
+  "fullSpeed": 7,
+  "thin": 0.55,
+  "thick": 1.2,
+  "faint": 0.9,
+  "strong": 1.0,
+  "fullFlick": 55,
+  "flickMs": 160,
+  "flickPush": 0.9,
+  "flickPaint": 0.35,
+  "between": [
+   12,
+   110
+  ],
+  "dabGap": 0.05,
+  "mostDabs": 8,
+  "recolorMs": 900,
+  "force": 0.33,
+  "fullDab": 0.009
+ },
+ "ours": {
+  "idle": true,
+  "lighter": true,
+  "trueTime": true
+ },
+ "idle": {
+  "afterMs": 5000,
+  "aroundMs": 17000,
+  "reach": 0.33
+ },
+ "logo": {
+  "size": 0.52,
+  "layer": 512,
+  "gather": 2.6,
+  "fade": 1.5,
+  "still": 70,
+  "veil": 0.8,
+  "barRoom": 96,
+  "sample": "Your logo"
+ },
+ "slow": {
+  "maxGapMs": 700,
+  "settleMs": 8000,
+  "ms": 30,
+  "pictures": 8,
+  "overMs": 1200,
+  "helps": 0.85,
+  "restMs": 60000
+ },
+ "sound": {
+  "hz": 164,
+  "span": 110,
+  "gain": 0.035,
+  "attack": 0.05,
+  "release": 0.19
+ },
+ "hint": {
+  "backMs": 3000
+ },
+ "words": {
+  "title": "Fluid colors",
+  "hint": "Move your hand to make color flow",
+  "style": "Style",
+  "sound": "Sound",
+  "clear": "Clear",
+  "noDrawing": "This browser cannot draw the colors. Try another browser.",
+  "stopped": "The colors stopped. Reload the page to start again.",
+  "notLoaded": "The colors did not load. Reload the page to try again.",
+  "theme": "Theme",
+  "logo": "Logo or text",
+  "noLogo": "None",
+  "sampleLogo": "Example",
+  "ownLogo": "Your own"
+ },
+ "splashes": 8
+}
