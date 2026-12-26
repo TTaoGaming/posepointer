@@ -11,10 +11,10 @@ border-radius:28px;border:1.5px solid #fff4;background:#10141ce0;color:#fff;box-
 .pr-status{font-size:13px;font-weight:600;padding:5px 11px;border-radius:99px;background:#ffffff1f;text-align:right}
 .pr [data-tone=good]{color:#7ef0b8}.pr [data-tone=warn]{color:#ffd27a}.pr [data-tone=bad]{color:#ff9d96}
 .pr-scroll{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}.pr[data-open] .pr-scroll{overflow-y:auto;overscroll-behavior:contain}
-.pr-trends{display:grid;gap:6px;flex:none}.pr-trend{display:grid;grid-template-columns:minmax(108px,34%) 1fr;column-gap:10px;align-items:center;background:#ffffff17;border-radius:16px;padding:7px 12px}
+.pr-trends{display:grid;gap:6px;flex:none}.pr-trend{display:grid;grid-template-columns:minmax(108px,34%) 1fr;column-gap:10px;align-items:center;background:#ffffff17;border-radius:16px;padding:3px 12px}
 .pr-label,.pr-ends,.pr-foot{font-size:12px;color:#ffffffc2}.pr-label{font-weight:600}.pr-ends{grid-column:1/-1}
-.pr-num{font-size:26px;font-weight:700;line-height:1.1;white-space:nowrap}.pr-num small{font-size:13px;font-weight:600;color:#ffffffc2;margin-left:3px}
-.pr svg{display:block;width:100%;height:44px}.pr polyline,.pr path{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}.pr path{stroke:#ff6b61;stroke-width:3}
+.pr-num{font-size:21px;font-weight:700;line-height:1.1;white-space:nowrap}.pr-num small{font-size:13px;font-weight:600;color:#ffffffc2;margin-left:3px}
+.pr svg{display:block;width:100%;height:30px}.pr polyline,.pr path{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}.pr path{stroke:#ff6b61;stroke-width:3}
 .pr-hands{display:flex;flex-wrap:wrap;gap:6px;flex:none}.pr-hands span{font-size:13px;font-weight:600;border-radius:99px;padding:5px 11px;border:1.5px solid #fff4}
 .pr-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;flex:none}
 .pr-row{padding:6px 0;border-top:1px solid #ffffff21;flex-wrap:wrap}.pr-row span:last-child{font-weight:650;text-align:right;overflow-wrap:anywhere;margin-left:auto}
@@ -145,6 +145,21 @@ function createRecorder(clock) {
   let now, began = 0, stalls = 0, freezes = 0, lastLook;
   let session, seen = -Infinity, countedStalls = 0;
   let offAt = -Infinity, broken = true;
+  // The fast tracker: the engine writes on the page how many times it has moved a fingertip between two slow readings. Its rate is
+  // how much that count grew in the last second.
+  const moved = [];
+  function fastRate(at) {
+    let total = 0;
+    try {
+      total = JSON.parse(document.documentElement.dataset.fluidStats ?? "{}").followed ?? 0;
+    } catch {
+    }
+    if (moved.length && total < moved.at(-1)[1]) moved.length = 0;
+    moved.push([at, total]);
+    while (moved.length > 2 && at - moved[1][0] >= 1e3) moved.shift();
+    const [then, was] = moved[0];
+    return at - then >= 500 ? Math.round((total - was) * 1e3 / (at - then)) : null;
+  }
   function mark(text) {
     marks.unshift({ time: clock(), text });
     marks.length = Math.min(marks.length, LISTED);
@@ -191,9 +206,10 @@ function createRecorder(clock) {
       mark(`No reading in time, the hand was let go${now?.rate ? ` (was ${now.rate} a second)` : ""}`);
     }
     countedStalls = look.stalls;
-    rows.push({ t: at, rate, delay, gap: on ? gap : null, stalled, hands: look.hands.length });
+    const counted = fastRate(at), fast = rate === null ? null : counted;
+    rows.push({ t: at, fast, rate, delay, gap: on ? gap : null, stalled, hands: look.hands.length });
     if (rows.length > KEEP) rows.shift();
-    now = { look, fresh, rate, delay, gap: on ? gap : null, silent };
+    now = { look, fast, fresh, rate, delay, gap: on ? gap : null, silent };
   }
   return {
     add,
@@ -248,7 +264,7 @@ function device() {
 }
 function viewOf(rec) {
   if (!rec.now) return null;
-  const { look, fresh, rate, delay, gap } = rec.now, { camera, tracker } = look, about = device();
+  const { look, fast, fresh, rate, delay, gap } = rec.now, { camera, tracker } = look, about = device();
   const status = look.error ? { text: look.error, tone: "bad" } : !look.running ? { text: look.busy ? "Camera starting" : "Camera off", tone: "quiet" } : look.paused ? { text: "Paused", tone: "quiet" } : look.tooSlow ? { text: "Too slow for the hand", tone: "bad" } : look.stalled ? { text: "Stalled", tone: "bad" } : !fresh ? { text: "Waiting for the camera", tone: "warn" } : { text: "Tracking", tone: "good" };
   const line = (label, unit, key, value, bad, warn, note, from) => {
     const { low, high } = spread(from);
@@ -259,7 +275,8 @@ function viewOf(rec) {
   return {
     status,
     trends: [
-      line("Hand readings", "/s", "rate", rate, (rate ?? 0) < 12, (rate ?? 0) < 24, look.chip ? `hand model on ${look.chip}` : "", of("rate", rec.settled())),
+      line("Slow tracker", "/s", "rate", rate, (rate ?? 0) < 12, (rate ?? 0) < 24, look.chip ? `finds the hand, on ${look.chip}` : "finds the hand", of("rate", rec.settled())),
+      line("Fast tracker", "/s", "fast", fast, false, false, fast === 0 ? "not moving the finger now" : "follows the fingertip", of("fast", rec.settled())),
       line("Delay", "ms", "delay", delay, (delay ?? 0) > 150, (delay ?? 0) > 100, "last 30 s", rec.kept.filter((r) => r.at >= since).map((r) => r.delay)),
       line("Gap", "ms", "gap", gap, (gap ?? 0) >= 200, (gap ?? 0) > 120, rec.stalls ? `${rec.stalls} stall${rec.stalls > 1 ? "s" : ""}, in red` : "no stalls", of("gap"))
     ],
