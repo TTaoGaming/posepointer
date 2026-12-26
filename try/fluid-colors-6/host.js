@@ -29002,7 +29002,7 @@ function readingsLook(){
 // A plug-in that only looks, from a file of its own. When it breaks, the hand and the app go on.
 function openWatcher(name,port,around){
   const failed=error=>{console.warn(`The plug-in "${name}" failed. The hand and the app go on.`,error);document.documentElement.dataset.layerFault="plug "+name};
-  import(`../plug/${name}.js`).then(plug=>{
+  import(`./plug/${name}.js`).then(plug=>{
     if(plug.port!==port)throw Error("It is not a plug-in for "+port+".");
     plug.open({...around,mount:lab,failed,keepClear:()=>element("pill")});
   }).catch(failed);
