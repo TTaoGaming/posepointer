@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map</title><link rel="stylesheet" href="leaflet.css"><style>html,body,#m{margin:0;height:100%}#m{background:#cfe3f1}.pin{width:64px;height:64px;border-radius:50%;background:#14532d;color:#fff;font:700 24px sans-serif;display:flex;align-items:center;justify-content:center}</style><div id="m"></div><script src="leaflet.js"></script><script>
+const map=L.map('m',{attributionControl:false,zoomControl:false}).setView([0,0],4);let n=1;
+for(let a=-20;a<=20;a+=10)for(let o=-10;o<=10;o+=10){const k=n++;L.marker([a,o],{icon:L.divIcon({className:'',iconSize:[64,64],html:'<div class="pin">'+k+'</div>'})}).addTo(map).on('click',e=>e.target.getElement().firstChild.style.background='#b45309');}
+</script>
