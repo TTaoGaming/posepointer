@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>AR mirror, test version</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="./tokens.css">
 <link rel="stylesheet" href="./page.css">
 </head>
 <body>
@@ -33,6 +34,11 @@
   <p class="small"><a href="./credits.html">Credits and licences</a></p>
 </section>
 <p id="say" role="status"></p>
+<details id="happened">
+  <summary>What happened?</summary>
+  <p id="facts"></p>
+  <button id="copy" type="button">Copy</button>
+</details>
 <p id="readout" hidden></p>
 <script type="module" src="./page.js"></script>
 </body>

@@ -1,0 +1,40 @@
+/* Copied from booth/picker/tokens.css on claude/project-thread-lpfhs4 (81ee66c6), unchanged below this line. */
+/* The mirror's glass: the only place a colour, a corner, a blur, a typeface or a spring is written out. stylelint
+   (mirror/check/stylelint.config.json) refuses a raw one in the guest and owner style sheets.
+   Glass is for controls only, after Apple's two rules we keep to: nothing glass on glass, and words that are read, not
+   pressed, stand on solid plates. Tao's numbers: corner 28, edge 1.5 px, blur 18 px, words 600, plate #12161d, edge
+   #3b4556, the lit colour rgb(255 176 46). One departure: the fill is 62% dark, not 42%, because over a bright picture 42%
+   leaves white words under 3 to 1 (it is Tao's 42% with Apple's 35% dimming under it). */
+:root {
+    --g-fill: rgb(10 13 18 / 62%);
+    --g-fill-panel: rgb(10 13 18 / 78%);
+    --g-blur: blur(18px) saturate(1.6);
+    --g-edge: rgb(255 255 255 / 55%);
+    --g-edge-width: 1.5px;
+    --g-sheen: inset 0 1px 1px rgb(255 255 255 / 65%), inset 0 14px 28px rgb(255 255 255 / 8%), 0 8px 26px rgb(0 0 0 / 38%);
+    --g-plate: #12161d;
+    --g-plate-edge: #3b4556;
+    --g-disc: rgb(255 255 255 / 12%);
+    --g-track: rgb(255 255 255 / 24%);
+    --g-picture: rgb(255 255 255 / 82%);
+    --g-text: #fff;
+    --g-lit: rgb(255 176 46);
+    --g-lit-fill: rgb(255 176 46 / 94%);
+    --g-lit-wash: rgb(255 176 46 / 36%);
+    --g-on-lit: #1a1204;
+    --g-clear: transparent;
+    /* Words a guest reads from two steps back. The smallest is the floor: nothing on a guest screen is set under it. */
+    --g-text-min: 5vmin;
+    --g-text-button: 5.5vmin;
+    --g-radius-picture: 18px;
+    --g-radius: 28px;
+    --g-radius-full: 999px;
+    --g-spring: cubic-bezier(.42, 1.67, .21, .9);
+    --g-font: "Roboto Flex", Roboto, system-ui, sans-serif;
+}
+/* A booth on weak graphics, or a visit with ?blur=off. */
+:root[data-blur="off"] { --g-blur: none; }
+/* Asked by the system for less see-through or more contrast: solid plates. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    :root { --g-fill: var(--g-plate); --g-fill-panel: var(--g-plate); --g-blur: none; }
+}

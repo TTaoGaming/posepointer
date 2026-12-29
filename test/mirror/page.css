@@ -1,8 +1,8 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1c33; color: #fff; font: 600 18px/1.4 "Roboto Flex", system-ui, sans-serif; touch-action: manipulation; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--g-plate); color: var(--g-text); font: 600 18px/1.4 var(--g-font); touch-action: manipulation; }
 canvas#live { position: fixed; inset: 0; width: 100vw; height: 100dvh; transform: scaleX(-1); }
 /* two buttons down each side, where a hand reaches without covering the face */
 #modes { position: fixed; inset: 0; pointer-events: none; }
-#modes button { position: absolute; pointer-events: auto; width: min(27vw, 26vh); height: min(24vw, 22vh); border: 0; border-radius: 28px; background: #5eead4; color: #04201c; font: 800 min(5vw, 4.6vh)/1.15 "Roboto Flex", system-ui, sans-serif; box-shadow: 0 4px 14px #0008; }
+#modes button { position: absolute; pointer-events: auto; width: min(27vw, 26vh); height: min(24vw, 22vh); font: 700 min(5vw, 4.6vh)/1.15 var(--g-font); }
 #modes button:nth-child(1) { left: 3vw; top: 52%; }
 #modes button:nth-child(2) { right: 3vw; top: 52%; }
 #modes button:nth-child(3) { left: 3vw; top: 72%; }
@@ -12,8 +12,7 @@ canvas#live { position: fixed; inset: 0; width: 100vw; height: 100dvh; transform
 @media (orientation: landscape) { #modes #timer { top: 8%; } }
 @media (orientation: landscape) { #modes button:nth-child(-n+2) { top: 40%; } #modes button:nth-child(n+3) { top: 68%; } }
 #count { position: fixed; inset: 0; display: grid; place-items: center; font: 900 40vmin "Roboto Flex", system-ui, sans-serif; text-shadow: 0 0 4vmin #000; pointer-events: none; }
-#result, #front { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5vh; padding: 16px; box-sizing: border-box; text-align: center; background: #0f1c33; }
-#result { background: #0f1c33; }
+#result, #front { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5vh; padding: 16px; box-sizing: border-box; text-align: center; background: var(--g-plate); }
 #result :is(img, video) { max-width: 90vw; max-height: 58vh; margin-top: auto; border-radius: 16px; }
 @media (orientation: landscape) { #result :is(img, video) { max-width: 40vw; max-height: 90vh; margin: 0; } #result :is(a, button) { top: 30%; width: 24vw; } }
 /* Save and Done sit in the top corners, far apart and clear of where the mode buttons were: a hand on its way to one
@@ -23,7 +22,7 @@ canvas#live { position: fixed; inset: 0; width: 100vw; height: 100dvh; transform
 #save { left: 3vw; }
 #done { right: 3vw; }
 #start { min-width: 34vw; }
-#result :is(a, button), #start { min-height: max(64px, 11vh); display: grid; place-items: center; padding: 0 24px; border: 0; border-radius: 28px; background: #5eead4; color: #04201c; font: 800 24px "Roboto Flex", system-ui, sans-serif; text-decoration: none; }
+#result :is(a, button), #start { min-height: max(64px, 11vh); display: grid; place-items: center; padding: 0 24px; font: 700 24px var(--g-font); text-decoration: none; }
 #front h1 { margin: 0; font-size: 36px; }
 #front p { margin: 0; max-width: 26em; }
 .small, .small a { font-size: 14px; color: #cbd5e1; }
@@ -31,19 +30,31 @@ canvas#live { position: fixed; inset: 0; width: 100vw; height: 100dvh; transform
 #say:empty { display: none; }
 #readout { bottom: auto; top: 1vh; font: 13px ui-monospace, monospace; }
 [hidden] { display: none !important; }
+/* For a tester: what this phone did, to read out or copy. It is not sent anywhere. */
+/* Top left, where no button stands and no words are shown; opened, it scrolls and stays above the buttons. */
+#happened { position: fixed; z-index: 25; left: 8px; top: 8px; max-width: min(92vw, 420px); max-height: 28vh; overflow: auto; background: #000b; border-radius: 12px; font: 13px ui-monospace, monospace; color: #fff; }
+#happened summary { padding: 8px 12px; cursor: pointer; }
+#happened p { margin: 0; padding: 0 12px 8px; white-space: pre-line; user-select: text; overflow-wrap: anywhere; }
+#happened button { margin: 0 12px 10px; font: inherit; padding: 6px 14px; border-radius: 999px; border: 0; }
 
-/* Material 3 Expressive, one look with the booth: navy surfaces, teal for what is held, Phosphor filled icons, springs. */
+/* The mirror's glass (tokens.css), dimmed, one look with the booth: amber fills what is held, Phosphor filled icons, springs. */
 @font-face { font-family: "Roboto Flex"; font-weight: 100 1000; src: url("./fonts/roboto-flex.woff2") format("woff2"); }
 .icon { display: inline-block; width: 1.4em; height: 1.4em; flex: none; background: currentColor;
   -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
-#modes button, #start, #result :is(a, button) { transition: border-radius .35s cubic-bezier(.42, 1.67, .21, .9), scale .35s cubic-bezier(.42, 1.67, .21, .9); }
-#modes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em;
-  background: linear-gradient(to top, #1f6f78 calc(var(--held, 0) * 100%), #0000 0) #0f1c33; color: #fff; }
-#modes button .icon { color: #5eead4; width: 1.8em; height: 1.8em; }
+#modes button, #start, #result :is(a, button) { border: var(--g-edge-width) solid var(--g-edge); border-radius: var(--g-radius); color: var(--g-text); cursor: pointer;
+  background: var(--g-fill);
+  backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); box-shadow: var(--g-sheen);
+  transition: border-radius .35s var(--g-spring); }
+#modes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; }
+#modes button .icon { width: 1.8em; height: 1.8em; }
 #modes #timer { flex-direction: row; gap: .4em; }
 #modes #timer .icon { width: 1.3em; height: 1.3em; }
-#modes button[style*="--held"] { border-radius: 64px; outline: 1vmin solid #5eead4; scale: 1.04; }
+/* The cursor's fill lies on the button, under its words. */
+#modes button, #result :is(a, button) { isolation: isolate; }
+/* The package's own thin ring is not shown: the page draws the picked cursor where it is. */
+body:not([data-plain-ring]) > posepointer-cursor, html:has(body:not([data-plain-ring])) > posepointer-cursor { opacity: 0 !important; }
 #start, #result :is(a, button) { display: flex; align-items: center; justify-content: center; gap: .4em; }
+#start { background-color: var(--g-lit-fill); color: var(--g-on-lit); border-color: var(--g-lit); }
 :is(#modes button, #start, #result a, #result button):active { border-radius: 16px; }
 #modes #timer span { white-space: nowrap; }
-#modes #timer { font-size: min(4.4vw, 2.6vh); width: auto; min-width: min(27vw, 26vh); padding: 0 14px; }
+#modes #timer { font-size: max(14px, min(4.4vw, 2.6vh)); width: auto; min-width: min(27vw, 26vh); padding: 0 14px; }

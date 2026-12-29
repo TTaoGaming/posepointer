@@ -252,6 +252,8 @@
   // plug/src/sources/fast-worker.ts
   var scope = self;
   var times = [];
+  var KEEP = 90;
+  var LONGEST_MS = 2e3;
   var part = null;
   var eye = null;
   var grey = new Uint8Array(0);
@@ -267,7 +269,7 @@
     if (!part) {
       eye = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
       grey = new Uint8Array(width * height);
-      part = createFastPart(opencvFlow(scope.cv, width, height), width, height, {}, { budgetMs: 0 });
+      part = createFastPart(opencvFlow(scope.cv, width, height), width, height, {}, { budgetMs: 0, keep: KEEP, longestMs: LONGEST_MS });
     }
     if (!eye) throw new Error("no canvas here");
     eye.drawImage(bitmap, 0, 0);
@@ -275,7 +277,7 @@
     const rgba = eye.getImageData(0, 0, width, height).data;
     for (let i = 0; i < grey.length; i++) grey[i] = rgba[i * 4] * 77 + rgba[i * 4 + 1] * 150 + rgba[i * 4 + 2] * 29 >> 8;
     times.push(t);
-    if (times.length > 30) times.shift();
+    if (times.length > KEEP) times.shift();
     const frame = part.picture(t, grey.slice());
     scope.postMessage({ seen: true, t, hands: frame?.hands.map((h) => h.points) ?? [], broken: part.off() });
   }

@@ -1,6 +1,6 @@
 {
   "name": "posepointer",
-  "version": "0.1.0-sample.0177295",
+  "version": "0.1.0-sample.8fb834e",
   "private": true,
   "type": "module",
   "main": "./index.js",
@@ -17,7 +17,7 @@
     "./posepointer.js"
   ],
   "posepointer": {
-    "core": "01772956f2f6d293691971fdccdb32d0eb66c227",
+    "core": "8fb834ea1a73bfb55aaf7ef1622d59cbfb2238ca",
     "hostSha256": "5af48a56fe3c944c0a9886cd4868c54686d1fa406c2246a59bc4b08a4977f7b6",
     "asShipped": true
   }

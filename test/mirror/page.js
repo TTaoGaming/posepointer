@@ -4,11 +4,35 @@
 import { posePointer, camera } from './posepointer/index.js';
 import { createPointsNow } from './points-now.js';
 import arMirror from './ar-mirror/mode.js';
+import { createCursors, cursorSize, loadPack } from './cursors.js';
 
 const HOLD_MS = 800, SHOWN_MS = 30000, KEEP_MS = 400, GONE_MS = 1200, COUNTS = [3, 5, 10], PLAY_MS = 5000, SHOTS = 3, CLIP_MS = 2500, STALL_MS = 1000;
 const asked = new URLSearchParams(location.search), here = (path) => new URL(path, import.meta.url).href;
 const $ = (id) => document.getElementById(id);
 const say = (words) => { $('say').textContent = words; };
+// What a tester's phone did, for them to copy. Nothing here is sent anywhere.
+const trail = [], began = performance.now();
+const note = (words) => { if (words) trail.push(`${((performance.now() - began) / 1000).toFixed(1)} s ${words}`); if (trail.length > 8) trail.shift(); };
+addEventListener('error', (e) => note(`error: ${e.message}`));
+addEventListener('unhandledrejection', (e) => note(`error: ${e.reason?.message ?? e.reason}`));
+let seen = { at: began, readings: 0 };
+function facts() {
+  const d = document.documentElement.dataset, now = performance.now(), readings = Number(d.handReadings ?? 0);
+  const rate = (readings - seen.readings) * 1000 / Math.max(1, now - seen.at);
+  seen = { at: now, readings };
+  return [
+    navigator.userAgent,
+    `screen ${innerWidth}x${innerHeight}, ${navigator.hardwareConcurrency ?? '?'} processor cores`,
+    `camera ${video ? `${video.videoWidth}x${video.videoHeight}` : 'not started'}`,
+    `hand tracker on ${d.handDelegate ?? 'not started'}, ${d.handReadMs ?? '?'} ms a reading, ${rate.toFixed(1)} readings a second, ${readings} in all`,
+    ...trail,
+  ].join('\n');
+}
+$('happened').addEventListener('toggle', () => { if ($('happened').open) $('facts').textContent = facts(); });
+setInterval(() => { if ($('happened').open) $('facts').textContent = facts(); }, 2000);
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('facts').textContent); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Press and hold the words to copy'; }
+});
 // Seconds counted down before a photo: 5 unless the guest chose another, which the phone remembers.
 const kept = () => { try { return Number(localStorage.getItem('mirror-count')); } catch { return 0; } };
 let seconds = COUNTS.includes(kept()) ? kept() : 5;
@@ -20,6 +44,7 @@ if (open) navigator.mediaDevices.getUserMedia = (wanted) => open({ ...wanted, vi
 
 const live = $('live'), paint = live.getContext('2d');
 const points = createPointsNow();
+let palms = [];
 let video = null, hand = null, wear = null, mode = null, state = 'front';
 let found = { faceLandmarks: [] }, faceSeen = -Infinity, handSeen = -Infinity, busy = true, ready = false, faces = null;
 let facesFailed = false, lost = false, quietUntil = 0, run = 0;
@@ -169,9 +194,9 @@ function squared(shot) {
 function strip(shots) {
   const { width: w, height: h } = shots[0], edge = Math.round(w * 0.06), foot = Math.round(w * 0.2);
   const sheet = Object.assign(document.createElement('canvas'), { width: w + 2 * edge, height: shots.length * (h + edge) + edge + foot }), to = sheet.getContext('2d');
-  to.fillStyle = '#0f1c33'; to.fillRect(0, 0, sheet.width, sheet.height);
+  to.fillStyle = '#12161d'; to.fillRect(0, 0, sheet.width, sheet.height);
   shots.forEach((shot, i) => to.drawImage(shot, edge, edge + i * (h + edge)));
-  to.fillStyle = '#5eead4'; to.textAlign = 'center'; to.textBaseline = 'middle'; to.font = `800 ${Math.round(foot * 0.34)}px system-ui, sans-serif`;
+  to.fillStyle = '#ffb02e'; to.textAlign = 'center'; to.textBaseline = 'middle'; to.font = `800 ${Math.round(foot * 0.34)}px system-ui, sans-serif`;
   to.fillText(new Date().toLocaleDateString(undefined, { dateStyle: 'medium' }), sheet.width / 2, sheet.height - foot / 2);
   return sheet;
 }
@@ -253,13 +278,20 @@ async function start() {
     const v = video && view();
     if (!v) return;
     if (frame.hands.length) handSeen = performance.now();
+    // Each palm on the screen, which shows the camera flipped: its middle, and how long it is (wrist to middle knuckle, or
+    // across the knuckles when the hand is tipped toward the camera).
+    palms = frame.hands.map((h) => {
+      const at = h.landmarks.map((p) => ({ x: (1 - (p.x * v.vw - v.x) / v.w) * innerWidth, y: (p.y * v.vh - v.y) / v.h * innerHeight }));
+      const span = (a, b) => Math.hypot(at[a].x - at[b].x, at[a].y - at[b].y), middle = (k) => [0, 5, 9, 13, 17].reduce((s, i) => s + at[i][k] / 5, 0);
+      return { x: middle('x'), y: middle('y'), size: Math.max(span(0, 9), span(5, 17) * 1.2) };
+    });
     // Into the picture that is shown.
     points.see('hands', frame.hands.map((h) => h.landmarks.map((p) => ({ x: (p.x * v.vw - v.x) / v.w, y: (p.y * v.vh - v.y) / v.h, z: (p.z ?? 0) * v.vw / v.w }))), frame.capturedMs ?? frame.timestampMs);
   });
   let failed = '';
   // The fast tracker is a helper: when it can't follow, the ring goes on without it and the guest has nothing to do about that.
-  hand.on('trouble', (words) => { console.warn('[mirror]', words); if (!words.startsWith('Fast tracker')) { failed = words; say(words); } });
-  try { await hand.start(); } catch (error) { failed = error.message; }
+  hand.on('trouble', (words) => { console.warn('[mirror]', words); note(words); if (!words.startsWith('Fast tracker')) { failed = words; say(words); } });
+  try { await hand.start(); } catch (error) { failed = error.message; note(`start failed: ${error.message}`); }
   if (!video) {
     await hand.stop().catch(() => {});
     $('start').disabled = false;
@@ -289,7 +321,32 @@ requestAnimationFrame(draw);
 // A held button fills. The package draws the hold on the ring at the hand; this copies that --held to the button under it.
 // Nothing is pressed or decided here.
 let lit = new Set();
+// The cursor Tao picked, drawn from its own pack. The package's ring says where each hand is and how far its hold has got.
+let cursor = null, pack = null;
+loadPack(here('cursors/melt')).then((made) => { pack = made; cursor = createCursors(made, document); }, (error) => { note(`cursor did not load: ${error.message}`); document.body.dataset.plainRing = ''; });
+const sized = new WeakMap();
+let ids = 0;
+function drawCursor() {
+  if (!cursor) return;
+  const hands = [];
+  for (const host of document.querySelectorAll('posepointer-cursor')) for (const ring of host.shadowRoot?.querySelectorAll('div') ?? []) {
+    const box = ring.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    let kept = sized.get(ring);
+    if (!kept) sized.set(ring, kept = { id: ++ids, palm: 0 });
+    // The palm this ring is on, for the size; the last one seen holds through a missed reading.
+    const near = palms.reduce((best, p) => (!best || Math.hypot(p.x - x, p.y - y) < Math.hypot(best.x - x, best.y - y) ? p : best), null);
+    if (near && Math.hypot(near.x - x, near.y - y) < innerWidth / 3) kept.palm = near.size;
+    const el = document.elementFromPoint(x, y)?.closest('button, #save'), r = el?.getBoundingClientRect();
+    hands.push({
+      id: kept.id, hand: hands.length % 2, x, y, size: cursorSize(kept.palm, innerHeight, pack.size),
+      held: Number(ring.style.getPropertyValue('--held')) || 0, pressed: ring.dataset.touching === 'yes',
+      target: el ? { el, x: r.x, y: r.y, w: r.width, h: r.height, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 } : null,
+    });
+  }
+  cursor.draw(hands, performance.now());
+}
 (function light() {
+  drawCursor();
   const now = new Map();
   for (const host of document.querySelectorAll('posepointer-cursor')) for (const ring of host.shadowRoot?.querySelectorAll('[style*="--held"]') ?? []) {
     const part = Number(ring.style.getPropertyValue('--held')), box = ring.getBoundingClientRect();

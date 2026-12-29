@@ -1,0 +1,9 @@
+{
+  "name": "Melts into the button",
+  "behaviour": "iPad pointer: the circle becomes the button's highlight and the button fills",
+  "size": { "ofPalm": 1.25, "minOfHeight": 0.11, "maxOfHeight": 0.24 },
+  "colours": { "light": "#ffffff", "dark": "#06090e", "lit": "255,176,46", "hands": ["#3aa0ff", "#ff5d5d"] },
+  "rimPx": 7,
+  "edgePx": 5,
+  "timingsMs": { "appear": 110, "vanish": 90, "onButton": 80, "cancel": 55, "pop": 200 }
+}
