@@ -54,7 +54,7 @@ const geometry={circle:['M50 13a37 37 0 1 0 0 74a37 37 0 1 0 0-74Z','No corners.
 const keys=Object.keys(geometry);
 const rounds=[['circle',0,1],['triangle',18,1],['square',23,1],['triangle',-38,.74],['circle',0,.62],['square',45,.76]];
 let level=0,errors=0, owner=null, candidate=null, latched=null, x=0,y=0,ax=0,ay=0,credit=0,ready=false,last=0,resume=null;
-const DWELL=520,GAP=90,ANCHOR=11,MAX_CREDIT=32;
+const DWELL=520,GAP=90,ANCHOR=11,MAX_CREDIT=32,REGULAR_FRAME=40;
 function say(s){$('message').textContent=s;}
 function render(){
  const complete=level===rounds.length, item=rounds[level];
@@ -86,7 +86,7 @@ function frame(){
    if(!b||b.disabled||latched===b)reset();
    else if(candidate!==b||Math.hypot(x-ax,y-ay)>ANCHOR){
     reset();candidate=b;ax=x;ay=y;b.setAttribute('data-holding','');
-   }else if(ready&&dt<=MAX_CREDIT){
+   }else if(ready&&dt<=REGULAR_FRAME){
     latched=b;reset();activate(b);
    }else{
     credit=Math.min(DWELL,credit+Math.min(dt,MAX_CREDIT));
