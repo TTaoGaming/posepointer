@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Stampboard · a pocket planning board</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101921;color:#f3fbf8}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:38rem;margin:auto;padding:clamp(8px,2.5vw,22px)}
+h1{margin:.05em 0;font-size:clamp(1.55rem,5vw,2.5rem)}
+p{margin:.4rem 0;line-height:1.35}
+.eyebrow{font-size:.78rem;font-weight:800;letter-spacing:.11em;color:#93e7ce}
+#surface{touch-action:none;user-select:none;position:relative}
+.row{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#board{display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr));margin:.5rem 0}
+button{position:relative;isolation:isolate;overflow:hidden;color:inherit;border:1px solid #6b8392;border-radius:10px;background:#263947;font:600 1rem system-ui;min-height:48px;min-width:0;padding:3px;overflow-wrap:anywhere}
+button:disabled{opacity:.66}
+button::before{position:absolute;inset:auto 0 0;height:5px;content:"";background:#ffc96a;transform-origin:left;transform:scaleX(var(--fill,0))}
+button:focus-visible{outline:3px solid white;outline-offset:1px}
+button[aria-pressed=true]{border:2px solid #95f3d7;box-shadow:inset 0 0 0 1px #95f3d7}
+button[data-holding]{outline:2px solid #ffc96a;outline-offset:1px}
+.cell{min-height:clamp(43px,8svh,69px);font-size:1.15rem}
+.cell[data-kind=plan]{background:#15634f}
+.cell[data-kind=done]{background:#254f80}
+.cell[data-kind=flag]{background:#7b4321}
+.cell[data-kind=empty]{color:#a9bcca}
+#status{min-height:2.7em;margin:.45em 0 .1em;color:#f4fbff}
+#pointer{position:fixed;width:17px;height:17px;border:2px solid white;background:#1118;border-radius:50%;pointer-events:none;z-index:3;transform:translate(-50%,-50%)}
+#pointer[hidden]{display:none}
+@media(max-width:350px){button{font-size:.92rem}.row,#board{gap:4px}}
+/* Short landscape: one visible surface for uninterrupted contact. */
+@media (orientation:landscape) and (min-width:480px) and (max-height:460px){
+ main{max-width:48rem;padding:3px 12px}
+ h1{font-size:1.5rem}
+ .eyebrow{margin-top:0}
+ #guide{margin:2px 0 4px}
+ #surface{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);grid-template-rows:1fr 1fr auto;gap:6px 10px}
+ .row{gap:4px}
+ .row button{font-size:.88rem}
+ #board{grid-column:2;grid-row:1 / 3;margin:0;gap:4px;align-content:start}
+ .cell{min-height:44px}
+ #status{grid-column:1 / -1;grid-row:3;margin:0;min-height:2.1em}
+}
+</style>
+<main>
+<p class="eyebrow">POCKET PLANNING BOARD</p>
+<h1>Stampboard</h1>
+<p id="guide">Keep one finger down. Glide to a tool or square, then pause until the gold bar fills. Move away to rearm. Same stamp removes a mark.</p>
+<section id="surface" aria-label="Touch and dwell board" aria-describedby="guide">
+ <div class="row" role="group" aria-label="Stamp tools">
+  <button type="button" id="plan" aria-pressed="true">◇ Plan</button>
+  <button type="button" id="done" aria-pressed="false">✓ Done</button>
+  <button type="button" id="flag" aria-pressed="false">! Flag</button>
+ </div>
+ <div id="board" role="group" aria-label="Five columns and three rows"></div>
+ <div class="row" role="group" aria-label="Edit tools">
+  <button type="button" id="undo" disabled>Undo</button>
+  <button type="button" id="clear" disabled>Clear…</button>
+  <button type="button" id="confirm" disabled>Confirm clear</button>
+ </div>
+ <p id="status" role="status">Plan selected. The board starts empty.</p>
+ <div id="pointer" hidden aria-hidden="true"></div>
+</section>
+<details><summary>Keyboard and assistive input</summary><p>Use Tab to reach a control and Enter or Space to select it. Clear requires a separate confirmation. Escape cancels any pending clear; lifting your finger also cancels it.</p></details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), surface=$('surface'), board=$('board'), pointer=$('pointer');
+const symbols={empty:'·',plan:'◇',done:'✓',flag:'!'};
+const cells=Array(15).fill('empty'), buttons=[];
+let mode='plan', previous=null, armedUntil=0, armedBy=null;
+let owner=null,candidate=null,latched=null,x=0,y=0,ax=0,ay=0,since=0,lastFrame=0;
+const DWELL=480,LONG=1100,ARM=5500,DRIFT=11,MAX_FRAME_GAP=230;
+for(let i=0;i<cells.length;i++){const b=document.createElement('button');b.type='button';b.id='cell'+i;b.className='cell';b.dataset.index=i;board.append(b);buttons.push(b);}
+function say(s){$('status').textContent=s;}
+function render(){
+ for(let i=0;i<cells.length;i++){const cell=cells[i], b=buttons[i];b.textContent=symbols[cell];b.dataset.kind=cell;b.setAttribute('aria-label','Row '+(1+Math.floor(i/5))+', column '+(1+i%5)+': '+cell);}
+ for(const key of ['plan','done','flag']) $(key).setAttribute('aria-pressed',key===mode?'true':'false');
+ $('undo').disabled=!previous;
+ const empty=cells.every(v=>v==='empty');$('clear').disabled=empty||!!armedUntil;
+ $('confirm').disabled=empty||!armedUntil;
+}
+function disarm(message){if(!armedUntil)return;armedUntil=0;armedBy=null;render();if(message)say(message);}
+function apply(b,now,source){
+ if(!b||b.disabled)return;
+ const id=b.id;
+ if(id==='clear'){armedUntil=now+ARM;armedBy=source;render();say('Clear armed. Move to Confirm clear and pause longer.');return;}
+ if(id==='confirm'){
+  if(!armedUntil||now>=armedUntil||source!==armedBy){disarm('Clear canceled.');return;}
+  armedUntil=0;armedBy=null;previous=cells.slice();cells.fill('empty');render();say('Board cleared. Undo restores it.');return;
+ }
+ if(armedUntil)disarm();
+ if(id==='undo'){if(!previous)return;cells.splice(0,cells.length,...previous);previous=null;render();say('Last change undone.');return;}
+ if(id in symbols&&id!=='empty'){mode=id;render();say(id[0].toUpperCase()+id.slice(1)+' selected.');return;}
+ if(b.dataset.index!==undefined){
+  const i=Number(b.dataset.index), value=cells[i]===mode?'empty':mode;
+  previous=cells.slice();cells[i]=value;render();
+  say((value==='empty'?'Removed mark':'Stamped '+value)+' at row '+(1+Math.floor(i/5))+', column '+(1+i%5)+'.');
+ }
+}
+function resetCandidate(){if(candidate){candidate.style.removeProperty('--fill');candidate.removeAttribute('data-holding');}candidate=null;}
+function end(){if(owner===null)return;owner=null;latched=null;pointer.hidden=true;resetCandidate();if(typeof armedBy==='number')disarm('Clear canceled.');}
+function locate(){const hit=document.elementFromPoint(x,y)?.closest('button');return hit&&surface.contains(hit)?hit:null;}
+function position(e){x=e.clientX;y=e.clientY;pointer.style.left=x+'px';pointer.style.top=y+'px';}
+function drive(now){
+ if(armedUntil&&now>=armedUntil)disarm('Clear timed out. Nothing was removed.');
+ if(owner!==null){
+  if(now-lastFrame>MAX_FRAME_GAP){end();requestAnimationFrame(drive);return;}
+  let b=locate();
+  if(latched&&latched!==b)latched=null;
+  if(!b||b.disabled||b===latched){resetCandidate();}
+  else{
+   if(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT){resetCandidate();candidate=b;ax=x;ay=y;since=now;b.setAttribute('data-holding','');}
+   const duration=b.id==='confirm'?LONG:DWELL;
+   const progress=Math.min(1,(now-since)/duration);
+   b.style.setProperty('--fill',String(progress));
+   if(progress===1){latched=b;resetCandidate();apply(b,now,owner);}
+  }
+ }
+ lastFrame=now;requestAnimationFrame(drive);
+}
+surface.addEventListener('pointerdown',e=>{
+ e.preventDefault();if(owner!==null||e.button!==0)return;
+ owner=e.pointerId;lastFrame=performance.now();position(e);pointer.hidden=false;
+ if(armedUntil)disarm('Clear canceled.');
+ try{surface.setPointerCapture(e.pointerId);}catch{end();}
+});
+surface.addEventListener('pointermove',e=>{if(e.pointerId!==owner)return;
+ position(e);
+ // Cancel progress at observation time, including excursions that occur between frames.
+ const b=locate();if(latched&&b!==latched)latched=null;
+ if(candidate&&(b!==candidate||Math.hypot(x-ax,y-ay)>DRIFT))resetCandidate();
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>{if(e.pointerId===owner)end();});
+window.addEventListener('blur',()=>{end();disarm();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){end();disarm();}});
+surface.addEventListener('contextmenu',e=>e.preventDefault());
+surface.addEventListener('click',e=>{if(owner!==null||e.detail!==0||e.pointerType)return;const b=e.target.closest('button');apply(b,performance.now(),'keyboard');});
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){end();disarm('Clear canceled.');return;}
+ if(owner!==null||!surface.contains(e.target)||!e.target.matches('button')||!['Enter',' '].includes(e.key))return;
+ e.preventDefault();if(!e.repeat)apply(e.target,performance.now(),'keyboard');
+});
+render();requestAnimationFrame(drive);
+</script></html>
