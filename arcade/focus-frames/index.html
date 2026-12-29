@@ -1,0 +1,185 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>Focus Frames • Dusk Ridge</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#101824;color:#fff4d9;font:15px/1.4 system-ui,sans-serif;overscroll-behavior:none;overflow:hidden}
+main{margin:auto;width:min(100%,540px);height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:16px;padding:max(18px,env(safe-area-inset-top)) 17px max(20px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px}
+.logo{width:39px;height:39px;border:2px solid #f7ba83;border-radius:13px;display:grid;place-items:center}
+.logo:before{content:"";background:#f7ba83;border-radius:50%;width:17px;height:17px;box-shadow:0 0 0 4px #101824,0 0 0 5px #f7ba83}
+small{font: bold 10px/1.5 monospace;color:#ffbd89;letter-spacing:2px}
+h1,h2,p{margin:0}h1{font:normal 29px/1.1 Georgia,serif}h2{font:normal 24px/1.2 Georgia,serif}
+section{position:relative;overflow:hidden;min-height:0;border-radius:24px;background:#304863;box-shadow:0 8px 24px #070b143d}
+canvas{position:absolute;width:100%;height:100%}
+footer{display:grid;gap:9px}p{color:#ced6df;min-height:2.8em;font-size:14px}
+#action{height:58px;display:grid;place-items:center;background:#203245;border-radius:17px;color:#aeead9;font-weight:600;text-align:center;font-size:14px}
+#action.live{background:linear-gradient(90deg,#81e0c1 var(--fill),#ffcc9c var(--fill));color:#101824}
+@media (orientation:landscape){main{width:min(100%,1050px);padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));grid-template-columns:1fr clamp(183px,33%,270px);grid-template-rows:auto 1fr;gap:12px}section{grid-area:1/1/3/2}header,footer{grid-column:2}footer{align-content:end}h1{font-size:22px}h2{font-size:21px}p{font-size:13px}small{letter-spacing:1px}.logo{display:none}}
+@media(max-height:600px) and (orientation:portrait){main{gap:8px;padding-block:8px}footer{gap:4px}#action{height:48px}}
+</style></head><body>
+<main>
+<header><div class="logo"></div><div><small>DUSK RIDGE &nbsp; / &nbsp; 01</small><h1>Focus Frames</h1></div></header>
+<section aria-label="Three abstract figures on a mountain ridge. Hold on one of their rings."><canvas></canvas></section>
+<footer aria-live="polite"><small id="tag"></small><h2></h2><p></p><div id="action"></div></footer>
+</main>
+<script>
+'use strict'
+const $=s=>document.querySelector(s), canvas=$('canvas'), c=canvas.getContext('2d'), action=$('#action')
+const figures=[[.22,.63,'Near ridge'],[.5,.39,'High pass'],[.78,.62,'Far ridge']]
+const fitTime=650,replayTime=750
+let w,h,r,owner=null,point=null,chosen=-1,goal=-1,credit=0,anchor=null,
+    previous=null,frameTime=null,gate=0,dirty=true
+const reset=()=>{goal=-1;credit=0;anchor=null;dirty=true}
+function stall(){reset();gate=owner===null?0:1}
+let bounds=null, geometryCutoff=-Infinity
+function measure(){
+ const b=canvas.getBoundingClientRect(),a=action.getBoundingClientRect(),v=window.visualViewport
+ return [b.left,b.top,b.width,b.height,a.left,a.top,a.width,a.height,
+         document.documentElement.clientWidth,document.documentElement.clientHeight,v?.offsetLeft,v?.offsetTop,v?.width,v?.height,v?.scale]
+}
+function refresh(){
+ const current=measure()
+ if(current.some((v,i)=>v!==bounds[i])){resize();return true}
+ return false
+}
+function resize(){
+ bounds=measure()
+ if(owner!==null){geometryCutoff=blockedAt=performance.now();primed=false;lastAnchor=null}
+ const b=canvas.getBoundingClientRect()
+ w=b.width;h=b.height;r=Math.min(36,w*.11,h*.123)
+ const d=Math.min(devicePixelRatio,3)
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);c.setTransform(d,0,0,d,0,0)
+ stall()
+}
+function hit(p){
+ if(chosen>=0){
+  const b=action.getBoundingClientRect()
+  return p.x>=b.left&&p.x<=b.right&&p.y>=b.top&&p.y<=b.bottom?3:-1
+ }
+ const b=canvas.getBoundingClientRect()
+ return figures.findIndex(([x,y])=>Math.hypot(p.x-b.left-x*w,p.y-b.top-y*h)<=r)
+}
+function sample(e){
+ if(refresh()){point={x:e.clientX,y:e.clientY};return}
+ if(e.timeStamp<=geometryCutoff)return
+ const p={x:e.clientX,y:e.clientY},moved=point&&(point.x!==p.x||point.y!==p.y)
+ point=p;dirty=true
+ const t=hit(p)
+ if(gate){
+  if(e.type!=='pointermove'||!moved||e.timeStamp<blockedAt)return
+  if(gate===1&&t<0)gate=2
+  else if(gate===2&&t>=0)gate=0
+  if(gate)return
+ }
+ if(t!==goal||!anchor||Math.hypot(p.x-anchor.x,p.y-anchor.y)>10){
+  reset();goal=t;anchor=p
+ }
+}
+let blockedAt=0
+addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'||owner!==null)return
+ refresh();geometryCutoff=-Infinity;owner=e.pointerId;gate=0;previous=null;frameTime=null;reset();sample(e)
+})
+addEventListener('pointermove',e=>{if(e.pointerId===owner)sample(e)})
+function retire(){owner=null;point=null;gate=0;reset()}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])addEventListener(name,e=>{if(e.pointerId===owner)retire()})
+addEventListener('blur',retire)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)retire()})
+addEventListener('resize',resize)
+window.visualViewport?.addEventListener('resize',refresh)
+function set(sel,t){const el=$(sel);if(el.textContent!==t)el.textContent=t}
+function display(){
+ const locked=chosen>=0
+ set('#tag',locked?'FRAME 0'+(chosen+1)+'  /  HELD':'COMPOSITION  /  3 SUBJECTS')
+ set('h2',locked?figures[chosen][2]:goal>=0?'Steady…':'Choose a silhouette')
+ set('p',gate===1?'Move outside all active targets, then back in.':gate===2?'Move back into a target to restart the hold.':locked?'Your frame stays here. Keep your finger down and move to Replay.':'Keep one finger down. Move to a ring and hold still to fit the guide.')
+ set('#action',locked?'↻   Hold here to replay':'◎   Hold a ring for 0.65 s')
+ action.classList.toggle('live',locked)
+ action.style.setProperty('--fill',(goal===3?100*credit/replayTime:0)+'%')
+ draw()
+}
+let primed=false,lastAnchor=null
+function loop(ts){
+ refresh()
+ const now=performance.now(),dt=previous===null?0:now-previous,gap=frameTime===null?0:ts-frameTime
+ if(owner!==null&&(dt>90||gap>90||now-ts>90)){blockedAt=now;stall()}
+ else if(owner!==null&&!gate&&goal>=0){
+  if(lastAnchor!==anchor){primed=false;lastAnchor=anchor}
+  else if(dt>0&&gap>0){
+   if(primed){if(dt<=32&&gap<=32){chosen=goal===3?-1:goal;reset()}}
+   else{credit+=Math.min(dt,gap,32);primed=credit>=(goal===3?replayTime:fitTime);dirty=true}
+  }
+ }
+ previous=now;frameTime=ts
+ if(dirty){display();dirty=false}
+ requestAnimationFrame(loop)
+}
+function circle(x,y,r,fill){
+ c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill()
+}
+function poly(color,pts){
+ c.fillStyle=color;c.beginPath()
+ pts.forEach(([x,y])=>c.lineTo(x,y));c.closePath();c.fill()
+}
+function ridge(color,pts){
+ poly(color,[[0,h],...pts.map(([x,y])=>[x*w,y*h]),[w,h]])
+}
+function line(color,width,pts){
+ c.beginPath();pts.forEach(([x,y])=>c.lineTo(x,y));c.strokeStyle=color;c.lineWidth=width;c.stroke()
+}
+function draw(){
+ const sky=c.createLinearGradient(0,0,0,h)
+ sky.addColorStop(0,'#464d86');sky.addColorStop(.32,'#ec897b');sky.addColorStop(.6,'#ffd28e');sky.addColorStop(1,'#f98e69')
+ c.fillStyle=sky;c.fillRect(0,0,w,h)
+ for(let i=1;i<=32;i++)circle((i*83.7)%w,(i*53.2)%(.24*h),i%5?.75:1.4,'#fff5ccbc')
+ circle(.5*w,.305*h,r*1.82,'#ffe6a6')
+ for(let i=0;i<5;i++){
+  const x=.13*w+i*12,y=.27*h-Math.sin(i*.7)*10
+  line('#513e5b',1.6,[[x-5,y-2],[x,y+1],[x+5,y-3]])
+ }
+ ridge('#b86c74',[[0,.43],[.14,.31],[.27,.44],[.33,.39],[.7,.49],[.86,.28],[1,.38]])
+ ridge('#845773',[[0,.39],[.1,.46],[.23,.37],[.35,.52],[.65,.52],[.79,.41],[.87,.46],[1,.32]])
+ ridge('#52486a',[[0,.55],[.19,.62],[.37,.48],[.5,.421],[.64,.48],[.9,.61],[1,.53]])
+ ridge('#263b54',[[0,.49],[.17,.67],[.32,.69],[.5,.79],[.68,.68],[.84,.66],[1,.48]])
+ ridge('#142739',[[0,.74],[.17,.7],[.32,.76],[.48,.89],[.62,.84],[.89,.72],[1,.78]])
+ for(let i=0;i<28;i++){
+  let x=i*w/27,y=h*(.9-.18*Math.abs(i-14)/14),s=r*(.45+.65*Math.sin(i*43)**2)
+  poly('#102335',[[x-s*.27,y+s*.4],[x,y-s],[x+s*.27,y+s*.4]])
+ }
+ figures.forEach(([x,y],i)=>{
+  c.save();c.translate(x*w,y*h);c.scale(r,r)
+  const ink='#111e33', scarf=['#ffa76e','#84ebcf','#f5e295'][i]
+  poly(ink,[[-1.4,.96],[-.79,.65],[-.35,.49],[.8,.5],[1.31,.95],[.75,1.26],[-.36,1.14]])
+  poly(ink,[[-.48,.56],[-.23,-.26],[.21,-.27],[.48,.56]])
+  circle(0,-.53,.29,ink)
+  poly(scarf,[[-.23,-.3],[.22,-.32],[.24,-.19],[-.22,-.16],[-.69,-.06],[-.53,-.21],[-.8,-.25]])
+  c.restore()
+ })
+ let b=canvas.getBoundingClientRect(),idx=chosen>=0?chosen:goal
+ let x=chosen>=0?figures[chosen][0]*w:point?point.x-b.left:w*.5
+ let y=chosen>=0?figures[chosen][1]*h:point?point.y-b.top:h*.39
+ const a=w*.177,d=Math.min(h*.26,2.35*r)
+ x=Math.max(a+6,Math.min(w-a-6,x));y=Math.max(d+6,Math.min(h-d-6,y))
+ c.fillStyle=chosen>=0?'#060d1cba':'#070d222e'
+ c.beginPath();c.rect(0,0,w,h);c.rect(x-a,y-d,a*2,d*2);c.fill('evenodd')
+ for(let u of [-1,1])for(let v of [-1,1]){
+  const X=x+a*u,Y=y+d*v
+  line(chosen>=0?'#85ffdc':'#fff8df',3,[[X-u*17,Y],[X,Y],[X,Y-v*17]])
+ }
+ for(let u of [-1,1]){
+  line('#ffffff40',1,[[x+a*u/3,y-d],[x+a*u/3,y+d]])
+  line('#ffffff40',1,[[x-a,y+d*u/3],[x+a,y+d*u/3]])
+ }
+ if(chosen<0)figures.forEach(([X,Y],i)=>{
+  c.beginPath();c.arc(X*w,Y*h,r,0,Math.PI*2);c.strokeStyle='#fff2ce';c.lineWidth=1.8;c.stroke()
+  if(i===idx){c.beginPath();c.arc(X*w,Y*h,r,-Math.PI/2,-Math.PI/2+Math.min(1,credit/fitTime)*2*Math.PI);c.strokeStyle='#68ffda';c.lineWidth=6;c.stroke()}
+ })
+ c.fillStyle='#fef0cd';c.font='bold 11px monospace'
+ c.fillText(chosen>=0?'◆  FITTED':'○  LIVE GUIDE',17,25)
+ c.textAlign='right';c.fillText('B07',w-17,25);c.textAlign='left'
+ if(point&&chosen<0)circle(point.x-b.left,point.y-b.top,4,'#fff')
+}
+resize();requestAnimationFrame(loop)
+</script></body></html>
