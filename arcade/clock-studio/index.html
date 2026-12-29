@@ -1,0 +1,115 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Clock Studio V2</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
+body{margin:0;background:#f7f1e4;color:#202e43;font:600 16px system-ui}
+main{margin:auto;width:min(100%,480px);height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:18px}
+header{display:flex;align-items:center;justify-content:space-between;font-size:20px}
+small{font-size:13px;letter-spacing:1px}
+section{display:grid;place-items:center;min-height:0;container-type:size}
+svg{width:min(96cqw,96cqh);filter:drop-shadow(0 6px 0 #decfaa)}
+article{text-align:center;display:grid;gap:10px}
+h1{margin:0;font-size:24px}
+output{font:bold 54px/1 monospace;letter-spacing:-3px}
+b{color:#2247a1}i{font-style:normal;color:#af371c}
+div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;font-size:18px;border:none;border-radius:16px;background:#244fa9;color:white;height:62px;position:relative;overflow:hidden;box-shadow:inset 0 -4px #0002}
+button:nth-child(n+3){background:#b43e22}
+#check{background:#164d44;width:100%}
+button::after{content:"";position:absolute;left:0;bottom:0;height:8px;background:#ffda61;width:var(--p,0%)}
+button.active{outline:3px solid #161b2e;outline-offset:2px}
+p{font:600 14px/1.3 system-ui;margin:0;min-height:37px;display:grid;align-content:center}
+@media(orientation:landscape){main{width:min(100%,920px);grid-template-columns:42% 1fr;grid-template-rows:auto 1fr;padding:10px;gap:6px 14px}article{grid-area:1/2/3/3;align-content:center;gap:7px}header{font-size:16px}button{height:50px;font-size:16px}h1{font-size:20px}output{font-size:38px}div{gap:8px}}
+</style>
+<main><header>Clock Studio V2 <small id=score></small></header>
+<section><svg viewBox="-120 -120 240 240" aria-label="Analog clock"><circle r="116" fill="#fffef8" stroke="#202e43" stroke-width="5"/>
+<g id=dial></g><g stroke-linecap="round"><path id=hour d="M0 7V-50" stroke="#2247a1" stroke-width="10"/><path id=minute d="M0 10V-75" stroke="#b43e22" stroke-width="6"/></g><circle r="6" fill="#202e43"/></svg></section>
+<article><h1 id=promptText></h1><output id=readout></output>
+<div><button>Hour −1</button><button>Hour +1</button><button>Minutes −5</button><button>Minutes +5</button></div>
+<button id=check>Check time</button><p id=note aria-live=polite></p></article></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), buttons=[...document.querySelectorAll('button')];
+for(let k=0;k<60;k++){
+ let a=k*Math.PI/30;
+ $('dial').innerHTML+='<path transform="rotate('+k*6+')" d="M0 -108V-'+(k%5?105:99)+'" stroke="#344557" stroke-width="'+(k%5?1:3)+'"/>'+
+ (k%5?'':'<text x="'+85*Math.sin(a)+'" y="'+(-85*Math.cos(a)+6)+'" text-anchor="middle" font-size="18" fill="#202e43">'+(k/5||12)+'</text>');
+}
+const goals=[75,690,525], labels=['Quarter past one','Half past eleven','Quarter to nine'];
+let time=0,q=0;
+function render(msg){
+ $('hour').setAttribute('transform','rotate('+time/2+')');
+ $('minute').setAttribute('transform','rotate('+time%60*6+')');
+ $('readout').innerHTML='<b>'+(Math.floor(time/60)||12)+'</b>:<i>'+String(time%60).padStart(2,'0')+'</i>';
+ $('score').textContent=q+' / 3';
+ $('promptText').textContent=labels[q]||'Three correct!';
+ $('note').textContent=msg;
+ $('check').textContent=q===3?'Play again':'Check time';
+ buttons.slice(0,4).forEach(b=>b.disabled=q===3);
+}
+const intro='Keep one finger down. Move to a button and hold still until the time or prompt changes.';
+function act(n){
+ if(q===3){q=time=0;render(intro);return}
+ if(n<4){time=(time+[660,60,715,5][n])%720;render('Blue is the short hour hand. Orange counts minutes by fives.');return}
+ if(time!==goals[q]){render(['Try 1:15. The long hand points to 3.','Try 11:30. The long hand points to 6.','Try 8:45. The short hand is nearing 9.'][q]);return}
+ q++;if(q<3)time=0;
+ render(q===3?'Well done! Move off and back to play again.':'Correct! Now set the next time.');
+}
+render(intro);
+let owner=null,target=null,last=0,credit=0,blocked=false,stall=0,exited=false,origin,anchor,ready=false,confirmations=0;
+function clear(){
+ if(target){target.classList.remove('active');target.style.removeProperty('--p')}
+ target=null;credit=0;ready=false;confirmations=0
+}
+function lock(now){
+ stall=now;exited=false;origin=target||origin;blocked=true;clear();last=now;
+ $('note').textContent='Move off the button, then back to continue.'
+}
+function move(e){
+ if(e.pointerId!==owner)return;
+ const now=performance.now();
+ if(target&&now-last>40){lock(now);return}
+ const b=document.elementFromPoint(e.clientX,e.clientY);
+ if(blocked){
+   if(stall){
+     if(e.timeStamp<=stall)return;
+     if(!exited){if(b!==origin){exited=true;stall=e.timeStamp}return}
+     if(origin&&b!==origin)return;
+     stall=0;
+   }else if(b===origin)return;
+   blocked=false;origin=null;
+ }
+ if(target===b && Math.hypot(e.clientX-anchor[0],e.clientY-anchor[1])<=10)return;
+ clear();
+ if(buttons.includes(b)&&!b.disabled){
+   target=b;anchor=[e.clientX,e.clientY];last=now;b.classList.add('active')
+ }
+}
+addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'||owner!==null)return;
+ owner=e.pointerId;last=performance.now();document.body.setPointerCapture(owner);move(e)
+});
+addEventListener('pointermove',move);
+function retire(e){
+ if(e&&e.pointerId!==owner)return;
+ clear();stall=0;blocked=false;owner=origin=null
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])addEventListener(type,retire);
+addEventListener('blur',()=>retire());
+document.addEventListener('visibilitychange',()=>retire());
+function frame(){
+ const now=performance.now(),dt=now-last;last=now;
+ if(target){
+   if(dt>40)lock(now);
+   else if(ready){
+     if(dt>0 && ++confirmations>=2){
+     let n=buttons.indexOf(target);origin=target;blocked=true;clear();act(n)
+     }
+   }else{
+     credit+=Math.min(32,dt);ready=credit>=480;
+     target.style.setProperty('--p',Math.min(96,credit/5)+'%')
+   }
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
