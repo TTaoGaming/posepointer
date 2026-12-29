@@ -1,0 +1,230 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#161d2b"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Big Timer &amp; Turn Board</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#161d2b;color:#fdf3db}
+body{margin:0}
+#stage{height:100dvh;min-height:285px;overflow:hidden;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(5px,1.6vh,15px);padding:clamp(10px,3vw,28px);touch-action:none;user-select:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.eyebrow,.badge,.state,legend{font-size:.65rem;letter-spacing:.15em;font-weight:800;text-transform:uppercase}
+.eyebrow,.state,legend{color:#aabed1} h1{font-size:clamp(1.2rem,4vw,2.6rem);line-height:1.1;margin:.17em 0 0}
+.badge{border:1px solid #839baf;border-radius:99px;padding:6px 8px;text-align:center;color:#dbeaf0;white-space:nowrap}
+#board{display:grid;align-content:center;justify-items:center;position:relative;min-height:0;gap:8px;padding:8px 10px;border-radius:18px;background-color:#222c42;background-image:radial-gradient(#465871 1px,transparent 1px);background-size:14px 14px;border:1px solid #617693;--accent:#d9f09a;--back:#35413b}
+#board[data-team="B"]{--accent:#b4dbff;--back:#314259}
+#team{background:var(--back);font-weight:800;letter-spacing:.075em;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:4px 12px;font-size:clamp(.72rem,2vw,.95rem)}
+#clock{font-size:clamp(3.1rem,18vw,15rem);line-height:.92;font-variant-numeric:tabular-nums;letter-spacing:-.085em;padding-right:.085em;font-weight:900;color:var(--accent);font-feature-settings:"tnum";white-space:nowrap}
+#meter{width:min(76%,440px);height:7px;background:#10182a;border:1px solid #5c7089;border-radius:20px;overflow:hidden}
+#meter span{display:block;height:100%;background:var(--accent);width:var(--remain,100%);transition:none}
+.state{letter-spacing:.10em}.panel{display:grid;gap:8px}
+.legend{font-size:.68rem;color:#d3dfed;margin:0}.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.resetrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tile{min-height:49px;position:relative;display:grid;text-align:center;place-content:center;padding:4px 5px;border:1px solid #7c92a9;background:#293950;border-radius:11px;overflow:hidden;font:750 clamp(.72rem,2.2vw,.95rem)/1.15 system-ui,sans-serif;color:#fdf3db}
+.tile::after{content:"";position:absolute;pointer-events:none;bottom:0;left:0;width:var(--fill,0%);height:4px;background:#e7fca5}
+.tile[data-key="toggle"]{background:#e2f2ac;color:#202b23;border-color:#d9f09a}.tile[data-key="toggle"]::after{background:#29384e}
+.tile[data-key="confirm"]{border-color:#e8ab94;color:#ffdcc8;background:#503930}.tile[data-key="confirm"]::after{background:#ffdcc8}
+.tile[data-on="true"]{border:2px solid #d9f09a}
+.tile[aria-disabled="true"]{opacity:.5}
+#hint{font-size:.72rem;line-height:1.25;margin:0;color:#d3dfed;min-height:1.25em}
+#cursor{pointer-events:none;position:absolute;z-index:3;left:var(--x);top:var(--y);width:26px;height:26px;border:2px solid #142038;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #f2f9d1,0 1px 6px 3px #0e162b;background:radial-gradient(circle,#fff9d5 0 24%,transparent 30%)}
+#cursor[hidden]{display:none}
+@media(orientation:landscape) and (max-height:480px){#stage{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:9px;gap:8px}header{grid-column:1/-1}.panel{gap:6px;align-content:center}.tile{min-height:47px}#clock{font-size:clamp(3rem,14vw,7rem)}#board{padding:4px}.state{text-align:center}}
+</style></head><body>
+<main id="stage" aria-labelledby="title">
+<header><div><div class="eyebrow">Room Tools / 01</div><h1 id="title">Big Timer &amp; Turn Board</h1></div><span class="badge">Silent mode</span></header>
+<section id="board" data-team="A" aria-label="Current turn">
+<div id="team">Side A · Turn 1</div><div id="clock" role="timer" aria-live="off">01:00</div><div id="meter" aria-hidden="true"><span></span></div><div id="state" class="state" role="status">Ready</div>
+</section>
+<section class="panel" aria-label="Dwell controls">
+<p class="legend">Turn length</p>
+<div class="row"><div class="tile" data-key="30">0:30</div><div class="tile" data-key="60">1:00</div><div class="tile" data-key="120">2:00</div></div>
+<div class="row"><div class="tile" data-key="toggle">Start</div><div class="tile" data-key="next">Next turn</div><div class="tile" data-key="reset">Reset…</div></div>
+<div class="row resetrow"><div class="tile" data-key="back">Keep turn</div><div class="tile" data-key="confirm">Confirm reset</div></div>
+<p id="hint">Keep one finger down. Move to a control and hold still.</p>
+</section>
+<div id="cursor" hidden aria-hidden="true"></div>
+</main><script>
+"use strict";
+(() => {
+  const stage=document.getElementById("stage"), board=document.getElementById("board"), team=document.getElementById("team"), clock=document.getElementById("clock"), state=document.getElementById("state"), cursor=document.getElementById("cursor"), hint=document.getElementById("hint");
+  const tiles=[...document.querySelectorAll(".tile")], byKey=new Map(tiles.map(el=>[el.dataset.key,el]));
+  const DWELL=680, STALL=40, MAX_DELTA=32, CONFIRM_FRAMES=2, EVENT_MAX_AGE=72, SLOP=16;
+  let active=null,lastRafCallback=null,layoutReady=false;
+  let length=60,remaining=60000,deadline=null,turn=1,status="Ready",resetPending=false,renderedClock="",renderedMeter="";
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function updateClock(t){
+    if(deadline!==null){
+      remaining=Math.max(0,deadline-t);
+      if(remaining===0){deadline=null;status="Time's up";
+        // The Start/Pause control changes meaning on expiry. Do not commit a hold already on it.
+        if(active?.zone==="toggle"){active.latched=true;active.credit=0;active.ready=false;active.confirmFrames=0;}
+      }
+    }
+  }
+  function actionable(key){
+    if(key==="back"||key==="confirm")return resetPending;
+    if(resetPending)return false;
+    if(key==="toggle")return remaining>0;
+    if(!isNaN(Number(key)))return status==="Ready";
+    return true;
+  }
+  function apply(key){
+    const t=performance.now();
+    if(!actionable(key))return;
+    if(key==="reset"){resetPending=true;return;}
+    if(key==="back"){resetPending=false;return;}
+    if(key==="confirm"||key==="next"){
+      turn=key==="next"?turn+1:1;
+      resetPending=false;
+      deadline=null;remaining=length*1000;status="Ready";
+      return;
+    }
+    if(key==="toggle"){
+      if(deadline!==null){remaining=Math.max(0,deadline-t);deadline=null;status=remaining?"Paused":"Time's up";}
+      else{deadline=t+remaining;status="Running";}
+      return;
+    }
+    length=Number(key);remaining=length*1000;
+  }
+  function put(el,s){if(el.textContent!==s)el.textContent=s;}
+  function render(){
+    const side=turn%2?"A":"B";if(board.dataset.team!==side)board.dataset.team=side;
+    put(team,"Side "+side+" · Turn "+turn);put(state,status);
+    const sec=Math.ceil(remaining/1000), m=String(Math.floor(sec/60)).padStart(2,"0"), s=String(sec%60).padStart(2,"0");
+    const key=m+":"+s;
+    if(renderedClock!==key){renderedClock=key;put(clock,key);}
+    const meter=(100*remaining/(length*1000)).toFixed(2)+"%";
+    if(renderedMeter!==meter){renderedMeter=meter;board.style.setProperty("--remain",meter);}
+    put(byKey.get("toggle"),status==="Running"?"Pause":status==="Paused"?"Resume":status==="Time's up"?"Finished":"Start");
+    put(hint,active?.blocked?"Move onto the scoreboard to rearm.":resetPending?"Reset returns to Side A. Hold Confirm reset or Keep turn.":"Keep one finger down. Move to a control and hold still.");
+    const pct=active&&!active.blocked?Math.min(100,Math.round(100*active.credit/DWELL)):0;
+    for(const el of tiles){
+      const k=el.dataset.key,available=actionable(k);
+      el.style.setProperty("--fill",available&&active?.zone===k?pct+"%":"0%");
+      el.dataset.on=String(k===String(length));
+      el.setAttribute("aria-disabled",String(!available));
+    }
+    cursor.hidden=!active||!active.inside;
+    if(active?.inside){cursor.style.setProperty("--x",100*active.x+"%");cursor.style.setProperty("--y",100*active.y+"%");}
+  }
+  function eventTime(e){
+    const t=e.timeStamp;
+    return t>1e12?t-performance.timeOrigin:t;
+  }
+  function coordinates(e){
+    const r=stage.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+    const inside=x>=0&&y>=0&&x<=r.width&&y<=r.height;
+    let zone=null;
+    if(inside)for(const tile of tiles){
+      const b=tile.getBoundingClientRect();
+      if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom){
+        zone=tile.dataset.key;break;
+      }
+    }
+    return {x:clamp(x/Math.max(1,r.width),0,1),y:clamp(y/Math.max(1,r.height),0,1),px:x,py:y,inside,zone};
+  }
+  function invalidate(t){
+    if(!active||active.blocked)return;
+    active.blocked=true;active.validAfter=t;active.credit=0;active.ready=false;active.confirmFrames=0;active.lastTick=null;active.zone=null;
+    render();
+  }
+  function detectGap(t){
+    if(!active)return;
+    const baseline=Math.max(lastRafCallback??-Infinity,active.startAt);
+    if(t-baseline>STALL)invalidate(t);
+  }
+  function usable(e,t){
+    const et=eventTime(e);
+    return Number.isFinite(et)&&et<=t+2&&t-et<=EVENT_MAX_AGE;
+  }
+  function start(e){
+    const t=performance.now();
+    if(active||e.pointerType!=="touch"||!usable(e,t))return;
+    const q=coordinates(e);
+    if(!q.inside)return;
+    active={...q,id:e.pointerId,ax:q.px,ay:q.py,credit:0,startAt:t,validAfter:-Infinity,latched:false,ready:false,confirmFrames:0,blocked:false,lastTick:null};
+    try{stage.setPointerCapture(e.pointerId);}catch{}
+    render();
+  }
+  function move(e){
+    if(!active||active.id!==e.pointerId||e.pointerType!=="touch")return;
+    const t=performance.now();
+    detectGap(t);
+    if(!usable(e,t))return;
+    const q=coordinates(e), moved=Math.hypot(q.px-active.px,q.py-active.py)>1;
+    if(active.blocked){
+      /* A queued move from before the stall is not fresh. The finger must really
+         move through an in-stage neutral region before another hold can count. */
+      if(eventTime(e)>active.validAfter&&moved&&q.inside&&q.zone===null){
+        Object.assign(active,q,{blocked:false,credit:0,startAt:t,ax:q.px,ay:q.py,latched:false,ready:false,confirmFrames:0,lastTick:null});
+      }else{
+        const validAfter=active.validAfter;
+        Object.assign(active,q,{zone:null,validAfter});
+      }
+      render();return;
+    }
+    const changed=q.zone!==active.zone;
+    if(changed||(!active.latched&&q.zone&&Math.hypot(q.px-active.ax,q.py-active.ay)>SLOP)){
+      Object.assign(active,{credit:0,startAt:t,ax:q.px,ay:q.py,ready:false,confirmFrames:0,lastTick:null});
+      if(changed)active.latched=false;
+    }
+    Object.assign(active,q);
+    render();
+  }
+  function end(e){
+    if(active?.id!==e.pointerId)return;
+    active=null;
+    render();
+  }
+  function clear(){active=null;lastRafCallback=null;render();}
+  function resized(){
+    if(layoutReady)invalidate(performance.now());
+    layoutReady=true;
+  }
+  function frame(){
+    // The browser's RAF argument is the animation sample time, not when this
+    // callback actually ran. Use consecutive callback-local clock samples for
+    // both lateness and credit; handlers never advance this baseline.
+    const t=performance.now();
+    detectGap(t);
+    lastRafCallback=t;
+    updateClock(t);
+    const p=active;
+    if(p?.zone&&actionable(p.zone)&&!p.blocked&&!p.latched&&p.inside&&t>=p.startAt){
+      if(p.lastTick===null){p.lastTick=t;}
+      else if(t>p.lastTick){
+        const elapsed=t-p.lastTick;
+        p.lastTick=t;
+        if(elapsed>STALL){invalidate(t);}
+        else if(p.ready){
+          // Cadence, not RAF's animation timestamp, measures trust. Start
+          // confirmation only after crossing the threshold, then require two
+          // later positive normal callbacks. A gap flushes the entire hold.
+          if(++p.confirmFrames>=CONFIRM_FRAMES&&actionable(p.zone)){
+            p.latched=true;
+            p.ready=false;
+            p.confirmFrames=0;
+            apply(p.zone);
+          }
+        }else{
+          p.credit+=Math.min(elapsed,MAX_DELTA);
+          if(p.credit>=DWELL){p.ready=true;p.confirmFrames=0;}
+        }
+      }
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+  stage.addEventListener("pointerdown",start);
+  stage.addEventListener("pointermove",move);
+  for(const k of ["pointerup","pointercancel","lostpointercapture"])stage.addEventListener(k,end);
+  window.addEventListener("blur",clear);
+  window.addEventListener("resize",resized);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)clear();});
+  resized();
+  if("ResizeObserver" in window){
+    let initial=true;
+    new ResizeObserver(()=>{if(initial){initial=false;return;}resized();}).observe(stage);
+  }
+  render();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
