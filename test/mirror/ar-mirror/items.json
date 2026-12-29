@@ -1,0 +1,22 @@
+{
+  "looks": ["viking", "bigcrown"],
+  "hands": [],
+  "items": {
+    "flowers": {"art": "art/flowers.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 320, "span": 36, "up": 7}, "on": [10], "size": {"of": [127, 356], "times": 2.325}},
+    "party": {"art": "art/party.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 320, "span": 36, "up": 7}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 2.325}},
+    "crown": {"art": "art/crown.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 320, "span": 36, "up": 7}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 2.325}},
+    "shades": {"art": "art/shades.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 320, "span": 36, "up": 7}, "on": [33, 263], "size": {"of": [33, 263], "times": 4.049}},
+    "hearts": {"art": "art/hearts.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 320, "span": 36, "up": 7}, "on": [33, 263], "size": {"of": [33, 263], "times": 4.049}},
+    "boa": {"art": "art/boa.webp", "ray": [10, 152], "out": 0.5, "pivot": [0.5, 0.486], "turn": 0.35, "size": {"of": [127, 356], "times": 3.616}, "shadow": false},
+    "cowboy": {"shadow": false, "art": "art/cowboy.webp", "back": "art/cowboy-back.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 1},
+    "tophat": {"shadow": false, "art": "art/tophat.webp", "back": "art/tophat-back.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 1.4},
+    "chef": {"shadow": false, "art": "art/chef.webp", "back": "art/chef-back.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 1.4},
+    "viking": {"shadow": false, "shade": true, "art": "art/viking.webp", "back": "art/viking-back.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.16, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 0.7},
+    "wizard": {"shadow": false, "art": "art/wizard.webp", "back": "art/wizard-back.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 1.4},
+    "bigcrown": {"shadow": false, "shade": true, "art": "art/bigcrown.webp", "back": "art/bigcrown-back.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.16, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 0.8},
+    "antlers": {"shadow": false, "art": "art/antlers.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "ray": [152, 10], "out": 0.08, "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 1.6},
+    "bighearts": {"shadow": false, "art": "art/bighearts.webp", "views": {"yaws": [-48, -36, -24, -12, 0, 12, 24, 36, 48], "pitches": [-24, -12, 0, 12, 24], "cell": 400, "span": 60, "up": 14}, "on": [33, 263], "size": {"of": [127, 356], "times": 3.874}, "grow": true, "wobble": 0.5},
+    "ring": {"body": "hand", "art": "art/ring.webp", "on": [13, 14], "along": [13, 14], "size": {"of": [13, 14], "times": 1.05}, "pivot": [0.5, 0.5], "straight": [0, 14, 16], "shadow": false},
+    "sparkle": {"body": "hand", "art": "art/sparkle.webp", "ray": [6, 8], "out": 0.15, "along": [6, 8], "size": {"of": [0, 9], "times": 1.2}, "pivot": [0.5, 0.95], "straight": [0, 6, 8], "shadow": false}
+  }
+}

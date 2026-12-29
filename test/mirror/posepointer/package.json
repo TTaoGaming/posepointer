@@ -1,0 +1,24 @@
+{
+  "name": "posepointer",
+  "version": "0.1.0-sample.0177295",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "types": "./types/plug/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/plug/src/index.d.ts",
+      "default": "./index.js"
+    },
+    "./auto": "./posepointer.js",
+    "./tracker/*": "./tracker/*"
+  },
+  "sideEffects": [
+    "./posepointer.js"
+  ],
+  "posepointer": {
+    "core": "01772956f2f6d293691971fdccdb32d0eb66c227",
+    "hostSha256": "5af48a56fe3c944c0a9886cd4868c54686d1fa406c2246a59bc4b08a4977f7b6",
+    "asShipped": true
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "id": "ar-mirror",
+  "name": "AR mirror",
+  "icon": "icon.svg",
+  "settings": {
+    "look": "",
+    "size": 1.15
+  },
+  "files": {
+    "mode.json": {
+      "licence": "ours"
+    },
+    "mode.js": {
+      "licence": "ours"
+    },
+    "icon.svg": {
+      "licence": "ours"
+    },
+    "art/flowers.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: pink-peony-flower, white-daisy-flower, pink-camellia-flower, white-rose-flower, yellow-rose-flower (AI-made), arranged as a crown by render.mjs"
+    },
+    "art/party.webp": {
+      "licence": "ours"
+    },
+    "art/crown.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: jeweled-gold-crown (AI-made)"
+    },
+    "art/shades.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: aviator-sunglasses (AI-made)"
+    },
+    "art/hearts.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: red-heart-shape (AI-made), twice, as frames and lenses with plain bars"
+    },
+    "items.json": {
+      "licence": "ours"
+    },
+    "face-model.json": {
+      "licence": "Apache-2.0",
+      "from": "github.com/google-ai-edge/mediapipe: canonical_face_model.obj, its 468 points only"
+    },
+    "art/boa.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: white-bird-feather (AI-made), dyed and repeated along a curve"
+    },
+    "art/ring.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: diamond-engagement-ring (AI-made)"
+    },
+    "art/sparkle.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: christmas-tree-star-topper (AI-made)"
+    },
+    "points.js": {
+      "licence": "ours"
+    },
+    "art/cowboy.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: brown-cowboy-hat (AI-made)"
+    },
+    "art/tophat.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: black-silk-top-hat (AI-made)"
+    },
+    "art/chef.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: white-chef-hat (AI-made)"
+    },
+    "art/viking.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: viking-horned-helmet (AI-made)"
+    },
+    "art/wizard.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: purple-wizard-hat (AI-made)"
+    },
+    "art/bigcrown.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: golden-royal-crown (AI-made)"
+    },
+    "art/antlers.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: reindeer-antlers-headband (AI-made)"
+    },
+    "art/bighearts.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: red-heart-shape, frames and lenses with plain bars (AI-made)"
+    },
+    "art/cowboy-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: brown-cowboy-hat (AI-made)"
+    },
+    "art/tophat-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: black-silk-top-hat (AI-made)"
+    },
+    "art/chef-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: white-chef-hat (AI-made)"
+    },
+    "art/viking-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: viking-horned-helmet (AI-made)"
+    },
+    "art/wizard-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: purple-wizard-hat (AI-made)"
+    },
+    "art/bigcrown-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: golden-royal-crown (AI-made)"
+    }
+  }
+}
