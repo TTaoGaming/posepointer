@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Number Garden · compare two groups</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#14251f;color:#fffaf0}
+*{box-sizing:border-box}body{margin:0}
+main{padding:clamp(8px,3vw,24px);max-width:42rem;margin:auto}
+h1{margin:.08em 0;font-size:clamp(1.55rem,5.3vw,2.5rem);line-height:1.1}
+p{margin:.4em 0;line-height:1.28}.kicker{font-size:.75rem;font-weight:800;letter-spacing:.1em;color:#b9e9ca}
+#surface{touch-action:none;user-select:none}
+#plots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.plot{display:grid;align-content:center;gap:7px;min-width:0;min-height:clamp(108px,24vh,205px);padding:7px;border:1px solid #9bb19b;border-radius:12px;background:#254134;text-align:center}
+.plot h2{margin:0;font-size:1rem}.dots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;min-height:42px}
+.dot{display:block;aspect-ratio:1;width:min(100%,34px);margin:auto;border-radius:50%;border:1px dotted #a8bcae}
+.dot.present{background:#ffc576;border:1px solid #ffe2b3;box-shadow:0 1px #a67947}
+#strip{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:6px}
+#prompt{font-weight:700;margin:0}#progress{color:#f4dda3;font-weight:700;margin:0;text-align:right}
+#choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:7px 0}
+button{display:grid;place-items:center;gap:0;position:relative;overflow:hidden;isolation:isolate;min-width:0;min-height:48px;background:#35604d;color:#fffaf0;border:1px solid #a9c8b4;border-radius:10px;font:700 .97rem system-ui;padding:3px}
+button b{font-size:1.36rem;line-height:1}
+button:disabled{opacity:.63}button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:2px}
+button:after{content:"";position:absolute;inset:auto 0 0;height:5px;background:#faca70;transform-origin:left;transform:scaleX(var(--fill,0))}
+button[data-holding]{outline:2px solid #faca70}
+#tail{display:grid;grid-template-columns:1fr auto;gap:7px}
+#replay{min-width:78px}
+#rest{display:grid;place-items:center;min-height:48px;text-align:center;border:1px dashed #a2bbaa;border-radius:10px;padding:4px}
+#status{min-height:2.55em;color:#ffe0a1;margin:.32em 0}
+#cursor{position:fixed;pointer-events:none;width:17px;height:17px;border:2px solid #fff;background:#151b1680;border-radius:50%;transform:translate(-50%,-50%);z-index:4}
+[hidden]{display:none!important}
+@media(orientation:landscape) and (min-width:480px) and (max-height:460px){
+ main{padding:5px 9px;max-width:58rem}.kicker{margin-top:0}h1{font-size:1.5rem}#guide{margin:3px 0 6px}
+ #surface{display:grid;grid-template-columns:minmax(0,51fr) minmax(0,49fr);grid-template-areas:"plots strip" "plots choices" "plots tail" "status status";gap:5px 8px;align-items:stretch}
+ #plots{grid-area:plots}.plot{min-height:118px}.dot{width:min(100%,23px)}
+ #strip{grid-area:strip;align-items:center;margin:0}#choices{grid-area:choices;margin:0;gap:4px}
+ #tail{grid-area:tail}#status{grid-area:status;margin:0;min-height:2.55em}
+}
+</style>
+<main>
+<p class="kicker">A QUANTITY COMPARISON TOY</p>
+<h1>Number Garden</h1>
+<p id="guide">Keep one finger down, glide to an answer, and pause. The gold bar shows your hold. Move away before choosing the same answer again.</p>
+<section id="surface" aria-label="Number Garden comparison activity" aria-describedby="guide">
+<div id="plots">
+ <div class="plot" id="lplot" role="group" aria-label="Left group"><h2>Left <span id="lnum" hidden></span></h2><div id="ldots" class="dots" aria-hidden="true"></div></div>
+ <div class="plot" id="rplot" role="group" aria-label="Right group"><h2>Right <span id="rnum" hidden></span></h2><div id="rdots" class="dots" aria-hidden="true"></div></div>
+</div>
+<div id="strip"><p id="prompt">Left has…</p><p id="progress">0 of 8 matched</p></div>
+<div id="choices" role="group" aria-label="Compare the number of objects in the left group to the right group">
+<button type="button" id="fewer" aria-label="Left has fewer than right"><b aria-hidden="true">&lt;</b>Fewer</button>
+<button type="button" id="same" aria-label="Left has the same number as right"><b aria-hidden="true">=</b>Equal</button>
+<button type="button" id="more" aria-label="Left has more than right"><b aria-hidden="true">&gt;</b>More</button>
+</div>
+<div id="tail"><div id="rest">Rest here · no answer</div><button type="button" id="replay" disabled>Replay</button></div>
+<p id="status" role="status">Compare the left group to the right group.</p>
+<div id="cursor" hidden aria-hidden="true"></div>
+</section>
+<details><summary>Keyboard and assistive input</summary><p>Use Tab and Enter or Space to select. Group labels include quantities. Escape cancels the current touch.</p></details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),surface=$('surface'),cursor=$('cursor');
+const rounds=[[2,4],[3,3],[5,2],[1,3],[7,7],[9,6],[8,10],[10,9]];
+const keys=['fewer','same','more'];
+let round=0,wrong=0,owner=null,candidate=null,latched=null,recovery=null;
+let x=0,y=0,ax=0,ay=0,last=0,credit=0,ready=false;
+const HOLD=520,MAX_GAP=90,MAX_CREDIT=32,DRIFT=11;
+for(const side of ['l','r']){
+ const panel=$(side+'dots');
+ for(let i=0;i<10;i++){const d=document.createElement('span');d.className='dot';panel.append(d);}
+}
+function say(s){$('status').textContent=s;}
+function render(){
+ const finished=round===rounds.length;
+ const values=finished?rounds.at(-1):rounds[round];
+ for(const [i,s] of ['l','r'].entries()){
+  const n=values[i],name=i===0?'Left':'Right',plot=$(s+'plot'),num=$(s+'num');
+  plot.setAttribute('aria-label',name+' group, '+n+(n===1?' object':' objects'));
+  num.textContent='· '+n;num.hidden=wrong<2||finished;
+  Array.from($(s+'dots').children).forEach((dot,index)=>dot.classList.toggle('present',index<n));
+ }
+ $('prompt').textContent=finished?'Garden complete':'Left has…';
+ $('progress').textContent=round+' of '+rounds.length+' matched';
+ for(const id of keys)$(id).disabled=finished;
+ $('replay').disabled=!finished;
+}
+function apply(b){
+ if(!b||b.disabled)return;
+ if(b.id==='replay'){round=0;wrong=0;render();say('Back to the first pair of groups.');return;}
+ const [left,right]=rounds[round];
+ const correct=left<right?'fewer':left>right?'more':'same';
+ if(b.id===correct){
+  const result=correct==='same'?'Both groups have '+left+'.':'Left has '+left+' and right has '+right+'.';
+  round++;wrong=0;render();
+  say(round===rounds.length?result+' Garden complete. Replay to start over.':result+' Try the next pair.');
+ }else{
+  wrong++;render();
+  say(wrong===1?'Hint: Pair each left object with one on the right. Which side has any left over?':'Counts are shown. Compare '+left+' on the left with '+right+' on the right.');
+ }
+}
+function reset(){
+ if(candidate){candidate.removeAttribute('data-holding');candidate.style.removeProperty('--fill');}
+ candidate=null;credit=0;ready=false;
+}
+function end(){owner=null;recovery=null;latched=null;cursor.hidden=true;reset();}
+function gap(now){reset();recovery={after:now,left:false};last=now;say('Input paused. Move to the rest area, then back to an answer.');}
+function target(){const b=document.elementFromPoint(x,y)?.closest('button');return b&&surface.contains(b)?b:null;}
+function locate(e){x=e.clientX;y=e.clientY;cursor.style.left=x+'px';cursor.style.top=y+'px';}
+function tick(){
+ const now=performance.now(),dt=now-last;
+ if(owner!==null){
+  if(dt>MAX_GAP||dt<0)gap(now);
+  else if(!recovery&&dt>0){
+   const b=target();if(latched&&latched!==b)latched=null;
+   if(!b||b.disabled||b===latched)reset();
+   else if(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT){
+    reset();candidate=b;ax=x;ay=y;b.setAttribute('data-holding','');
+   }else if(ready&&dt<=MAX_CREDIT){
+    latched=b;reset();apply(b);
+   }else{
+    credit=Math.min(HOLD,credit+Math.min(dt,MAX_CREDIT));ready=credit===HOLD;
+    b.style.setProperty('--fill',String(credit/HOLD));
+   }
+  }
+ }
+ last=now;requestAnimationFrame(tick);
+}
+surface.addEventListener('pointerdown',e=>{
+ e.preventDefault();if(owner!==null||e.button!==0)return;
+ owner=e.pointerId;last=performance.now();locate(e);cursor.hidden=false;
+ try{surface.setPointerCapture(owner);}catch{end();}
+});
+surface.addEventListener('pointermove',e=>{
+ if(e.pointerId!==owner)return;
+ const now=performance.now();if(now-last>MAX_GAP||now<last)gap(now);
+ locate(e);const b=target();
+ if(recovery){
+  if(!Number.isFinite(e.timeStamp)||e.timeStamp<=recovery.after||e.timeStamp>now)return;
+  if(!b){recovery.left=true;latched=null;return;}
+  if(!recovery.left||b.disabled)return;
+  recovery=null;last=now;say('Ready. Pause on your answer.');
+ }
+ if(latched&&latched!==b)latched=null;
+ if(candidate&&(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT))reset();
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,e=>{if(e.pointerId===owner)end();});
+window.addEventListener('blur',end);document.addEventListener('visibilitychange',()=>{if(document.hidden)end();});
+surface.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){end();return;}
+ if(owner!==null||!surface.contains(e.target)||!e.target.matches('button')||!['Enter',' '].includes(e.key))return;
+ e.preventDefault();if(!e.repeat)apply(e.target);
+});
+surface.addEventListener('click',e=>{if(owner===null&&e.detail===0&&!e.pointerType)apply(e.target.closest('button'));});
+render();requestAnimationFrame(tick);
+</script></html>
