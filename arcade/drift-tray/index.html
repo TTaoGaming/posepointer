@@ -1,0 +1,299 @@
+<!doctype html>
+<!-- Original Drift Tray code and geometry authored for this project. No third-party media, remote assets, camera, network or audio. -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drift Tray • Continuous Contact V5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;color:#e6f3ed;background:radial-gradient(ellipse at 22% 20%,#193139,transparent 65%),#091318;font-family:system-ui,sans-serif}
+main{width:min(1160px,94vw,153vh);margin:3vh auto}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+small,.label,footer,.chip{font:600 clamp(10px,1vw,13px) monospace;letter-spacing:.12em;text-transform:uppercase;color:#99b8bc}
+h1{font-size:clamp(36px,5vw,68px);letter-spacing:-.065em;margin:0;line-height:1.15}h1 i{color:#7df0c7;font-style:normal}
+.chip{padding:12px 15px;border:1px solid #46615e;border-radius:30px;color:#95f6d2;background:#143631}
+section{display:grid;grid-template-columns:3fr 1fr;gap:2%;margin:2.5% 0}
+.frame{padding:1.45%;border:1px solid #68818a;border-radius:4% / 6%;background:linear-gradient(150deg,#4d6870,#223941 42%,#324950);box-shadow:0 7px 0 #101f26,0 18px 50px #0006}
+canvas{display:block;width:100%}#tray{border-radius:3% / 4.5%;box-shadow:0 0 0 2px #091a21;touch-action:none;cursor:crosshair}
+aside{background:#13242bd9;border:1px solid #334c54;border-radius:20px;display:flex;flex-direction:column;justify-content:space-between;padding:8%;gap:10px}
+h2{margin:5px 0;font-size:clamp(20px,2.4vw,34px);letter-spacing:-.045em}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%}p{color:#bbd0d1;font-size:clamp(13px,1.24vw,17px);line-height:1.5;margin:5px 0}
+b{color:#87efce}#progress{display:flex;gap:5px;margin-top:14px}#progress span{height:5px;border-radius:4px;flex:1;background:#314751}#progress .on{background:#76e5be}
+footer{letter-spacing:.04em;text-transform:none;line-height:1.6}em{color:#ffb374;font-style:normal}
+body{user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+main{width:min(1180px,94vw,151svh)}
+section{grid-template-columns:minmax(0,2.7fr) minmax(265px,1fr);align-items:center}
+#tray{cursor:default}
+aside{padding:clamp(12px,1.6vw,22px);gap:14px}
+button{font:inherit;color:#d9edf0;touch-action:none;cursor:pointer;min-height:46px;border:1px solid #476771;border-radius:12px;background:linear-gradient(#294751,#1e353f);box-shadow:0 3px #08191f;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default;opacity:.38}
+button>*{pointer-events:none}
+button.pressed,button.active{color:#07231e;background:#91f4cd;box-shadow:none}
+#pad button{display:grid;place-items:center;height:clamp(54px,6.15vw,82px)}
+#pad svg{width:31px;height:31px}
+#pad #brake{color:#ffd199;background:#593b30;border-color:#ab7048;font:bold clamp(10px,1vw,14px) monospace}
+#pad #brake.pressed{color:#08191f;background:#ffbb76}
+.tabs,.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.tabs button,.actions button{font-size:14px;font-weight:650}
+.tabs{background:#0c1c22;padding:4px;border-radius:14px}
+.tabs button{border:none;background:none;box-shadow:none;color:#a8bbc0}
+.tabs [aria-pressed=true]{background:#97ebce;color:#0d2927}
+.actions button{background:transparent;box-shadow:none}
+#again.win{background:#8ceac6;color:#0b2221}
+#hint{min-height:3em;font-size:14px}
+@media(max-width:790px) and (orientation:portrait),(max-aspect-ratio:1/1){
+main{width:min(94vw,570px);margin:12px auto}
+section{grid-template-columns:1fr;gap:14px;margin:14px 0}
+aside{display:grid;grid-template-columns:minmax(0,1fr) minmax(183px,1.3fr);gap:10px;padding:12px}
+#pad{grid-column:2;grid-row:1/4;align-self:center}
+#pad button{height:clamp(56px,15vw,74px)}
+#hint{font-size:13px;min-height:0}
+.actions{grid-column:1/3}
+.tabs{gap:2px}.tabs button{font-size:13px;padding:0}
+h2{font-size:19px}#progress{margin-top:8px}
+footer{flex-wrap:wrap;gap:3px}.chip{letter-spacing:0;padding:9px}
+}
+@media(orientation:landscape) and (max-height:590px){
+main{width:min(96vw,185svh);margin:5px auto}
+section{grid-template-columns:2fr 1fr;gap:2%;margin:5px 0}
+aside{padding:8px;gap:7px}
+h1{font-size:28px}small,footer,#hint,#progress{display:none}
+h2{display:inline;font-size:16px;margin-left:5px}#level{display:inline}
+#pad button{height:clamp(44px,13vh,65px)}
+button{min-height:44px}.tabs{padding:0}
+}
+@media(orientation:landscape) and (min-height:591px){main{margin:1svh auto}section{margin:1.5svh 0}aside{gap:clamp(7px,1.3svh,14px)}#pad button{height:clamp(49px,9.6svh,82px)}}
+@media(max-height:710px) and (orientation:portrait){footer{display:none}main{margin:3px auto}section{margin:8px 0}aside{gap:6px}small{display:none}}
+@media(max-width:355px) and (orientation:portrait){aside{grid-template-columns:minmax(0,1fr) 160px;padding:8px;gap:6px}h2{font-size:16px}.tabs button{font-size:12px}#hint{font-size:11px}#pad{gap:5px}}
+/* H58 compact landscape */
+@media (orientation:landscape) and (max-height:390px){
+ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(170px,1fr);grid-template-rows:auto auto;gap:6px 10px;align-items:center;margin:0 auto;width:min(96vw,179svh)}
+ section{display:contents}
+ header{grid-column:1;grid-row:1;align-self:end}
+ .frame{grid-column:1;grid-row:2;align-self:start}
+ aside{grid-column:2;grid-row:1/3;gap:5px;padding:7px}
+ #level{display:block;line-height:14px}
+ h2{display:block;margin:0;line-height:20px}
+ .actions button{font-size:12px;padding:0 2px}
+}
+@media (orientation:landscape) and (max-height:300px){
+ aside{padding:4px;gap:4px}
+ #level{display:none}
+}
+html,body,main{touch-action:none;-webkit-touch-callout:none}
+button{position:relative}
+#start{width:100%;background:#96efce;color:#113a35;font-weight:750}
+#start[aria-disabled=true]{background:#152930;color:#abc9ca}
+#pad[data-off] button{opacity:.52}
+#cursor{position:fixed;top:0;left:0;width:34px;height:34px;pointer-events:none;z-index:99;border:2px solid #ffe4a0;border-radius:50%;background:radial-gradient(circle,#fff 0 3px,#18344099 4px 5px,transparent 6px);box-shadow:0 0 0 2px #15202b,0 0 14px #ffd37b80}
+button.wait{outline:2px solid #ffe6b2}
+button.wait:after{content:"";position:absolute;left:6%;bottom:3px;width:calc(var(--fill,0) * 88%);height:5px;border-radius:6px;background:#ff9550;box-shadow:0 0 0 1px #573920}
+button.done{outline:2px solid #89f8cc}
+#hint{min-height:3em}
+@media(max-height:590px) and (orientation:landscape){#start{min-height:44px}}
+@media(max-width:355px) and (orientation:portrait){#start{font-size:13px;padding:0}}
+</style>
+<main>
+<header><div><small>Gravity lab &nbsp; / &nbsp; Continuous · V5</small><h1>Drift <i>Tray</i></h1></div><div class="chip" id="state" role="status">Hold Start</div></header>
+<section><div class="frame"><canvas id="tray" width="1440" height="960" aria-label="Tilt maze. Guide the orange marble to the mint ring."></canvas></div>
+<aside><div><div class="label" id="level"></div><h2 id="name"></h2><div id="progress"><span></span><span></span><span></span></div></div>
+<button id="start">Hold to start</button>
+<div id="pad" role="group" aria-label="Tilt direction"></div>
+<p id="hint">Keep one finger down. Pause on Start, then move over arrows.</p>
+<div class="actions"><button id="reset">Reset tray</button><button id="again">Replay all</button></div></aside></section>
+<footer><span><em>● Marble</em> &nbsp; → &nbsp; <b>◎ Finish</b> &nbsp; / &nbsp; Stay down</span><span>Hold still for 0.7 s on actions</span></footer>
+</main><div id="cursor" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),tray=$('tray'),g=tray.getContext('2d');
+g.scale(2,2);
+const levels=[
+ {name:'Switchback',start:[70,395],goal:[650,80],walls:[[182,152,18,328],[355,0,18,328],[528,152,18,328]]},
+ {name:'The Inlet',start:[64,62],goal:[360,237],walls:[[0,126,582,18],[564,126,18,228],[140,336,442,18],[140,220,18,128],[265,212,18,124],[390,126,18,65]]},
+ {name:'Crosswind',start:[65,410],goal:[644,414],walls:[[120,95,18,385],[125,95,206,18],[430,0,18,220],[245,203,202,18],[245,203,18,140],[373,320,18,160],[506,172,18,240],[510,172,100,18],[609,277,111,18]]}
+];
+let idx=0,ball,armed=false,finished=false,won=0,ax=0,ay=0,reason='Ready',previous=performance.now();
+const DWELL=700, QUIET=2400, MAX_FRAME=90, MAX_CREDIT=32, WARM_FRAME=40;
+let lastCallback=previous,exitAfter=null;
+let owner=null,active=null,playing=false,zone=null,pending=null,latched=null,quiet=false;
+let clock=previous,seen=previous,lastStamp=-Infinity;
+const radius=15,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function reset(){let [x,y]=levels[idx].start;ball={x,y,vx:0,vy:0};$('name').textContent=levels[idx].name;$('level').textContent='Tray 0'+(idx+1)+' / 03';
+ [...$('progress').children].forEach((s,i)=>s.classList.toggle('on',i<=idx))}
+function neutral(){
+ active?.classList.remove('active');active=null;ax=ay=0;
+}
+function clearWait(){
+ if(pending){pending.key.classList.remove('wait');pending.key.style.removeProperty('--fill')}
+ pending=null;
+}
+function stop(why){
+ clearWait();neutral();armed=false;ball.vx=ball.vy=0;reason=why;
+}
+function unclaim(){
+ clearWait();neutral();owner=null;quiet=false;zone=null;exitAfter=null;
+ latched?.classList.remove('done');latched=null;
+ $('cursor').hidden=true;reason='Paused';
+}
+reset();
+const directions=['north','north-east','east','south-east','south','south-west','west','north-west'];
+for(const n of [7,0,1,6,-1,2,5,4,3]){
+ const key=document.createElement('button');
+ if(n<0){key.id='brake';key.textContent='BRAKE'}
+ else{
+  key.id=directions[n];key.dataset.dir=n;
+  key.setAttribute('aria-label','Tilt '+directions[n]);
+  key.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26V6M6 16L16 6L26 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" transform="rotate('+n*45+' 16 16)"/></svg>';
+ }
+ $('pad').append(key)
+}
+function steer(key){
+ neutral();
+ const n=Number(key.dataset.dir);
+ const dx=[0,1,1,1,0,-1,-1,-1][n],dy=[-1,-1,0,1,1,1,0,-1][n];
+ const size=Math.hypot(dx,dy);
+ ax=dx/size;ay=dy/size;armed=true;active=key;
+
+ key.classList.add('active');
+}
+function commit(key){
+ clearWait();latched=key;key.classList.add('done');
+ stop('Ready');
+ if(key.id==='again')idx=0;
+ if(key.id!=='start'){won=idx;finished=false;reset()}
+ playing=true;
+}
+function locate(x,y){
+ const cursor=$('cursor');
+ cursor.hidden=false;cursor.style.transform='translate('+(x-17)+'px,'+(y-17)+'px)';
+ const hit=document.elementFromPoint(x,y)?.closest('button')??null;
+ if(hit!==zone){
+  clearWait();neutral();zone=hit;
+  latched?.classList.remove('done');latched=null;
+ }
+ if(!hit||latched||quiet)return;
+ if(hit.dataset.dir!==undefined){
+  if(playing&&!finished&&active!==hit)steer(hit);
+  return;
+ }
+ if(hit.id==='brake'||(hit.id==='start'&&playing)||(!playing&&hit.id!=='start'))return;
+ if(!pending||Math.hypot(x-pending.x,y-pending.y)>7){
+  clearWait();pending={key:hit,x,y,since:performance.now(),credit:0,staged:false};hit.classList.add('wait');
+ }
+}
+function current(e){
+ const age=performance.now()-e.timeStamp;
+ return Number.isFinite(age)&&age>=-1&&age<=MAX_FRAME&&e.timeStamp>=lastStamp&&
+ Number.isFinite(e.clientX)&&Number.isFinite(e.clientY);
+}
+function update(e){
+ if(!owner||e.pointerId!==owner.id)return;
+ if(!current(e)||!(e.buttons&1)){unclaim();return}
+ lastStamp=e.timeStamp;seen=clock;
+ if(exitAfter!==null){
+  // Stored contact alone is insufficient after a stall. Ignore queued motion.
+  const outside=!document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
+  if(e.type==='pointermove'&&e.timeStamp>exitAfter&&outside){
+   exitAfter=null;quiet=false;
+  }
+ }else if(quiet){
+  // A silent feed resumes only after leaving controls or visiting Brake.
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
+  if(!target||target.id==='brake')quiet=false;
+ }
+ locate(e.clientX,e.clientY);
+}
+document.addEventListener('pointerdown',e=>{
+ if(owner||!e.isPrimary||e.button!==0||!(e.buttons&1)||!current(e))return;
+ e.preventDefault();owner={id:e.pointerId};
+ if(e.isTrusted)document.documentElement.setPointerCapture(e.pointerId);
+ update(e);
+},{passive:false});
+document.addEventListener('pointermove',update);
+function end(e){
+ if(owner?.id!==e.pointerId)return;
+ lastStamp=Math.max(lastStamp,e.timeStamp);
+ unclaim();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,end);
+for(const type of ['blur','pagehide','resize'])window.addEventListener(type,unclaim);
+document.addEventListener('visibilitychange',unclaim);
+function solve(dt){
+ const b=ball,L=levels[idx],drag=Math.exp(-(ax||ay?5:16)*dt);
+ b.vx=b.vx*drag+ax*1250*dt;b.vy=b.vy*drag+ay*1250*dt;
+ b.x+=b.vx*dt;b.y+=b.vy*dt;
+ for(const [x,y,w,h] of L.walls){
+  const dx=b.x-clamp(b.x,x,x+w),dy=b.y-clamp(b.y,y,y+h),dist=Math.hypot(dx,dy);
+  if(dist>=radius||!dist)continue;
+  const nx=dx/dist,ny=dy/dist,v=Math.min(0,b.vx*nx+b.vy*ny);
+  b.x+=(radius-dist)*nx;b.y+=(radius-dist)*ny;b.vx-=v*nx;b.vy-=v*ny
+ }
+ if(b.x<radius||b.x>720-radius){b.x=clamp(b.x,radius,720-radius);b.vx=0}
+ if(b.y<radius||b.y>480-radius){b.y=clamp(b.y,radius,480-radius);b.vy=0}
+ if(Math.hypot(b.x-L.goal[0],b.y-L.goal[1])<24){
+   won++;stop('Tray cleared');
+   if(idx===2){finished=true;reason='All clear'}else{idx++;reset()}
+ }
+}
+function circle(c,x,y,r,fill,line,w=1){
+ c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill()}
+ if(line){c.lineWidth=w;c.strokeStyle=line;c.stroke()}
+}
+function box(x,y,w,h,r,color){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=color;g.fill()}
+function paint(){
+ const L=levels[idx],b=ball;
+ g.fillStyle='#10232b';g.fillRect(0,0,720,480);
+ for(let y=12;y<480;y+=24)for(let x=12;x<720;x+=24)circle(g,x,y,1.15,'#30464c');
+ const [tx,ty]=L.goal;
+ for(let i=0;i<5;i++)circle(g,tx,ty,33+6*i,null,'#61e7bd19',1.6);
+ circle(g,tx,ty,26,'#183e3d','#81f7c8',4);circle(g,tx,ty,13,'#0a2429','#56b79b',2);circle(g,tx,ty,5,'#9afdd5');
+ for(const [x,y,w,h] of L.walls){
+ box(x+3,y+6,w,h,8,'#07181f');box(x,y,w,h,8,'#486d79');box(x,y,w,h-4,7,'#7fa8b1');box(x+2,y+1,w-4,h-8,5,'#98bbc0')
+ }
+ circle(g,b.x+3,b.y+6,16,'#040e16aa');
+ const grad=g.createRadialGradient(b.x-5,b.y-6,1,b.x,b.y,16);
+ grad.addColorStop(0,'#fff7cc');grad.addColorStop(.35,'#ffbf70');grad.addColorStop(.8,'#f07f3e');grad.addColorStop(1,'#9e3a20');
+ circle(g,b.x,b.y,15,grad,'#ffd392',1.3);
+ if(finished){box(105,172,510,136,18,'#08191ef5');g.textAlign='center';g.fillStyle='#93ffcf';g.font='bold 34px system-ui';g.fillText('All three trays cleared',360,232);g.fillStyle='#fff';g.font='18px system-ui';g.fillText('Hold still on Replay all',360,270)}
+ const label=exitAfter!==null?'Move off pad':quiet?'Visit Brake':finished?'All clear':!playing?'Hold Start':active?'Tilting':armed?'Braking':reason;
+ if($('state').textContent!==label)$('state').textContent=label;
+ $('again').classList.toggle('win',finished);
+ $('pad').toggleAttribute('data-off',!playing||finished);
+ const text=exitAfter!==null?'Move off pad':playing?(quiet?'Move to Brake':finished?'All clear':'Steer with arrows'):'Hold to start';
+ if($('start').textContent!==text){
+  $('start').textContent=text;$('start').setAttribute('aria-disabled',String(playing));
+  $('hint').textContent=exitAfter!==null?'Move onto the maze, then back to a control.':quiet?'Visit Brake, then steer again.':finished?'Pause over Replay all to play again.':'Move across arrows to steer. Leave to coast. Hold still on actions.';
+ }
+}
+function frame(now){
+ const stamp=performance.now();
+ const frameGap=now-previous,callbackGap=stamp-lastCallback;
+ const late=frameGap>MAX_FRAME||callbackGap>MAX_FRAME;
+ lastCallback=stamp;clock=now;
+ if(late){
+  // Drop the entire interval before dwell evaluation or solver steps.
+  previous=now;lastStamp=Math.max(lastStamp,stamp);clearWait();neutral();
+  if(owner){quiet=true;exitAfter=stamp}
+  paint();requestAnimationFrame(frame);return;
+ }
+ if(owner&&now-seen>QUIET&&!quiet){
+  clearWait();neutral();quiet=true;
+ }
+ if(pending&&owner&&!quiet){
+  // Only credit time since entry on this frame. Never repay lost time.
+  const step=clamp(now-Math.max(previous,pending.since),0,MAX_CREDIT);
+  pending.credit=Math.min(DWELL,pending.credit+step);
+  const f=pending.credit/DWELL;
+  pending.key.style.setProperty('--fill',String(f));
+  // Give queued releases another input turn before accepting the dwell.
+  const warm=frameGap>0&&frameGap<=WARM_FRAME&&callbackGap>0&&callbackGap<=WARM_FRAME;
+  if(pending.staged&&warm)commit(pending.key);
+  else if(f>=1)pending.staged=true;
+ }
+ let dt=clamp((now-previous)/1000,0,.04);previous=now;
+ while(armed&&dt>0){
+  const h=Math.min(1/150,dt);
+  solve(h);dt-=h;
+
+  if(!active&&Math.hypot(ball.vx,ball.vy)<.25){armed=false;ball.vx=ball.vy=0;reason='Ready'}
+ }
+ paint();requestAnimationFrame(frame)
+}
+paint();requestAnimationFrame(frame)
+</script></html>
