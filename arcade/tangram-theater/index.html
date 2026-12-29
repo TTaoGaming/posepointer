@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tangram Theater</title><style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#fff4ea;--mute:#ddc6c3;--line:#665269;--gold:#ffd078;--mint:#99e1bd} html,body{margin:0;width:100%;height:100%;overscroll-behavior:none}body{font:600 15px/1.22 system-ui,sans-serif;background:radial-gradient(ellipse at 50% -28%,#783c52,#23182c 52%,#181222);color:var(--ink);touch-action:none;user-select:none} main{width:min(100%,720px);min-height:100%;margin:auto;padding:14px;display:grid;gap:10px;align-content:start}header{display:flex;justify-content:space-between;align-items:center;gap:8px}h1{margin:0;font-size:clamp(21px,5.5vw,32px);letter-spacing:-.06em}.kicker{font-size:10px;letter-spacing:.15em;color:var(--gold);text-transform:uppercase}#badge{padding:6px 9px;border:1px solid var(--line);border-radius:20px;white-space:nowrap;color:var(--mint);font-size:12px}nav,.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}button{position:relative;font:inherit;color:var(--ink);background:#392740;border:1px solid #735d76;border-radius:11px;min-height:50px;overflow:hidden;touch-action:none;padding:4px;line-height:1.05}button[data-hot="true"]{border-color:var(--gold);outline:2px solid var(--gold);outline-offset:-3px;background:#4a3448}button::after{position:absolute;content:"";pointer-events:none;bottom:0;left:0;height:4px;background:var(--gold);width:var(--progress,0%)}button[disabled]{color:#abc2ad;background:#253532;opacity:.82}button[aria-pressed=true]{background:#493243;border-color:var(--gold)}#scene{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#281e35;border:1px solid var(--line);border-radius:14px;padding:8px;min-width:0}svg.board{width:100%;display:block;height:clamp(150px,31vh,275px);border-radius:9px;background:#181428}#status{margin:0;color:var(--mute);font-size:14px;min-height:34px}#hintBox{border-left:3px solid var(--gold);padding:7px 9px;color:var(--gold);margin:0;font-size:13px}#hintBox:empty{display:none}footer{font-size:11px;color:var(--mute);line-height:1.3} [hidden]{display:none!important}.shape{pointer-events:none}.dim{opacity:.49}
+@media(max-height:390px) and (min-width:500px){main{padding:8px 12px;gap:6px}h1{font-size:22px}#scene{grid-template-columns:1fr 1.04fr;align-items:center;gap:10px;padding:6px}svg.board{height:151px}button{min-height:44px;font-size:12px}#status{font-size:12px;min-height:30px}#hintBox{padding:4px 5px;font-size:11px}footer{font-size:10px}}
+</style></head><body><main>
+<header><div><div class="kicker">Little shape stage · 01</div><h1>Tangram Theater</h1></div><span id="badge" aria-live="polite">0 / 3 set</span></header>
+<nav aria-label="Theater controls"><button data-act="play" aria-pressed="true">Puzzle</button><button data-act="hint" aria-pressed="false">Hint</button><button data-act="replay" aria-pressed="false">Replay</button></nav>
+<section id="scene" aria-label="Puzzle">
+<svg class="board" viewBox="0 0 280 170" role="img" aria-label="Three-piece fox silhouette with numbered slots"><defs><radialGradient id="halo"><stop stop-color="#584568"/><stop offset="1" stop-color="#22192e"/></radialGradient><pattern id="star" width="31" height="23" patternUnits="userSpaceOnUse"><circle cx="5" cy="6" r="0.9" fill="#ac8296"/></pattern></defs><rect width="280" height="170" fill="url(#halo)"/><rect width="280" height="170" fill="url(#star)" opacity=".48"/><path d="M0 0H43L25 70 0 90ZM280 0H237L255 70 280 90Z" fill="#613347"/><ellipse cx="140" cy="146" rx="100" ry="10" fill="#150f20" opacity=".75"/>
+<g stroke="#ecd4c8" stroke-width="2" stroke-linejoin="round" class="shape"><polygon id="shape1" points="58,121 117,68 117,121"/><polygon id="shape2" points="117,121 117,52 179,121"/><polygon id="shape3" points="126,54 192,27 180,93"/></g>
+<g id="numbers" fill="#f4d7ce" text-anchor="middle" font-family="system-ui" font-weight="800" font-size="16" class="shape"><text x="95" y="114">1</text><text x="141" y="109">2</text><text x="165" y="65">3</text></g><text x="140" y="158" fill="#e7c9ba" text-anchor="middle" font-family="system-ui" font-size="9" letter-spacing="1.4">NEUTRAL STAGE</text><circle id="eye" cx="172" cy="54" r="3" fill="#39213a" visibility="hidden"/>
+</svg><div><p id="status" role="status"></p><div class="actions" id="pieces"><button data-act="p-ear">Ear</button><button data-act="p-tail">Tail</button><button data-act="p-body">Body</button></div><div class="actions" id="slots" hidden><button data-act="s-1">Place 1</button><button data-act="s-2">Place 2</button><button data-act="s-3">Place 3</button></div><p id="hintBox"></p></div></section>
+<footer>Mouse: hover to dwell. Touch: slide one held finger through the Neutral Stage, then onto a button. Lifting never plays a move. After a pause, glide into the stage, then return to a button.</footer>
+</main>
+<script>
+/* Tangram Theater: all geometry and code are original. No storage, requests or media. */
+const HOLD=420, CAP=32, MAX_REGULAR=40, MAX_GAP=50, CONFIRM=32, INPUT_MAX_AGE=90, TYPES=['ear','tail','body'], SLOTS={ear:3,tail:1,body:2}, COLORS={1:'#ffad77',2:'#ed815c',3:'#ffc46e'};
+function makeGate(onAction){
+ let last=null,key=null,age=0,ready=null,spent=false,needsOff=false, fault=-Infinity, newestSeq=-1;
+ function clear(){key=null;age=0;ready=null;spent=false;}
+ function interrupt(t=last??0){clear();last=null;needsOff=true;if(Number.isFinite(t))fault=Math.max(fault,t);}
+ function step(t,name,sample=null){
+  if(!Number.isFinite(t)){interrupt();return null;}
+  if(!sample){if(last!==null)interrupt(t);return null;}
+  const fresh=sample.seq>newestSeq && Number.isFinite(sample.at) && sample.at<=t && t-sample.at<=INPUT_MAX_AGE;
+  if(fresh)newestSeq=sample.seq;
+  const dt=last===null?0:t-last;
+  if(last!==null&&(dt<=0||dt>MAX_GAP)){interrupt(t);last=t;return null;}
+  last=t;
+  if(needsOff){if(fresh&&sample.at>fault&&name===null&&sample.eventTarget===null)needsOff=false;return null;}
+  if(name===null){clear();return null;}
+  if(key!==name){clear();key=name;return {key,ratio:0};}
+  if(spent)return {key,ratio:1};
+  if(dt>MAX_REGULAR){ready=null;return {key,ratio:Math.min(age/HOLD,.99)};}
+  if(ready!==null){
+   if(t-ready>=CONFIRM){spent=true;onAction(key);}
+   return {key,ratio:1};
+  }
+  age+=Math.min(dt,CAP);
+  if(age>=HOLD)ready=t;
+  return {key,ratio:Math.min(age/HOLD,1)};
+ }
+ return {step,interrupt};
+}
+function makePuzzle(){
+ let placed=new Set(), selected=null, hint=false, msg='';
+ function action(name){
+  if(name==='replay'){placed.clear();selected=null;hint=false;msg='New show. Pick a piece.';return;}
+  if(name==='hint'){hint=!hint;return;}
+  if(name==='play'){hint=false;return;}
+  if(name.startsWith('p-')){const p=name.slice(2);if(TYPES.includes(p)&&!placed.has(p)){selected=p;msg='Place the '+p+' in its matching numbered slot.';}return;}
+  if(name.startsWith('s-')&&selected){const n=Number(name.slice(2));if(n===SLOTS[selected]){placed.add(selected);selected=null;msg=placed.size===3?'Curtain up! You made a fox. Dwell Replay for another show.':'Nice fit. Pick another piece.';}else msg='Not that slot. Your piece is still ready. Try another.';}
+ }
+ return {action,read:()=>({placed:[...placed],selected,hint,msg})};
+}
+const model=makePuzzle(), byId=id=>document.getElementById(id), buttons=[...document.querySelectorAll('button[data-act]')];
+let pos=null, owner=null, hot=null, staging=false, seq=0, latestEvent=-Infinity;
+function draw(){
+ const s=model.read();
+ byId('badge').textContent=s.placed.length+' / 3 set';
+ byId('status').textContent=s.msg||'Make a fox out of three paper shapes. Dwell a piece, then dwell its matching slot.';
+ byId('pieces').hidden=s.selected!==null;
+ byId('slots').hidden=s.selected===null;
+ for(const p of TYPES)document.querySelector('[data-act=p-'+p+']').disabled=s.placed.includes(p);
+ for(let n=1;n<=3;n++){const filled=s.placed.some(p=>SLOTS[p]===n);byId('shape'+n).setAttribute('fill',filled?COLORS[n]:'#392f48');byId('shape'+n).setAttribute('stroke-dasharray',filled?'none':'4 4');}
+ byId('eye').setAttribute('visibility',s.placed.includes('ear')?'visible':'hidden');
+ document.querySelector('[data-act=hint]').setAttribute('aria-pressed',String(s.hint));document.querySelector('[data-act=play]').setAttribute('aria-pressed',String(!s.hint));
+ byId('hintBox').textContent=s.hint?(s.selected?'Try slot '+SLOTS[s.selected]+' for the '+s.selected+'.':'Look for the thin tail, wide body, and tilted ear. Pick any to begin.'):'';
+}
+const gate=makeGate(name=>{model.action(name);draw();if(name==='replay'||name.startsWith('p-')||name.startsWith('s-'))staging=true;});
+function point(e){
+ const now=performance.now(), at=e.timeStamp;
+ if(!Number.isFinite(at)||at<=latestEvent||at>now||now-at>INPUT_MAX_AGE){pos=null;gate.interrupt(now);return;}
+ latestEvent=at;
+ const h=document.elementFromPoint(e.clientX,e.clientY), b=h&&h.closest('button[data-act]:not([disabled])');
+ pos={x:e.clientX,y:e.clientY,at,seq:++seq,eventTarget:b?b.dataset.act:null};
+}
+function end(e){if(owner===null||owner===e.pointerId){if(owner===e.pointerId)owner=null;pos=null;gate.interrupt(performance.now());}}
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){point(e);return;}if(owner!==null&&owner!==e.pointerId){end({pointerId:owner});return;}if(owner===null)gate.interrupt(performance.now());owner=e.pointerId; point(e);});
+document.addEventListener('pointermove',e=>{if((e.pointerType==='mouse'&&owner===null)||owner===e.pointerId)point(e);});
+document.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')end(e);});
+document.addEventListener('pointercancel',end);
+document.documentElement.addEventListener('pointerleave',()=>{if(owner===null){pos=null;gate.interrupt(performance.now());}});
+window.addEventListener('blur',()=>{owner=null;pos=null;gate.interrupt(performance.now());});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){owner=null;pos=null;gate.interrupt(performance.now());}});
+document.addEventListener('click',e=>{if(e.target.closest('button[data-act]')){e.preventDefault();e.stopPropagation();}},true);
+function tick(t){
+ const hit=pos&&document.elementFromPoint(pos.x,pos.y);
+ const b=hit&&hit.closest('button[data-act]:not([disabled])');
+ const result=gate.step(t,b?b.dataset.act:null,pos);
+ const display=result&&b&&b.isConnected&&!b.closest('[hidden]')?b:null;
+ if(hot&&hot!==display){hot.dataset.hot='false';hot.style.removeProperty('--progress');}
+ hot=display;
+ if(hot){hot.dataset.hot='true';hot.style.setProperty('--progress',Math.round(result.ratio*100)+'%');}
+ if(staging){staging=false;gate.interrupt(t);}
+ requestAnimationFrame(tick);
+}
+draw();requestAnimationFrame(tick);
+</script></body></html>
