@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A local, continuous-touch photo strip layout preview with illustrated placeholders.">
+<meta name="description" content="A local, touch and keyboard photo strip layout preview with illustrated placeholders.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Photo Strip Studio · PosePointer</title>
 <style>
@@ -15,8 +15,8 @@ header{display:flex;justify-content:space-between;align-items:end;gap:6px;paddin
 .kicker,.badge{font-size:clamp(8px,2vw,11px);font-weight:850;letter-spacing:.18em;text-transform:uppercase;color:#e6bcd0}
 h1{font:500 clamp(29px,6.2vw,69px)/.98 Georgia,serif;letter-spacing:-.055em;margin:3px 0 1px}
 .badge{padding:5px 7px;border:1px solid #b27f9966;border-radius:14px;white-space:nowrap;margin-bottom:2px}
-.stage{isolation:isolate;position:relative;display:grid;gap:clamp(6px,1.2vw,12px);grid-template-rows:minmax(244px,1fr) auto;padding:clamp(7px,1.6vw,13px);border:1px solid #a993a45e;border-radius:clamp(12px,2.5vw,26px);background:#27212c;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden;min-height:0;flex:1}
-.stage>*{pointer-events:none}
+.stage{isolation:isolate;position:relative;display:grid;gap:clamp(6px,1.2vw,12px);grid-template-rows:minmax(244px,1fr) auto;padding:clamp(7px,1.6vw,13px);border:1px solid #a993a45e;border-radius:clamp(12px,2.5vw,26px);background:#27212c;touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden;min-height:0;flex:1}
+.cursor,.paper-bay{pointer-events:none}
 .paper-bay{min-height:0;isolation:isolate;position:relative;display:grid;place-items:center;overflow:hidden;border:1px solid #b2929559;border-radius:clamp(9px,2vw,18px);background:radial-gradient(ellipse at 40% 25%,#b49a8f55 0%,transparent 65%),repeating-linear-gradient(135deg,#4a394133 0px,#4a394133 1px,transparent 1px,transparent 12px),#382d37}
 .paper-bay::before,.paper-bay::after{position:absolute;font-size:clamp(8px,1.9vw,11px);font-weight:800;letter-spacing:.15em;color:#e3c6d0da;text-transform:uppercase}
 .paper-bay::before{content:"02 / Proof";left:8px;top:8px}
@@ -31,8 +31,8 @@ h1{font:500 clamp(29px,6.2vw,69px)/.98 Georgia,serif;letter-spacing:-.055em;marg
 .group-title{margin:0 2px;color:#e3bacf;font-size:clamp(8px,2.1vw,11px);font-weight:850;letter-spacing:.15em;text-transform:uppercase}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .tools{grid-template-columns:1fr 1fr}
-.tile{--fill:0%;isolation:isolate;position:relative;display:flex;gap:7px;align-items:center;justify-content:center;border:1px solid #a3889d87;border-radius:9px;min-height:clamp(46px,6.1vh,57px);padding:2px 4px;background:#352b38;overflow:hidden;text-align:center;font-weight:760;font-size:clamp(10px,2.65vw,15px);white-space:nowrap;color:#fff2ec}
-.tile::before{content:"";position:absolute;inset:0;z-index:-1;transform:scaleX(var(--fill));transform-origin:left;background:#9c627d}
+.tile{appearance:none;margin:0;font-family:inherit;line-height:normal;--fill:0%;isolation:isolate;position:relative;display:flex;gap:7px;align-items:center;justify-content:center;border:1px solid #a3889d87;border-radius:9px;min-height:clamp(46px,6.1vh,57px);padding:2px 4px;background:#352b38;overflow:hidden;text-align:center;font-weight:760;font-size:clamp(10px,2.65vw,15px);white-space:nowrap;color:#fff2ec}
+.tile::before{content:"";position:absolute;inset:0;z-index:-1;transform:scaleX(var(--fill));transform-origin:left;background:#884e68}
 .tile[aria-current="true"]{border-color:#f8cdb8;background:#573c4c}
 .tile[data-unavailable="true"]{color:#bdafba;background:#251f29}
 .swatch{width:10px;height:10px;border:1px solid #422d34;border-radius:50%;background:var(--sample);flex:none}
@@ -48,33 +48,74 @@ footer{padding:0 4px;margin:0;color:#e6c6d5;font-size:clamp(9px,2.15vw,12px);lin
 .paper-bay{grid-column:2;grid-row:1}.panel{grid-column:1;grid-row:1;padding:0 2px;gap:4px}.group{gap:2px}.group-title{font-size:8px}
 .tile{min-height:44px;font-size:11px}.tiles{gap:4px}.intro strong{font-size:13px}#readout{font-size:10px}#proof svg{max-height:66svh;max-width:41vw}
 footer{font-size:9px;line-height:1.15}}
+/* Compact layout uses the same controls and selection history. */
+.tile:focus-visible{outline:3px solid #ffdfa0;outline-offset:1px;z-index:2}
+.tile{scroll-margin-block:6px}
+.compact .shell{width:min(100%,var(--visible),620px);min-height:0;gap:6px;padding:6px;overflow-wrap:anywhere}
+.compact header{display:block;padding:0 3px}
+.compact .kicker{font-size:.625rem;letter-spacing:.12em}
+.compact .badge{display:none}
+.compact h1{font-size:1.55rem;line-height:1.06;letter-spacing:-.04em}
+.compact .stage{display:flex;flex-direction:column;gap:6px;border-radius:12px;padding:6px;overflow:visible;touch-action:manipulation;min-height:0}
+.compact .paper-bay{height:var(--bay);flex:none}
+.compact .paper-bay::before,.compact .paper-bay::after{font-size:.56rem;letter-spacing:.08em}
+.compact #proof{width:100%;height:93%}
+.compact #proof>svg{max-height:none;max-width:100%}
+.compact #proof svg svg{filter:none;max-height:none;max-width:none}
+.compact .panel{display:flex;flex-direction:column;padding:0;gap:6px;container-type:inline-size}
+.compact .intro{display:grid;grid-template-columns:minmax(0,1fr);position:sticky;top:var(--viewport-top,0px);z-index:5;background:#27212c;padding:4px;border-radius:5px}
+.compact .intro strong{font-size:.81rem;line-height:1.2}
+/* Reserve the longest status so a preview never moves a button under a hold. */
+.compact #readout,.compact .intro::after{grid-area:2/1;font-size:.81rem;line-height:1.25;min-height:1.3em;margin:2px 0 0}
+.compact .intro::after{content:"Blush paper · 4 pictures";visibility:hidden}
+.compact .group{gap:3px}
+.compact .group-title{font-size:.64rem;letter-spacing:.13em}
+.compact .tiles{gap:4px}
+.compact .tile{min-height:46px;font-size:.81rem;padding:4px 2px;gap:4px;white-space:normal;overflow:visible;line-height:1.2;min-width:0}
+.compact .tile::before{border-radius:8px}
+.compact .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+.compact footer{font-size:.73rem;line-height:1.3;padding:0 3px}
+@container (max-width: 15.4rem){.compact .tiles{grid-template-columns:1fr}}
+@container (min-width: 19rem){.compact .tile{font-size:.94rem}}
+.compact.shallow .kicker{display:none}
+.compact.shallow h1{margin:0;font-size:1.25rem}
+.compact.shallow .paper-bay{order:1}
+.compact.shallow .intro{padding:2px}
+.compact.pinched .shell{margin-inline-start:var(--viewport-left,0px)}
+.compact.short .intro{position:static}
+.compact.narrow .paper-bay::before,.compact.narrow .paper-bay::after{display:none}
+@media (forced-colors:active){
+  .tile[aria-current="true"]{border:3px solid Highlight}
+  .tile:focus-visible{outline-color:Highlight}
+  .tile[aria-disabled="true"]{color:GrayText}
+}
 </style>
 </head>
 <body>
 <main class="shell">
-<header><div><div class="kicker">PosePointer · Proof desk / 01</div><h1>Photo Strip Studio</h1></div><div class="badge">Touch only</div></header>
-<section class="stage" id="stage" aria-label="Photo Strip Studio. Keep one finger down, glide onto a tile for a preview, and dwell to apply.">
+<header><div><div class="kicker">PosePointer · Proof desk / 01</div><h1>Photo Strip Studio</h1></div><div class="badge">Touch + keys</div></header>
+<section class="stage" id="stage" aria-label="Photo Strip Studio controls" aria-describedby="gesture help">
   <div class="paper-bay"><div id="proof" role="img" aria-label="Illustrated mock photo strip"></div></div>
   <div class="panel">
-    <div class="intro"><strong>Glide to preview. Hold to apply.</strong><p id="readout" aria-live="polite">Ivory paper · 3 pictures</p></div>
-    <div class="group"><div class="group-title">Paper</div><div class="tiles">
-      <div class="tile" data-key="style:ivory" aria-current="true"><span class="swatch" style="--sample:#fff3d6"></span>Ivory</div>
-      <div class="tile" data-key="style:mint" aria-current="false"><span class="swatch" style="--sample:#d5efe1"></span>Mint</div>
-      <div class="tile" data-key="style:blush" aria-current="false"><span class="swatch" style="--sample:#f4dcea"></span>Blush</div>
+    <div class="intro"><strong id="gesture">Glide to preview. Hold to apply.</strong><p id="readout" role="status" aria-live="polite" aria-atomic="true">Ivory paper · 3 pictures</p></div>
+    <div class="group" role="group" aria-labelledby="paper-label"><div class="group-title" id="paper-label">Paper</div><div class="tiles">
+      <button type="button" class="tile" data-key="style:ivory" aria-current="true"><span class="swatch" style="--sample:#fff3d6"></span>Ivory</button>
+      <button type="button" class="tile" data-key="style:mint" aria-current="false"><span class="swatch" style="--sample:#d5efe1"></span>Mint</button>
+      <button type="button" class="tile" data-key="style:blush" aria-current="false"><span class="swatch" style="--sample:#f4dcea"></span>Blush</button>
     </div></div>
-    <div class="group"><div class="group-title">Layout</div><div class="tiles">
-      <div class="tile" data-key="layout:2" aria-current="false">2 pictures</div>
-      <div class="tile" data-key="layout:3" aria-current="true">3 pictures</div>
-      <div class="tile" data-key="layout:4" aria-current="false">4 pictures</div>
+    <div class="group" role="group" aria-labelledby="layout-label"><div class="group-title" id="layout-label">Layout</div><div class="tiles">
+      <button type="button" class="tile" data-key="layout:2" aria-current="false">2 pictures</button>
+      <button type="button" class="tile" data-key="layout:3" aria-current="true">3 pictures</button>
+      <button type="button" class="tile" data-key="layout:4" aria-current="false">4 pictures</button>
     </div></div>
-    <div class="group"><div class="group-title">History</div><div class="tiles tools">
-      <div class="tile" data-key="undo" data-unavailable="true">Undo</div>
-      <div class="tile" data-key="reset">Restart</div>
+    <div class="group" role="group" aria-labelledby="history-label"><div class="group-title" id="history-label">History</div><div class="tiles tools">
+      <button type="button" class="tile" data-key="undo" aria-disabled="true" data-unavailable="true">Undo</button>
+      <button type="button" class="tile" data-key="reset">Restart</button>
     </div></div>
   </div>
   <div class="cursor" id="cursor" aria-hidden="true" hidden></div>
 </section>
-<footer>Fictional silhouettes only. No camera, photo upload, or printing. Always keep a finger on the stage; lifting never applies a change.</footer>
+<footer id="help">Tab to preview. Enter or Space to apply. Escape cancels the preview. Lifting never applies a change. Fictional portraits only. No camera, uploads or printing.</footer>
 </main>
 <script>
 "use strict";
@@ -84,6 +125,7 @@ footer{font-size:9px;line-height:1.15}}
   const cursor=document.getElementById("cursor");
   const readout=document.getElementById("readout");
   const tiles=[...document.querySelectorAll(".tile")];
+  const gesture=document.getElementById("gesture");
   const styles={
     ivory:{name:"Ivory",paper:"#fff5df",mat:"#e8d9bd",ink:"#3c302a",skin:"#a48775",accent:"#a35548",line:"#896d5c"},
     mint:{name:"Mint",paper:"#edf9ed",mat:"#c9e0d3",ink:"#2f443e",skin:"#7e9e8c",accent:"#3e7867",line:"#628e76"},
@@ -91,7 +133,9 @@ footer{font-size:9px;line-height:1.15}}
   };
   const DEFAULT=Object.freeze({style:"ivory",layout:3});
   const DWELL=680, STALL=90, MAX_DELTA=32, CONFIRM_MAX=50, EVENT_MAX_AGE=72, SLOP=16;
-  let committed={...DEFAULT},history=[],active=null,lastRafCallback=null,layoutReady=false,renderKey="";
+  let committed={...DEFAULT},history=[],active=null,lastRafCallback=null,renderKey="";
+  let compact=false,keyboard=false,keyPreview=null,geometry=null,acceptAfter=-Infinity;
+  const contacts=new Set();
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const full=(p)=>p.style+":"+p.layout;
   const same=(a,b)=>a.style===b.style&&a.layout===b.layout;
@@ -131,8 +175,11 @@ footer{font-size:9px;line-height:1.15}}
     if(history.length>24)history.shift();
     render();
   }
+  function attribute(el,name,value){
+    if(el.getAttribute(name)!==value)el.setAttribute(name,value);
+  }
   function render(){
-    const zone=active&&!active.blocked&&!active.latched?active.zone:null;
+    const zone=active?(!active.blocked&&!active.latched?active.zone:null):keyPreview;
     const preview=proposal(zone), show=!same(preview,committed);
     const k=full(preview);
     if(renderKey!==k){
@@ -140,7 +187,7 @@ footer{font-size:9px;line-height:1.15}}
       proof.innerHTML=strip(preview);
       proof.setAttribute("aria-label",styles[preview.style].name+" photo strip with "+preview.layout+" fictional silhouettes");
     }
-    const label=active?.blocked?"Move off the tiles to rearm":show?
+    const label=active?.blocked?(compact?"Lift, then hold again":"Move off the tiles to rearm"):show?
       "Preview · "+styles[preview.style].name+" / "+preview.layout:
       styles[committed.style].name+" paper · "+committed.layout+" pictures";
     if(readout.textContent!==label)readout.textContent=label;
@@ -148,9 +195,13 @@ footer{font-size:9px;line-height:1.15}}
     for(const tile of tiles){
       const key=tile.dataset.key;
       tile.style.setProperty("--fill",active?.zone===key?progress+"%":"0%");
-      if(key.startsWith("style:"))tile.setAttribute("aria-current",String(key==="style:"+committed.style));
-      if(key.startsWith("layout:"))tile.setAttribute("aria-current",String(key==="layout:"+committed.layout));
-      if(key==="undo")tile.dataset.unavailable=String(!history.length);
+      if(key.startsWith("style:"))attribute(tile,"aria-current",String(key==="style:"+committed.style));
+      if(key.startsWith("layout:"))attribute(tile,"aria-current",String(key==="layout:"+committed.layout));
+      if(key==="undo"){
+        const unavailable=String(!history.length);
+        attribute(tile,"data-unavailable",unavailable);
+        attribute(tile,"aria-disabled",unavailable);
+      }
     }
     cursor.hidden=!active||!active.inside;
     if(active?.inside){
@@ -170,13 +221,16 @@ footer{font-size:9px;line-height:1.15}}
     if(inside)for(const tile of tiles){
       const b=tile.getBoundingClientRect();
       if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom){
-        zone=tile.dataset.key;break;
+        // Sticky instructions may cover a scrolled tile.
+        if(!compact||document.elementFromPoint(e.clientX,e.clientY)?.closest(".tile")===tile)zone=tile.dataset.key;
+        break;
       }
     }
     return {x:clamp(x/Math.max(1,r.width),0,1),y:clamp(y/Math.max(1,r.height),0,1),px:x,py:y,inside,zone};
   }
   function invalidate(t){
-    if(!active||active.blocked)return;
+    if(!active)return;
+    if(active.blocked){active.validAfter=t;return;}
     active.blocked=true;active.validAfter=t;active.credit=0;active.ready=false;active.lastTick=null;active.zone=null;
     render();
   }
@@ -191,19 +245,26 @@ footer{font-size:9px;line-height:1.15}}
   }
   function start(e){
     const t=performance.now();
-    if(active||e.pointerType!=="touch"||!usable(e,t))return;
+    if(active||e.pointerType!=="touch"||contacts.size!==1||!usable(e,t)||eventTime(e)<acceptAfter)return;
+    if(viewChanged())return;
     const q=coordinates(e);
-    if(!q.inside)return;
+    if(!q.inside||(compact&&!q.zone))return;
+    if(e.cancelable)e.preventDefault();
     active={...q,id:e.pointerId,ax:q.px,ay:q.py,credit:0,startAt:t,validAfter:-Infinity,latched:false,ready:false,blocked:false,lastTick:null};
     try{stage.setPointerCapture(e.pointerId);}catch{}
     render();
   }
   function move(e){
-    if(!active||active.id!==e.pointerId||e.pointerType!=="touch")return;
+    if(!active||active.id!==e.pointerId||e.pointerType!=="touch"||viewChanged())return;
     const t=performance.now();
     detectGap(t);
     if(!usable(e,t))return;
     const q=coordinates(e), moved=Math.hypot(q.px-active.px,q.py-active.py)>1;
+    // In the scrollable layout a swipe must never slide into a choice.
+    if(compact){
+      if(active.blocked)return;
+      if(q.zone!==active.zone||Math.hypot(q.px-active.ax,q.py-active.ay)>SLOP){clear();return;}
+    }
     if(active.blocked){
       /* A queued move from before the stall is not fresh. The finger must really
          move through an in-stage neutral region before another hold can count. */
@@ -228,15 +289,97 @@ footer{font-size:9px;line-height:1.15}}
     active=null;
     render();
   }
-  function clear(){active=null;lastRafCallback=null;render();}
-  function resized(){
-    if(layoutReady)invalidate(performance.now());
-    layoutReady=true;
+  function clear(){
+    active=null;keyPreview=null;lastRafCallback=null;render();
   }
+  // Pinch zoom can change only the visual viewport. A change retires the
+  // current contact completely, including a hold awaiting confirmation.
+  function metrics(){
+    const v=window.visualViewport;
+    return [innerWidth,innerHeight,v?.width??innerWidth,v?.height??innerHeight,
+      v?.scale??1,v?.offsetLeft??0,v?.offsetTop??0,scrollX,scrollY];
+  }
+  function fitStatus(){
+    const height=window.visualViewport?.height??innerHeight;
+    // With enlarged text a pinned status can conceal the focused control.
+    document.documentElement.classList.toggle("short",compact&&gesture.parentElement.offsetHeight>height/2-29);
+  }
+  function alignView(m){
+    const root=document.documentElement;
+    root.style.setProperty("--viewport-left",m[5]+"px");
+    root.style.setProperty("--viewport-top",m[6]+"px");
+  }
+  function layout(m=metrics()){
+    if(geometry){acceptAfter=performance.now();clear();}
+    geometry=m;
+    const [w,h,vw,vh,scale]=m;
+    const landscape=w>=540&&h>=310&&h<=520&&w>h;
+    compact=scale>1.001||!(landscape||(w>=360&&h>=760)||(w>=720&&h>=610));
+    const root=document.documentElement;
+    root.classList.toggle("compact",compact);
+    root.classList.toggle("shallow",vh<280);
+    root.classList.toggle("pinched",scale>1.001);
+    alignView(m);
+    root.classList.toggle("narrow",vw<230);
+    root.style.setProperty("--visible",Math.floor(vw)+"px");
+    root.style.setProperty("--bay",clamp(Math.floor(vh*.29),108,225)+"px");
+    // The proof's natural size can vary by aspect ratio and font metrics.
+    // Reflow before any control or its focus ring would fall outside the stage.
+    if(!compact){
+      gesture.textContent="Glide to preview. Hold to apply.";
+      compact=tiles.some(tile=>{
+        const r=tile.getBoundingClientRect();
+        return r.bottom+scrollY+4>vh||r.right+scrollX+4>vw||
+          tile.scrollWidth>tile.clientWidth||tile.scrollHeight>tile.clientHeight;
+      });
+      if(compact)root.classList.add("compact");
+    }
+    if(compact)gesture.textContent="Hold to apply. Swipe to scroll.";
+    fitStatus();
+  }
+  function viewChanged(){
+    const m=metrics();
+    if(geometry&&m.every((n,i)=>n===geometry[i]))return false;
+    layout(m);return true;
+  }
+  function scrolled(){
+    // Keyboard focus also scrolls the document. Keep that preview visible.
+    if(active){acceptAfter=performance.now();clear();}
+    const m=metrics();
+    if(!geometry||m.slice(0,5).some((n,i)=>n!==geometry[i])){
+      layout(m);return;
+    }
+    alignView(m);geometry=m;
+  }
+  function contact(e){
+    keyboard=false;
+    if(keyPreview){keyPreview=null;render();}
+    if(e.pointerType!=="touch")return;
+    contacts.add(e.pointerId);
+    if(contacts.size>1)clear();
+  }
+  function keys(e){
+    if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==="Tab"){keyboard=true;clear();return;}
+    if(e.key==="Escape"){clear();return;}
+    if(!tiles.includes(e.target)||(e.key!=="Enter"&&e.key!==" "))return;
+    e.preventDefault();
+    if(e.repeat||active||contacts.size||eventTime(e)<acceptAfter)return;
+    keyboard=true;keyPreview=null;
+    apply(e.target.dataset.key);
+  }
+  function focus(e){
+    if(!keyboard||!tiles.includes(e.target))return;
+    clear();keyPreview=e.target.dataset.key;
+    if(compact)e.target.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+    render();
+  }
+  function leave(){contacts.clear();keyboard=false;clear();}
   function frame(){
     // The browser's RAF argument is the animation sample time, not when this
     // callback actually ran. Use consecutive callback-local clock samples for
     // both lateness and credit; handlers never advance this baseline.
+    if(active)viewChanged();
     const t=performance.now();
     detectGap(t);
     lastRafCallback=t;
@@ -263,19 +406,33 @@ footer{font-size:9px;line-height:1.15}}
         }
       }
     }
-    render();
+    if(active)render();
     requestAnimationFrame(frame);
   }
+  window.addEventListener("pointerdown",contact,true);
+  for(const k of ["pointerup","pointercancel"])window.addEventListener(k,e=>{
+    contacts.delete(e.pointerId);end(e);
+  },true);
   stage.addEventListener("pointerdown",start);
   stage.addEventListener("pointermove",move);
-  for(const k of ["pointerup","pointercancel","lostpointercapture"])stage.addEventListener(k,end);
-  window.addEventListener("blur",clear);
-  window.addEventListener("resize",resized);
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)clear();});
-  resized();
+  stage.addEventListener("lostpointercapture",end);
+  window.addEventListener("keydown",keys,true);
+  stage.addEventListener("focusin",focus);
+  stage.addEventListener("focusout",()=>{if(keyPreview){keyPreview=null;render();}});
+  for(const k of ["blur","pagehide"])window.addEventListener(k,leave);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)leave();});
+  for(const target of [window,window.visualViewport]){
+    target?.addEventListener("resize",()=>layout());
+    target?.addEventListener("scroll",scrolled,{passive:true});
+  }
+  layout();
   if("ResizeObserver" in window){
+    new ResizeObserver(fitStatus).observe(gesture.parentElement);
     let initial=true;
-    new ResizeObserver(()=>{if(initial){initial=false;return;}resized();}).observe(stage);
+    new ResizeObserver(()=>{
+      if(!initial&&active){acceptAfter=performance.now();clear();}
+      initial=false;
+    }).observe(stage);
   }
   render();requestAnimationFrame(frame);
 })();
