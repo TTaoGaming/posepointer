@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirror Booth early access</title>
+<style>
+/* one column, tonal rounded blocks, big touch targets like the booth's own buttons */
+:root{--bg:#f7f3fc;--card:#ffffff;--tint:#e9ddfb;--ink:#1d1a24;--mute:#575064;--acc:#5b33b5;--on:#ffffff;--warn:#ffe2a8;--wink:#3d2a00;
+--head:"Outfit",system-ui,sans-serif;--body:"Figtree",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15121b;--card:#201c29;--tint:#34294d;--ink:#ece6f4;--mute:#bdb4cc;--acc:#cbb4ff;--on:#27114f;--warn:#4a3808;--wink:#ffe2a8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15121b;--card:#201c29;--tint:#34294d;--ink:#ece6f4;--mute:#bdb4cc;--acc:#cbb4ff;--on:#27114f;--warn:#4a3808;--wink:#ffe2a8;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--body)}
+main{max-width:640px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--head);line-height:1.15;margin:0 0 8px;text-wrap:balance}
+h1{font-size:40px;font-weight:800}h2{font-size:24px}h3{font-size:18px;margin-top:14px}
+section{background:var(--card);border-radius:28px;padding:20px}
+.hero{background:var(--tint)}.draft{background:var(--warn);color:var(--wink);border-radius:20px;padding:14px 18px}
+.buy{display:block;text-decoration:none;background:var(--acc);color:var(--on);border-radius:999px;padding:16px;text-align:center;font:600 19px var(--head);margin:14px 0 4px}
+.small{color:var(--mute);font-size:15px}p{margin:0 0 10px}ol,ul{margin:0;padding-left:22px}li{margin-bottom:6px}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav a{background:var(--card);color:var(--acc);border-radius:999px;padding:8px 14px;text-decoration:none;font-weight:600}
+.b{background:var(--warn);color:var(--wink);border-radius:6px;padding:0 4px}
+figure{margin:12px 0 0}img{display:block;width:100%;border-radius:18px}figcaption{color:var(--mute);font-size:15px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<section class="hero">
+<h1>Mirror Photo Booth: early access</h1>
+<p>A mirror photo booth for a Windows PC, webcam and TV. Guests press its buttons by holding a hand over them, without touching anything.</p>
+<a class="buy" href="mailto:hello@tommytai.dev?subject=Booth%20early%20access&amp;body=My%20US%20state%3A%0AMy%20PC%2C%20graphics%20card%20and%20Windows%20version%3A%0AMy%20camera%20and%20screen%3A%0ADo%20you%20run%20a%20booth%20business%3F%0AMy%20next%20event%3A%0A">Ask for early access</a>
+<p class="small">Or write to hello@tommytai.dev. Nothing is charged when you ask, and there is no download on this page.</p>
+<p><b>This is an early version, not ready for an event yet.</b> It has been tested with recorded video only. It has not been tried with a live camera, real guests or a real printer, and no phone has scanned its code. Some buttons do not yet press reliably by hand; a fix is being tested.</p>
+<figure><img src="pictures/choose.jpg" alt="Booth screen with four buttons: Photo strip, Glam, Moving photo, AR mirror"><figcaption>Choosing. Stock video stands in for the camera in all three pictures, and a script pressed the buttons.</figcaption></figure>
+</section>
+
+<section>
+<h2>Four things guests can pick</h2>
+<ul>
+<li><b>Photo strip:</b> several shots on one strip.</li>
+<li><b>Glam:</b> a black-and-white glamour photo.</li>
+<li><b>Moving photo:</b> a short looping GIF.</li>
+<li><b>AR mirror:</b> big hats, ears and accessories that follow the guest's head.</li>
+</ul>
+<figure><img src="pictures/ar-hat.jpg" alt="AR mirror with a large cowboy hat on the person"><figcaption>AR mirror with a hat on.</figcaption></figure>
+</section>
+
+<section>
+<h2>Getting the photo</h2>
+<p>The photo screen shows a code. It is built so a phone on the same Wi-Fi as the PC can scan it and save the photo, for up to 60 minutes. The screen clears for the next guest after about 20 seconds.</p>
+<figure><img src="pictures/phone-code.jpg" alt="Photo screen with a code to scan"><figcaption>The code a guest scans.</figcaption></figure>
+<h3>Pay to print (your choice to switch on)</h3>
+<p>You set the price. The guest pays your own checkout, a staff member types a PIN, and the booth prints. The booth itself takes no payment. It has only been tried with pretend money and a pretend printer.</p>
+</section>
+
+<section>
+<h2>Price</h2>
+<p>Free to try on your own PC during early access, for up to 60 days.</p>
+<p>To use it at a paid event, the first ten owners pay <b>$99 a year</b>. Later there will also be a 5% fee on guest payments made through the booth's own pay button. That button does not exist yet, so no 5% is charged now.</p>
+</section>
+
+<section>
+<h2>What you need</h2>
+<p>A Windows 10 or 11 PC (64-bit) with a graphics card, Edge or Chrome, a webcam, and a TV or monitor. Without a graphics card the booth follows hands much less well. Microsoft's Visual C++ runtime is needed; the booth links to the download if it is missing. For phone codes, use Wi-Fi that guests can join and allow the booth in the Windows firewall question.</p>
+</section>
+
+<section>
+<h2>Know before you ask</h2>
+<ul>
+<li>It finds faces and hands in the camera picture so it can work. It does not identify anyone.</li>
+<li>Photos, including the unedited originals, stay on your PC until you delete them.</li>
+<li>It photographs whoever is in front when the countdown ends, even if someone else pressed the button.</li>
+<li>The last photo can be seen and scanned until the screen clears, about 20 seconds.</li>
+<li>Anyone on the same Wi-Fi who has a photo's long address can open it for 60 minutes.</li>
+<li>Keep posters and screens playing video out of the camera's view.</li>
+<li>Start with one or two guests in view. Large groups are not shown to work.</li>
+<li>Windows may warn about the download, or block it if Smart App Control is on.</li>
+</ul>
+</section>
+
+<section>
+<h2>Who can ask</h2>
+<p>Booth owners and event hosts in the United States, except Illinois and Texas for now.</p>
+<p class="small">What you send is used only to answer you about early access. It is not sold or shared.</p>
+</section>
+</main>
+</body>
+</html>
