@@ -1,0 +1,225 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polar Rink · PosePointer Arcade</title>
+<style>
+:root{color-scheme:dark;background:#101626;color:#eef5ff;font:600 16px/1.28 system-ui,sans-serif;--ice:#a6e7f9;--muted:#b9c8e4}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;padding:clamp(8px,3vw,26px)}
+main{width:min(100%,495px);margin:0 auto;display:grid;gap:8px}
+.kicker{margin:0;color:#a7e8e2;font-size:.64rem;font-weight:800;letter-spacing:.23em;text-transform:uppercase}
+h1{margin:2px 0 2px;letter-spacing:-.065em;line-height:.94;font-size:clamp(2rem,10vw,3.1rem);font-weight:900}
+.intro{margin:6px 0 0;color:var(--muted);font-size:.85rem}
+.rink{width:min(100%,460px);justify-self:center}
+canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;border:1px solid #8bb7d4;border-radius:17px; background:#152238}
+.status{display:flex;gap:9px;justify-content:space-between;font-size:.75rem;color:var(--muted);margin:0}
+.status b{color:#d9f9ff}
+@media(max-height:450px) and (orientation:landscape){
+ body{padding:8px 12px}
+ main{width:min(100%,820px);min-height:0;grid-template-columns:minmax(150px,1fr) minmax(0,1.36fr);grid-template-rows:auto 1fr;align-items:start;gap:4px 10px}
+ .read{grid-column:1;grid-row:1;margin:12px 0 0}
+ .status{grid-column:1;grid-row:2;display:grid;gap:4px}
+ .rink{grid-column:2;grid-row:1/3;width:min(100%, calc((100dvh - 18px) * .8214));justify-self:center}
+ h1{font-size:clamp(2rem,6vw,2.9rem)}
+}
+</style></head><body>
+<main><header class="read"><p class="kicker">PosePointer · Single player</p><h1>Polar Rink</h1><p class="intro">Keep one finger down. Slide your teal mallet to hit the puck. First to five wins.</p></header>
+<div class="rink"><canvas id="rink" width="460" height="560" role="img" aria-label="Air hockey rink with a teal player mallet and pink computer mallet."></canvas></div>
+<p class="status"><b id="ann" aria-live="polite">Ready to serve</b><span>No clicks · No camera</span></p></main>
+<script>
+'use strict';
+function createRink(){
+ const W=460,H=560, MID=H/2, R=10, M=25, WALL=12, GOAL=86, DWELL=650, CAP=32, REGULAR=50, STALL=90;
+ const button={x:60,y:218,w:340,h:122};
+ const s={phase:'ready',player:0,cpu:0,serveNo:0,puck:{x:W/2,y:MID,vx:0,vy:0},
+          human:{x:W/2,y:440,vx:0,vy:0},bot:{x:W/2,y:121,vx:0,vy:0},
+          owner:null,point:null,target:{x:W/2,y:440},rearm:false,credit:0,qualify:false,inside:false,lastFrame:null,stallAt:null};
+ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), isInside=({x,y})=>x>=button.x&&x<=button.x+button.w&&y>=button.y&&y<=button.y+button.h;
+ function clearHold(rearm=false){s.credit=0;s.qualify=false;s.inside=false;s.rearm=rearm;}
+ function freeze(){if(s.phase==='play')s.phase='paused';clearHold(true);}
+ function aim(x,y){s.target.x=clamp(x,WALL+M,W-WALL-M);s.target.y=clamp(y,MID+M+3,H-WALL-M);}
+ function update(id,x,y,moved,eventTime){
+  if(s.owner===null||id!==s.owner||!Number.isFinite(x)||!Number.isFinite(y))return false;
+  if(moved&&s.stallAt!==null&&(!Number.isFinite(eventTime)||eventTime<=s.stallAt))return false;
+  s.point={x,y};
+  if(x<0||x>W||y<0||y>H){freeze();return true;}
+  if(s.phase==='play'){aim(x,y);return true;}
+  if(!isInside(s.point)){
+   if(moved){s.stallAt=null;clearHold(false);}
+   return true;
+  }
+  return true;
+ }
+ function down(id,x,y){
+  if(s.owner!==null||!Number.isInteger(id)||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>W||y<0||y>H)return false;
+  s.owner=id;return update(id,x,y,false);
+ }
+ function up(id){
+  if(s.owner===null||id!==s.owner)return false;
+  freeze();s.owner=null;s.point=null;s.human.vx=s.human.vy=0;return true;
+ }
+ function resetPositions(){
+  Object.assign(s.puck,{x:W/2,y:MID,vx:0,vy:0});
+  Object.assign(s.human,{x:W/2,y:440,vx:0,vy:0});
+  Object.assign(s.bot,{x:W/2,y:121,vx:0,vy:0});aim(W/2,440);
+ }
+ function begin(){
+  if(s.phase==='paused'){s.phase='play';}
+  else{
+   if(s.phase==='ready'||s.phase==='win'||s.phase==='lose'){
+    s.player=s.cpu=s.serveNo=0;
+   }
+   resetPositions();
+   s.serveNo++;s.puck.vx=[-140,112,168,-121][(s.serveNo-1)%4];
+   s.puck.vy=240;s.phase='play';
+  }
+  if(s.point)aim(s.point.x,s.point.y);
+  clearHold(true);
+ }
+ function stepBody(m,tx,ty,speed,dt){
+  const dx=tx-m.x,dy=ty-m.y,dist=Math.hypot(dx,dy);
+  const factor=dist?Math.min(speed,dist/dt)/dist:0;
+  m.vx=dx*factor;m.vy=dy*factor;m.x+=m.vx*dt;m.y+=m.vy*dt;
+ }
+ function mallet(p,m,bot){
+  let dx=p.x-m.x,dy=p.y-m.y,len=Math.hypot(dx,dy);
+  if(len>=M+R)return;
+  if(len<.001){dy=bot?1:-1;dx=0;len=1;}
+  const nx=dx/len,ny=dy/len;
+  p.x=m.x+nx*(M+R+.1);p.y=m.y+ny*(M+R+.1);
+  const impact=(m.vx-p.vx)*nx+(m.vy-p.vy)*ny;
+  if(impact>0){
+   let impulse=Math.min(900,impact*1.65);
+   p.vx+=nx*impulse;p.vy+=ny*impulse;
+   const speed=Math.hypot(p.vx,p.vy),limit=bot?620:790;
+   if(speed>limit){p.vx*=limit/speed;p.vy*=limit/speed;}
+  }
+ }
+ function goal(player){
+  if(player)s.player++;else s.cpu++;
+  resetPositions();
+  s.phase=s.player===5?'win':s.cpu===5?'lose':'serve';
+  clearHold(true);
+ }
+ function physics(dt){
+  const p=s.puck;
+  stepBody(s.human,s.target.x,s.target.y,670,dt);
+  let tx=p.y<MID?clamp(p.x-10,WALL+M,W-WALL-M):W/2;
+  let ty=p.y<MID?clamp(p.y-45,72,MID-M-18):121;
+  if(p.y<72&&Math.abs(p.x-W/2)<GOAL)tx=p.x;
+  stepBody(s.bot,tx,ty,270,dt);
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  const friction=Math.exp(-.19*dt);p.vx*=friction;p.vy*=friction;
+  mallet(p,s.human,false);mallet(p,s.bot,true);
+  if(p.x<WALL+R){p.x=WALL+R;p.vx=Math.abs(p.vx)*.98;}
+  if(p.x>W-WALL-R){p.x=W-WALL-R;p.vx=-Math.abs(p.vx)*.98;}
+  const open=Math.abs(p.x-W/2)<GOAL-R;
+  if(!open&&p.y<WALL+R){p.y=WALL+R;p.vy=Math.abs(p.vy)*.98;}
+  if(!open&&p.y>H-WALL-R){p.y=H-WALL-R;p.vy=-Math.abs(p.vy)*.98;}
+  if(p.y<-R){goal(true);return;}
+  if(p.y>H+R){goal(false);return;}
+  if(Math.hypot(p.vx,p.vy)<14){p.vx=p.x<W/2?26:-26;p.vy=p.y<MID?24:-24;}
+ }
+ function frame(t){
+  if(!Number.isFinite(t))return;
+  const dt=s.lastFrame===null?0:t-s.lastFrame;
+  if(dt<0)return;
+  s.lastFrame=t;
+  if(dt>STALL){if(s.owner!==null){s.stallAt=t;freeze();}return;}
+  if(s.owner===null)return;
+  if(s.phase==='play'){
+   for(let left=Math.min(dt,CAP)/1000;left>0&&s.phase==='play';){
+    const dt2=Math.min(1/240,left);physics(dt2);left-=dt2;
+   }
+   return;
+  }
+  if(s.rearm||!s.point||!isInside(s.point))return;
+  if(!s.inside){s.inside=true;return;}
+  if(dt<=0)return;
+  s.credit+=Math.min(dt,CAP);
+  if(dt>REGULAR){s.qualify=false;return;}
+  if(s.credit<DWELL)return;
+  if(!s.qualify){s.qualify=true;return;}
+  begin();
+ }
+ return {s,W,H,WALL,GOAL,R,M,button,DWELL,down,move:(id,x,y,t)=>update(id,x,y,true,t),up,frame};
+}
+const board=document.getElementById('rink'),ctx=board.getContext('2d'),announcement=document.getElementById('ann');
+const game=createRink(),{s,W,H,WALL,GOAL,R,M,button,DWELL}=game;
+function text(t,x,y,size,color='#eff7ff',weight=760,align='left'){
+ ctx.fillStyle=color;ctx.font=weight+' '+size+'px system-ui, sans-serif';ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillText(t,x,y);
+}
+function rect(x,y,w,h,r,c){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=c;ctx.fill();}
+function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();}
+function ring(x,y,r,c,lw=2){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.stroke();}
+function line(x1,y1,x2,y2,c,lw=2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.stroke();}
+function drawMallet(m,body,edge,letter){
+ circle(m.x+2,m.y+5,M+1,'#081223a8');circle(m.x,m.y,M,edge);circle(m.x,m.y,M-4,body);
+ ring(m.x,m.y,10,'#142737',1.5);text(letter,m.x,m.y+6,15,'#102028',870,'center');
+}
+const prompts={
+ ready:['Serve the puck','Hold here to start'],
+ serve:['Next faceoff','Hold here to serve'],
+ paused:['Rink paused','Hold here to resume'],
+ win:['You win the rink','Hold here to play again'],
+ lose:['CPU takes it','Hold here for a rematch']
+};
+function paint(){
+ const grad=ctx.createLinearGradient(0,0,0,H);
+ grad.addColorStop(0,'#253554');grad.addColorStop(.5,'#192941');grad.addColorStop(1,'#193943');
+ ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ for(let x=23;x<W;x+=21)for(let y=28;y<H;y+=21)circle(x,y,1.1,'#b2d0f12a');
+ const a=W/2-GOAL,b=W/2+GOAL;
+ line(WALL,WALL,WALL,H-WALL,'#afd9ee',3);line(W-WALL,WALL,W-WALL,H-WALL,'#afd9ee',3);
+ line(WALL,WALL,a,WALL,'#afd9ee',3);line(b,WALL,W-WALL,WALL,'#afd9ee',3);
+ line(WALL,H-WALL,a,H-WALL,'#afd9ee',3);line(b,H-WALL,W-WALL,H-WALL,'#afd9ee',3);
+ rect(a,0,GOAL*2,20,5,'#e9a9cd');rect(a,H-20,GOAL*2,20,5,'#9ae8d7');
+ line(WALL,H/2,W-WALL,H/2,'#d2e5fb70',2);
+ ring(W/2,H/2,48,'#a5b9d69a',2);ring(W/2,H/2,8,'#a5b9d69a',2);
+ ring(W/2,95,53,'#afd9ee43');ring(W/2,H-95,53,'#afd9ee43');
+ rect(21,26,104,37,9,'#11213b');
+ rect(W-125,26,104,37,9,'#12323a');
+ text('CPU '+s.cpu,73,53,24,'#fadcf1',850,'center');text('YOU '+s.player,W-73,53,24,'#bdf2e9',850,'center');
+ drawMallet(s.bot,'#eea9cf','#ffdef2','C');drawMallet(s.human,'#8ee7d6','#c5fff0','Y');
+ circle(s.puck.x+2,s.puck.y+3,R+2,'#060b13c7');circle(s.puck.x,s.puck.y,R,'#fff1b8');
+ circle(s.puck.x-2,s.puck.y-2,R*.46,'#fffbdc');
+ let label='Play · You '+s.player+' · CPU '+s.cpu;
+ if(s.phase!=='play'){
+  ctx.fillStyle='#0a12278a';ctx.fillRect(0,0,W,H);
+  rect(button.x,button.y,button.w,button.h,18,'#172746');
+  ctx.beginPath();ctx.roundRect(button.x,button.y,button.w,button.h,18);
+  ctx.strokeStyle='#c2e9ff';ctx.lineWidth=2;ctx.stroke();
+  const [title,desc]=prompts[s.phase];
+  const sub=s.rearm?'Move off the panel, then return and hold.':desc;
+  text(title,W/2,button.y+39,30,'#f4f8ff',880,'center');
+  if(s.rearm){
+   text('Move off the panel',W/2,button.y+68,24,'#c8e1ff',650,'center');
+   text('then return and hold',W/2,button.y+94,24,'#c8e1ff',650,'center');
+  }else{text(sub,W/2,button.y+78,24,'#c8e1ff',650,'center');}
+  rect(button.x+20,button.y+106,button.w-40,8,4,'#344968');
+  if(s.credit>0)rect(button.x+20,button.y+106,(button.w-40)*Math.min(1,s.credit/DWELL),8,4,'#9ae8d7');
+  label=title+' · '+sub;
+ }
+ if(s.point&&s.point.x>=0&&s.point.x<=W&&s.point.y>=0&&s.point.y<=H)ring(s.point.x,s.point.y,13,'#ffffffcf');
+ if(announcement.textContent!==label)announcement.textContent=label;
+}
+function stagePoint(e){
+ const b=board.getBoundingClientRect();
+ return {x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height};
+}
+board.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch')return;
+ const {x,y}=stagePoint(e);
+ if(game.down(e.pointerId,x,y)){board.setPointerCapture(e.pointerId);}
+});
+board.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='touch')return;
+ const {x,y}=stagePoint(e);game.move(e.pointerId,x,y,e.timeStamp);
+});
+const finish=e=>game.up(e.pointerId);
+for(const k of ['pointerup','pointercancel','lostpointercapture'])board.addEventListener(k,finish);
+const stop=()=>{if(s.owner!==null)game.up(s.owner);};
+window.addEventListener('blur',stop);
+window.addEventListener('resize',stop);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+function loop(t){game.frame(t);paint();requestAnimationFrame(loop);}
+paint();requestAnimationFrame(loop);
+</script></body></html>
