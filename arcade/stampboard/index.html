@@ -69,8 +69,8 @@ const $=id=>document.getElementById(id), surface=$('surface'), board=$('board'),
 const symbols={empty:'·',plan:'◇',done:'✓',flag:'!'};
 const cells=Array(15).fill('empty'), buttons=[];
 let mode='plan', previous=null, armedUntil=0, armedBy=null;
-let owner=null,candidate=null,latched=null,x=0,y=0,ax=0,ay=0,since=0,lastFrame=0;
-const DWELL=480,LONG=1100,ARM=5500,DRIFT=11,MAX_FRAME_GAP=230;
+let owner=null,candidate=null,latched=null,x=0,y=0,ax=0,ay=0,credit=0,ready=false,lastFrame=0,recovery=null;
+const DWELL=480,LONG=1100,ARM=5500,DRIFT=11,MAX_FRAME_GAP=90,MAX_CREDIT=32;
 for(let i=0;i<cells.length;i++){const b=document.createElement('button');b.type='button';b.id='cell'+i;b.className='cell';b.dataset.index=i;board.append(b);buttons.push(b);}
 function say(s){$('status').textContent=s;}
 function render(){
@@ -98,23 +98,39 @@ function apply(b,now,source){
   say((value==='empty'?'Removed mark':'Stamped '+value)+' at row '+(1+Math.floor(i/5))+', column '+(1+i%5)+'.');
  }
 }
-function resetCandidate(){if(candidate){candidate.style.removeProperty('--fill');candidate.removeAttribute('data-holding');}candidate=null;}
-function end(){if(owner===null)return;owner=null;latched=null;pointer.hidden=true;resetCandidate();if(typeof armedBy==='number')disarm('Clear canceled.');}
+function resetCandidate(){if(candidate){candidate.style.removeProperty('--fill');candidate.removeAttribute('data-holding');}candidate=null;credit=0;ready=false;}
+function end(){if(owner===null)return;owner=null;latched=null;recovery=null;pointer.hidden=true;resetCandidate();if(typeof armedBy==='number')disarm('Clear canceled.');}
 function locate(){const hit=document.elementFromPoint(x,y)?.closest('button');return hit&&surface.contains(hit)?hit:null;}
 function position(e){x=e.clientX;y=e.clientY;pointer.style.left=x+'px';pointer.style.top=y+'px';}
-function drive(now){
+function interruptGap(now){
+ resetCandidate();
+ recovery={after:now,left:false};
+ lastFrame=now;
+ if(typeof armedBy==='number')disarm('Clear canceled after a pause.');
+}
+function drive(){
+ const now=performance.now(),dt=now-lastFrame;
  if(armedUntil&&now>=armedUntil)disarm('Clear timed out. Nothing was removed.');
  if(owner!==null){
-  if(now-lastFrame>MAX_FRAME_GAP){end();requestAnimationFrame(drive);return;}
-  let b=locate();
-  if(latched&&latched!==b)latched=null;
-  if(!b||b.disabled||b===latched){resetCandidate();}
-  else{
-   if(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT){resetCandidate();candidate=b;ax=x;ay=y;since=now;b.setAttribute('data-holding','');}
-   const duration=b.id==='confirm'?LONG:DWELL;
-   const progress=Math.min(1,(now-since)/duration);
-   b.style.setProperty('--fill',String(progress));
-   if(progress===1){latched=b;resetCandidate();apply(b,now,owner);}
+  if(dt>MAX_FRAME_GAP||dt<0){interruptGap(now);}
+  else if(!recovery&&dt>0){
+   const b=locate();
+   if(latched&&latched!==b)latched=null;
+   if(!b||b.disabled||b===latched){resetCandidate();}
+   else{
+    if(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT){
+     resetCandidate();candidate=b;ax=x;ay=y;b.setAttribute('data-holding','');
+    }else{
+     const duration=b.id==='confirm'?LONG:DWELL;
+     if(ready&&dt<=MAX_CREDIT){
+      latched=b;resetCandidate();apply(b,now,owner);
+     }else{
+      credit=Math.min(duration,credit+Math.min(dt,MAX_CREDIT));
+      b.style.setProperty('--fill',String(credit/duration));
+      ready=credit===duration;
+     }
+    }
+   }
   }
  }
  lastFrame=now;requestAnimationFrame(drive);
@@ -126,7 +142,16 @@ surface.addEventListener('pointerdown',e=>{
  try{surface.setPointerCapture(e.pointerId);}catch{end();}
 });
 surface.addEventListener('pointermove',e=>{if(e.pointerId!==owner)return;
+ const now=performance.now();
+ if(now-lastFrame>MAX_FRAME_GAP||now<lastFrame)interruptGap(now);
  position(e);
+ if(recovery){
+  if(!Number.isFinite(e.timeStamp)||e.timeStamp<=recovery.after||e.timeStamp>now)return;
+  const resumedTarget=locate();
+  if(!resumedTarget){recovery.left=true;latched=null;return;}
+  if(!recovery.left||resumedTarget.disabled)return;
+  recovery=null;lastFrame=now;
+ }
  // Cancel progress at observation time, including excursions that occur between frames.
  const b=locate();if(latched&&b!==latched)latched=null;
  if(candidate&&(b!==candidate||Math.hypot(x-ax,y-ay)>DRIFT))resetCandidate();
