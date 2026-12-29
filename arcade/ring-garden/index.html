@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f3e4">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<link rel="icon" href="data:,">
+<title>Ring Garden · Continuous Contact V3</title>
+<style>
+*{box-sizing:border-box}
+html{color-scheme:light;background:#f7f3e8}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;color:#183f35;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 65% 0,#fcf9ee,transparent 64%),linear-gradient(120deg,#edeede,#f8f4e9 52%,#f2efdf);user-select:none;-webkit-user-select:none}
+main{width:min(95vw,1280px);padding:8px 0}
+header,.stats,.stat,.title,footer,#pips,.tip{display:flex;align-items:center}
+header{justify-content:space-between;padding:0 .6% clamp(10px,2vh,22px);gap:12px}
+.title{gap:.22em;font-size:clamp(30px,min(4.6vw,6.9vh),68px);font-family:Georgia,"Times New Roman",serif}
+h1{font-size:1em;line-height:1.15;margin:0;letter-spacing:-.058em;font-weight:500}
+.title svg{width:1.1em;height:1.1em;flex:none}
+.stats{gap:clamp(12px,3vw,40px)}
+.stat{gap:12px}
+.stat+.stat{border-left:1px solid #183f3533;padding-left:clamp(12px,3vw,40px)}
+.label{font-size:clamp(10px,1vw,14px);color:#446659;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#score{font:600 clamp(24px,3vw,38px)/1 Georgia,serif;font-variant-numeric:tabular-nums;min-width:1.2em;text-align:center}
+#pips{gap:6px}
+#pips svg{width:clamp(24px,3.1vw,40px);height:auto}
+.spent{opacity:.21;filter:grayscale(1)}
+#stage{display:block}
+#surface{position:relative;isolation:isolate;border-radius:clamp(17px,2.5vw,34px);box-shadow:0 9px 26px #14392b20,0 2px 3px #12322520;outline:1px solid #1d4c4020;background:#165b58}
+#pond{display:block;width:100%;height:auto;border-radius:inherit}
+button{appearance:none;-webkit-appearance:none;border:none;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-width:48px;min-height:48px;cursor:default;font:650 clamp(14px,1.36vw,18px)/1.1 system-ui,sans-serif;letter-spacing:-.012em;border-radius:32px;touch-action:none;-webkit-tap-highlight-color:transparent}
+button:disabled{pointer-events:none}
+button:focus-visible{outline:3px solid #fff5ca;outline-offset:2px;box-shadow:0 0 0 7px #154e45}
+button svg{width:1.21em;height:1.21em;flex:none}
+button[hidden],[hidden]{display:none!important}
+#aims{position:absolute;inset:0;pointer-events:none}
+.spot{position:absolute;transform:translate(-50%,-50%);background:transparent;pointer-events:auto;border-radius:48%}
+.spot:focus-visible{outline:3px dashed #fffae2;outline-offset:2px;box-shadow:0 0 0 5px #19484199}
+.tool{position:absolute;top:clamp(10px,1.5vw,22px);font-size:clamp(13px,1.21vw,16px);background:#0b3a36eb;border:1px solid #ddf6d469;color:#fffdf0;padding:0 clamp(13px,1.35vw,20px);box-shadow:0 2px 7px #11353126}
+#reset{right:clamp(10px,1.5vw,22px)}
+#motion{left:clamp(10px,1.5vw,22px)}
+#motion i{display:inline-block;width:2.1em;height:1.23em;border-radius:1em;padding:.15em;background:#7da59e}
+#motion i:before{content:"";display:block;width:.93em;height:.93em;border-radius:50%;background:#fff9e9}
+#motion[aria-pressed=true] i{background:#ffce62}
+#motion[aria-pressed=true] i:before{margin-left:auto;background:#154f40}
+footer{justify-content:space-between;gap:14px;height:clamp(76px,10.5vh,94px);padding:clamp(10px,1.5vh,18px) .5% 0;color:#204e42;font-size:clamp(15px,1.52vw,21px);line-height:1.25}
+.tip{gap:.65em;flex:1;min-width:0;font-weight:560;letter-spacing:-.015em}
+.tip svg{color:#32765e;width:1.55em;height:1.55em;flex:none}
+.primary{min-height:clamp(52px,6.9vh,64px);padding:0 1.35em;background:#155541;color:#fff9df;box-shadow:0 3px #0b3f30,0 6px 15px #10392b22;white-space:nowrap}
+.primary:disabled{color:#61746b;background:#dce2d6;box-shadow:inset 0 0 0 1px #173b2c13}
+#release svg{width:1.83em;height:1.35em}
+#release:disabled svg{opacity:.75;filter:saturate(.52)}
+#end{position:absolute;inset:0;display:grid;place-items:center;background:#062f3082;border-radius:inherit}
+.slip{border:1px solid #fff6d9;outline:1px solid #ce954f75;outline-offset:-9px;padding:clamp(22px,4vh,40px) 12px clamp(23px,3.2vh,36px);background:linear-gradient(#fff9e8,#fff3d3);border-radius:32px;text-align:center;width:min(85%,460px);box-shadow:0 11px 28px #103d3770}
+.slip h2{font:550 clamp(34px,min(9vw,7.3vh),63px)/1.1 Georgia,serif;margin:.15em 0 .32em;letter-spacing:-.04em}
+.slip .label{display:block;font-size:clamp(11px,1.35vw,16px)}
+#breakdown{display:flex;gap:10px;justify-content:center;margin-bottom:clamp(16px,3vh,28px)}
+#breakdown span{background:#f8d991;color:#594820;font-size:clamp(15px,1.65vw,21px);font-weight:720;border-radius:2em;min-width:3em;padding:.3em .6em}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
+@media(max-width:810px),(max-height:500px){.stat{flex-direction:column;gap:4px}.stat+.stat{padding-left:14px}.stats{gap:14px}.title{font-size:clamp(24px,5.5vw,40px)}.label{font-size:9px}#score{font-size:21px}#pips{gap:2px}#pips svg{width:23px}}
+@media(max-width:540px){.stat+.stat{padding-left:8px}.stats{gap:8px}#pips svg{width:20px}header{gap:5px}.title{font-size:clamp(22px,6.6vw,33px)}#score{font-size:20px}.label{font-size:8px}footer{gap:8px;padding-inline:2px;font-size:clamp(13px,3.75vw,16px)}.tip{gap:6px}.primary{padding-inline:1em}}
+@media(max-width:380px){.tip svg{display:none}.tool{padding:0 11px}.primary{font-size:13px}}
+@media(max-height:520px) and (orientation:landscape){header{padding-bottom:6px}.title{font-size:26px}footer{padding-top:6px;font-size:14px;height:62px}.stat{flex-direction:row}.label{font-size:10px}main{padding:4px 0}.primary,.tool{min-height:44px}.tool{top:6px;font-size:12px;padding-inline:10px}#reset{right:6px}#motion{left:6px}.slip{padding:14px}.slip h2{font-size:29px;margin:4px 0}.slip .label{font-size:10px}#breakdown{margin-bottom:9px}#breakdown span{font-size:13px}.spot{min-height:44px;min-width:44px}}
+@media(max-height:350px) and (orientation:landscape){.tip svg{display:none}.slip{padding:10px}.slip .label{display:none}}
+/* Continuous contact. The cursor never occludes the hit test. */
+html,body,main,button,#surface{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none}
+#edition{font:700 clamp(9px,.84vw,12px)/1.3 system-ui,sans-serif;letter-spacing:.118em;text-transform:uppercase;display:block;margin:.23em 0 0 .18em;color:#386955}
+h1{white-space:nowrap}
+#cursor{display:block;position:fixed;left:0;top:0;width:68px;height:68px;margin:-34px 0 0 -34px;pointer-events:none;z-index:4;filter:drop-shadow(0 2px 2px #07332777);overflow:visible}
+#cursor circle{vector-effect:non-scaling-stroke}
+#cursor .rim{stroke:#113c36;stroke-width:7;opacity:.8}
+#track{stroke:#ffffe1;stroke-width:3;opacity:.92}
+#fill{stroke:#ffd057;stroke-width:5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+#core{fill:#fff7cd;stroke:#134336;stroke-width:2}
+#cursor[data-mode=ready] .rim{opacity:0}
+#cursor[data-mode=ready] #track{stroke-width:2;stroke-dasharray:3 5}
+#cursor[data-mode=ready] #fill{opacity:0}
+#cursor[data-mode=latched] #core{fill:#ffc555}
+#cursor[data-mode=latched] #fill{stroke:#94efbc}
+#cursor[data-mode=latched] #track{stroke:#286451}
+button[data-holding]{outline:3px solid #ffdc7b;outline-offset:3px;box-shadow:0 0 0 7px #113b3488}
+.spot[data-holding]{outline-color:#ffe89b;background:#fffcd41a}
+#release[data-holding],#replay[data-holding],.tool[data-holding]{background-color:#226452}
+#holdbar{position:relative;display:block;overflow:hidden;border-radius:3px;height:5px;width:100%;background:#214d3a20;margin-top:.47em}
+#holdbar i{display:block;width:100%;height:100%;background:#2a7f5f;border-radius:inherit;transform-origin:0% center;transform:scaleX(0)}
+.tip div{min-width:0}
+#message{display:block}
+#stage[data-dwell]:not([data-dwell=""]) .tip svg{color:#b65322}
+#stage[data-phase=finished] #release{visibility:hidden}
+@media(max-width:540px){#edition{font-size:8px;letter-spacing:.063em}#release{padding:0 .9em;font-size:14px}.tip{line-height:1.23}#cursor{width:62px;height:62px;margin:-31px 0 0 -31px}}
+@media(max-width:380px){#release{font-size:13px;padding-inline:.7em}#edition{font-size:7.5px;letter-spacing:.05em}}
+@media(max-height:520px) and (orientation:landscape){#edition{font-size:8px;letter-spacing:.07em;margin-top:0}.title{font-size:23px}#cursor{width:56px;height:56px;margin:-28px 0 0 -28px}.tip div{max-width:270px}header{padding-bottom:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="title">
+<svg viewBox="0 0 68 62" aria-hidden="true">
+ <path d="M33 54C15 59 5 45 3 37Q22 33 33 54M35 54Q43 32 65 37Q60 56 35 54" fill="#387b59"/>
+ <path d="M34 50Q7 46 10 17Q29 18 34 50M34 50Q60 46 58 17Q39 18 34 50" fill="#df6f55"/>
+ <path d="M34 49Q13 31 34 4Q55 31 34 49" fill="#ffaf82"/>
+ <path d="M34 48Q25 37 34 24Q43 37 34 48" fill="#fff0be"/>
+ <path d="M17 58Q34 61 51 58" fill="none" stroke="#285644" stroke-width="2.4" stroke-linecap="round"/>
+</svg>
+<div><h1>Ring Garden</h1><span id="edition" data-testid="edition">Continuous contact</span></div>
+</div>
+<div class="stats">
+ <div class="stat"><span class="label">Score</span><output id="score" data-testid="score">0</output></div>
+ <div class="stat"><span class="label">Rings left</span><div id="pips" data-testid="pips" role="img" aria-label="3 rings left"></div></div>
+</div>
+</header>
+<section id="stage" data-testid="stage" aria-label="Ring toss game" aria-describedby="instructions">
+ <div id="surface" data-testid="surface">
+  <canvas id="pond" data-testid="pond" width="1200" height="680" aria-hidden="true"></canvas>
+  <div id="aims" role="group" aria-label="Hold to aim at a post">
+   <button type="button" class="spot" data-spot="top" data-testid="aim-top" aria-label="Hold to aim at top post, 30 points" aria-pressed="false"></button>
+   <button type="button" class="spot" data-spot="left" data-testid="aim-left" aria-label="Hold to aim at left post, 20 points" aria-pressed="false"></button>
+   <button type="button" class="spot" data-spot="right" data-testid="aim-right" aria-label="Hold to aim at right post, 20 points" aria-pressed="false"></button>
+   <button type="button" class="spot" data-spot="near-left" data-testid="aim-near-left" aria-label="Hold to aim at near left post, 10 points" aria-pressed="false"></button>
+   <button type="button" class="spot" data-spot="near-right" data-testid="aim-near-right" aria-label="Hold to aim at near right post, 10 points" aria-pressed="false"></button>
+  </div>
+  <button id="motion" data-testid="motion" class="tool" type="button" aria-pressed="false">Low motion<i aria-hidden="true"></i></button>
+  <button id="reset" data-testid="reset" class="tool" type="button" aria-label="Hold to reset round">
+   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.5 9.5a9 9 0 1 1 .5 6"/></svg>
+   Reset
+  </button>
+  <div id="end" data-testid="end" role="group" aria-label="Round complete" hidden>
+   <div class="slip" data-testid="finish">
+    <span class="label">Round complete</span>
+    <h2 id="total" data-testid="total"></h2>
+    <div id="breakdown" data-testid="breakdown" aria-label="Ring scores"></div>
+    <button type="button" class="primary" id="replay" data-testid="replay" aria-label="Hold to replay">
+     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.5 9.5a9 9 0 1 1 .5 6"/></svg>
+     Replay
+    </button>
+   </div>
+  </div>
+ </div>
+ <footer>
+  <div class="tip">
+   <svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 15.5V8a2.3 2.3 0 0 1 4.6 0v5.4l1.3-1a2.3 2.3 0 0 1 3.2.65l.7-.3a2.5 2.5 0 0 1 3.2 1.15 2.4 2.4 0 0 1 3 2.3v2.2c0 2.7-1.5 5.7-3 7.1H10L3.4 18a2.1 2.1 0 0 1 2.9-3Z M4 9a6.3 6.3 0 0 1 12.6-1"/></svg>
+   <div><span id="message" data-testid="message" role="status" aria-atomic="true">Keep one finger down. Hold over a post.</span><span id="holdbar" data-testid="dwell-progress" aria-hidden="true" hidden><i></i></span></div>
+  </div>
+  <button type="button" class="primary" id="release" data-testid="release" disabled aria-label="Hold to toss ring">Toss ring</button>
+ </footer>
+</section>
+<p id="instructions" class="sr">Keep one finger touching the screen. Rest the cursor on a post for 0.6 seconds to aim, then move to Toss ring and hold. Move out of a control before using it again. After three tosses, hold over Replay. Hold over Reset for one second to clear a round. Low motion skips flight animation.</p>
+</main>
+<svg id="cursor" aria-hidden="true" data-testid="contact-cursor" data-mode="ready" viewBox="0 0 68 68" fill="none" hidden>
+ <circle class="rim" cx="34" cy="34" r="29"/>
+ <circle id="track" cx="34" cy="34" r="29"/>
+ <circle id="fill" cx="34" cy="34" r="29" pathLength="1" transform="rotate(-90 34 34)"/>
+ <circle id="core" cx="34" cy="34" r="5"/>
+</svg>
+<script>
+'use strict';
+(() => {
+const $=s=>document.querySelector(s);
+const board=$('#pond'), ctx=board.getContext('2d',{alpha:false}), bg=document.createElement('canvas');
+const score=$('#score'),pips=$('#pips'),msg=$('#message');
+const tau=2*Math.PI, {sin,cos,abs,min,max,sqrt,hypot}=Math;
+const clamp=(n,lo,hi)=>max(lo,min(n,hi)), lerp=(a,b,t)=>a+(b-a)*t;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let low=reduce.matches;
+let W,H,scale,wide,targets,origin,seed=0,fish=[];
+let g=ctx;
+function rnd(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+function pick(arr){return arr[Math.floor(rnd()*arr.length)]}
+function oval(x,y,rx,ry,fill,stroke,width=1,rot=0){
+ g.beginPath();g.ellipse(x,y,rx,ry,rot,0,tau);paint(fill,stroke,width)
+}
+function paint(fill,stroke,width=1){
+ if(fill){g.fillStyle=fill;g.fill()}
+ if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}
+}
+function rect(x,y,w,h,r,fill,stroke,line=1){g.beginPath();g.roundRect(x,y,w,h,r);paint(fill,stroke,line)}
+function path(d,fill,stroke,line=1){
+ const p=new Path2D(d);
+ if(fill){g.fillStyle=fill;g.fill(p)}
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=line;g.stroke(p)}
+}
+function grad(x,y,a,b,...cs){let k=g.createLinearGradient(x,y,a,b);cs.forEach((c,i)=>k.addColorStop(i/(cs.length-1),c));return k}
+function glow(x,y,r,color,outer){let k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,color);k.addColorStop(1,outer);return k}
+function pen(x,y,X,Y,color,width){g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);paint(null,color,width)}
+function txt(t,x,y,size,col,wt=650,face='system-ui, sans-serif'){
+ g.font=wt+' '+size+'px '+face;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x,y)
+}
+function arc(x,y,rx,ry,start,stop,col,lw,angle=0){
+ g.beginPath();g.ellipse(x,y,rx,ry,angle,start,stop);paint(null,col,lw)
+}
+function local(x,y,r=0,s=1){g.save();g.translate(x,y);g.rotate(r);g.scale(s,s)}
+function restore(){g.restore()}
+function star(x,y,r,c){
+ local(x,y,0,r);path('M0 -1Q.09 -.08 .8 0Q.09 .08 0 1Q-.09 .08 -.8 0Q-.09 -.08 0 -1',c);restore()
+}
+function circleShadow(x,y,w,h,col){g.save();g.translate(x,y);g.scale(w,h);oval(0,0,1,1,glow(0,0,1,col,'#06292e00'));restore()}
+const ringIcon='<svg viewBox="0 0 44 31" aria-hidden="true"><ellipse cx="22" cy="17" rx="17.5" ry="10" stroke="#955123" stroke-width="6" fill="none"/><ellipse cx="22" cy="15.6" rx="17.5" ry="10" stroke="#efac43" stroke-width="5" fill="none"/><ellipse cx="22" cy="14" rx="17.5" ry="10" stroke="#ffe8a0" stroke-width="1.5" fill="none"/><path d="M9 5.7l3.5 5.3m-6-3.4 4 5.1m22 6 3.7 5m-1.7-7 4.2 4.6" stroke="#bd5333" stroke-width="2.5"/></svg>';
+pips.innerHTML=ringIcon.repeat(3);
+
+
+// Original pond illustration. All textures are seeded and painted locally.
+function water(){
+ g.fillStyle=grad(0,0,W*.88,H,'#286c67','#328982','#1f746f','#124e52');
+ g.fillRect(0,0,W,H);
+ circleShadow(W*.51,H*.28,W*.58,H*.61,'#6cd5ab99');
+ for(let i=0;i<85;i++){
+   const x=rnd()*W,y=rnd()*H;
+   circleShadow(x,y,45+rnd()*240,20+rnd()*100,pick(['#84d7a31a','#0c53552b','#a5edb014','#e2d7860c']))
+ }
+ for(let i=0;i<1100;i++){
+   let x=rnd()*W,y=rnd()*H,w=4+rnd()**2*85;
+   oval(x,y,w,.55+rnd()*2,pick(['#dcffcb0d','#d0e4a70d','#114e5617','#08272b0a','#dcffcb10']),null,0,-.03-rnd()*.055)
+ }
+ for(let i=0;i<145;i++){
+   let x=rnd()*W,y=rnd()*H,r=4+rnd()*28,beg=rnd()*tau;
+   arc(x,y,r,r*.35,beg,beg+.5+rnd(), '#d2f5d029',1.2)
+ }
+ for(let i=0;i<260;i++){
+   let x=rnd()*W,y=rnd()*H,r=1+rnd()*2.7;
+   oval(x,y,r,r*.8,pick(['#feefab66','#ecf9c359','#d4f5de52','#b0e9d039']))
+ }
+ for(let i=0;i<32;i++){
+   let x=rnd()*W,y=rnd()*H,r=1.8+rnd()*5;
+   oval(x,y,r,r,'#74dacc1f','#c0f8dd5e',1.1);
+   oval(x-r*.32,y-r*.43,r*.32,r*.23,'#effed9b3')
+ }
+ for(let i=0;i<4;i++){
+   g.save();g.translate(i%2?W:0,i>1?H:0);
+   g.scale(i%2?-1:1,i>1?-1:1);
+   circleShadow(0,0,460,420,'#05272bb3');restore()
+ }
+}
+function pad(x,y,r,angle,tint,goal=false){
+ local(x,y,0,r);
+ g.scale(1,goal?.54:.68);g.rotate(angle);
+ const color=goal?['#d5e96a','#91c548','#4a934d']:[
+  ['#89bd61','#478955','#245c44'],['#b8d55a','#72a846','#317c4e'],
+  ['#74bd77','#3b8d5f','#1a634c'],['#a2c664','#619849','#346c43']
+ ][tint%4];
+ const shape=new Path2D('M-.08 .04 L-.92 -.32 Q-.75 -.82 -.28 -.95 Q.05 -1.05 .28 -.94 Q.59 -.89 .78 -.64 Q1.07 -.43 .97 -.06 Q1.02 .32 .78 .62 Q.54 .9 .3 .92 Q.08 1.06 -.28 .95 Q-.61 .9 -.76 .65 Q-1.02 .4 -.99 .03 Z');
+ g.save();g.translate(.04,.11);g.fillStyle=goal?'#296840':'#164d40';g.fill(shape);restore();
+ g.fillStyle=grad(-.55,-.95,.4,.86,...color);g.fill(shape);
+ g.strokeStyle=goal?'#e5ef9166':'#e3f89c27';g.lineWidth=.019;g.stroke(shape);
+ g.save();g.clip(shape);
+ for(let j=0;j<14;j++){
+   let a=tau*j/14+.14;
+   g.beginPath();g.moveTo(-.08,.04);g.quadraticCurveTo(.62*cos(a+.075),.54*sin(a+.075),.98*cos(a),.98*sin(a));paint(null,'#edffa327',.012)
+ }
+ arc(0,0,.925,.93,3.55,4.92,'#f8ffae80',.034);
+ oval(-.61,-.46,.13,.046,'#ffffbc55',null,0,-.7);
+ oval(-.63,-.25,.039,.039,'#fbffeea1');
+ restore();restore()
+}
+function petal(x,y,a,s,pink=true){
+ local(x,y,a,s);
+ path('M0 0 Q-14 -10 -2 -28 Q10 -11 0 0',pink?grad(0,-26,0,0,'#fb9a98','#ffe0d0','#fed9ad'):grad(0,-26,0,0,'#fffef1','#fff4ca','#f6ad58'));
+ restore()
+}
+function blossom(x,y,s,pink=true){
+ local(x,y,0,s);oval(2,6,31,14,'#254f374d');g.scale(1,.75);
+ for(let i=0;i<10;i++)petal(0,0,tau*i/10,1.15,pink);
+ for(let i=0;i<8;i++)petal(0,0,tau*i/8+.43,.87,pink);
+ for(let i=0;i<6;i++)petal(0,0,tau*i/6,.6,false);
+ oval(0,0,9,8,'#d38431');oval(0,-3,8,7,'#ffd953');
+ for(let i=0;i<7;i++)oval(6*cos(tau*i/7),-3+5*sin(tau*i/7),1.7,1.7,'#fff2a5');
+ restore()
+}
+function bank(x,y,rad,rot,side){
+ local(x,y,rot,rad);
+ for(let i=0;i<11;i++){
+  let t=rnd()*1.6-.75,d=82+rnd()*178,w=10+rnd()*15;
+  let dx=cos(t)*d,dy=sin(t)*d+side*22;
+  const a=pick(['#356a3c','#1d6042','#214f37','#245a43']);
+  const b=pick(['#89b447','#5e9c53','#abc94e','#6ca948']);
+  const bend=side*(18+35*rnd());
+  g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(dx*.53,dy*.47-bend-w,dx,dy);
+  g.quadraticCurveTo(dx*.5,dy*.4-bend+w,0,0);
+  paint(grad(0,0,dx,dy,a,b));
+  g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(dx*.5,dy*.44-bend,dx*.98,dy*.98);paint(null,'#eafa872f',1.8)
+ }
+ restore()
+}
+function border(){
+ let side=wide?1:.78;
+ let clusters=wide?
+   [[.012,.21,70,1],[.10,.29,36,0],[.09,.06,82,0],[.25,-.025,65,0],[.316,.049,42,1],
+    [.67,-.06,76,0],[.75,.045,35,0],[.905,.105,64,2],[.99,.24,76,0],[.97,.38,34,0],
+    [.013,.74,68,0],[.09,.83,63,2],[.18,.94,53,0],[.225,1.02,82,0],[.82,.94,56,1],[.93,.837,83,0],[.98,.70,48,0]]:
+   [[.02,.18,70,1],[.13,.23,36,0],[.09,.04,76,0],[.29,0,49,0],[.77,.034,56,0],[.95,.13,70,2],[.99,.25,41,0],[.03,.56,43,0],[1,.55,45,0],[.04,.86,70,2],[.15,.93,44,0],[.92,.85,73,1],[.975,.75,37,0]];
+ for(const [u,v,r,f] of clusters){
+   const x=u*W,y=v*H;
+   circleShadow(x,y+15,r*1.8,r*1.1,'#022c36c4');
+   for(let i=0;i<3;i++){
+    const a=tau*i/3+(x>W/2?3.3:.18),d=r*(.75+rnd()*.56);
+    pad(x+cos(a)*d,y+sin(a)*d*.74,r*(.32+rnd()*.36),rnd()*6,i)
+   }
+   pad(x,y,r,rnd()*5,Math.floor(4*rnd()));
+   if(f)blossom(x+1,y-r*.18,r/67,f===1)
+ }
+ bank(-25,-16,side,.55,-1);bank(W+28,-24,side,2.5,1);
+ bank(-36,H+28,side,-.48,1);bank(W+30,H+39,side,3.85,-1);
+ for(let i=0;i<12;i++){
+   let x=W*rnd(),y=H*rnd();
+   if(targets.some(p=>hypot(x-p.x,y-p.y)<128))continue;
+   local(x,y,rnd()*tau,.6+rnd()*.72);
+   path('M-3 5Q-8 -3 2 -10Q7 -1 3 4Q1 6 -3 5',pick(['#ffc4b0','#ee9080','#ffe3c5','#f59b94']));
+   restore()
+ }
+}
+function koi(x,y,a,s,t){
+ local(x,y,a,s);
+ const tail=sin(t*.0021)*8;
+ g.globalAlpha=.19;
+ oval(5,9,56,18,'#132932');g.globalAlpha=.72;
+ const fd='#f4d89d';
+ g.beginPath();g.moveTo(-37,2);g.quadraticCurveTo(-52,tail-5,-69,tail-16);
+ g.quadraticCurveTo(-69,tail,-56,tail);g.quadraticCurveTo(-70,tail+1,-71,tail+19);
+ g.quadraticCurveTo(-55,tail+5,-37,5);paint(fd);
+ path('M0 -6 Q4 -31 -16 -24 Q-15 -14 0 -6 M0 9 Q1 31 -18 24 Q-14 13 0 9',fd);
+ path('M-50 1 Q-21 -15 6 -15 Q38 -15 41 -1 Q39 17 8 16 Q-8 16 -50 4Z',grad(-18,-16,-15,14,'#fdf4d3','#fff3cc','#e6ce9a'));
+ path('M13 -14Q28 -14 34 -7Q26 -10 30 -2Q27 7 19 4Q6 11 4 -3Q12 -4 13 -14 M-25 2Q-10 -3 -6 6Q-6 13 -13 11L-28 8Z M-18 -11Q-8 -15 -3 -12L-5 -8Q-12 -3 -18 -11','#ea673b');
+ oval(30,-9,2.25,1.65,'#353937');oval(30,9,2.25,1.65,'#353937');
+ path('M-25 -3Q-6 -9 11 -1Q-7 -2 -25 1','#fffbe898');
+ restore()
+}
+function dock(){
+ local(origin.x,origin.y);
+ let w=wide?192:186;
+ circleShadow(0,33,w*1.6,130,'#002e35cf');
+ const dockPath=new Path2D('M-222 100L-175 -18 Q-172 -31 -151 -32L-108 -35Q-105 -58 -79 -58 L79 -58Q105 -58 108 -35L151 -32 Q172 -31 175 -18L222 100Z');
+ g.save();g.translate(0,12);g.fillStyle='#72442f';g.fill(dockPath);restore();
+ g.fillStyle=grad(-165,10,165,10,'#a0603e','#e6ae70','#edba76','#ad6d47');g.fill(dockPath);
+ g.strokeStyle='#835037';g.lineWidth=4;g.stroke(dockPath);g.save();g.clip(dockPath);
+ for(const y of [-57,-33,5,51]){
+   pen(-220,y,220,y,'#845034',3);pen(-220,y+3,220,y+3,'#ffd994b8',2.5)
+ }
+ for(let i=0;i<85;i++){
+   let x=-205+rnd()*410,y=rnd()*152-57;
+   pen(x,y,x+rnd()*84,y,pick(['#723d271f','#fff3c035','#aa663527']),rnd()*2+.5)
+ }
+ for(const x of [-152,152])for(const y of [-15,28]){
+    oval(x,y+1,5,3.5,'#f9c77e');oval(x,y,5,3.5,'#774c37');oval(x-1,y-1,2.8,1.5,'#b78a5e')
+ }
+ restore();restore()
+}
+function gardenCache(){
+ bg.width=board.width;bg.height=board.height;
+ g=bg.getContext('2d',{willReadFrequently:true});g.setTransform(scale,0,0,scale,0,0);g.lineCap='round';g.lineJoin='round';seed=84398;
+ water();border();dock();
+ // Fine paper grain on the painted pond.
+ const img=g.getImageData(0,0,bg.width,bg.height),data=img.data;
+ for(let i=0;i<data.length;i+=4){const n=(rnd()-.5)*11;data[i]+=n;data[i+1]+=n;data[i+2]+=n}
+ g.putImageData(img,0,0);g=ctx
+}
+
+
+function rope(x,y,s,angle=0,part=0,vertical=.57){
+ local(x,y,angle,s);
+ const a=part===1?Math.PI:0,b=part===2?Math.PI:tau,ry=61*vertical;
+ arc(0,3,61,ry,a,b,'#774226',14);
+ arc(0,1.5,61,ry,a,b,'#bd702d',13);
+ arc(0,0,61,ry,a,b,'#ffca58',11);
+ arc(0,-2,61,ry,a,b,'#fff3a5',4.7);
+ for(let j=0;j<44;j++){
+  const t=(j+.3)*tau/44;
+  if(t<a||t>b)continue;
+  pen(56*cos(t-.04),(ry-5)*sin(t-.04),66*cos(t+.04),(ry+5)*sin(t+.04),'#9343149e',1.9)
+ }
+ for(let t of [.65,3.8]){
+   if(t<a||t>b)continue;
+   arc(0,0,61,ry,t-.12,t+.12,'#a63626',12);
+   for(let j=0;j<4;j++){
+    const u=t-.11+.07*j;
+    pen(55*cos(u),(ry-5)*sin(u),67*cos(u),(ry+5)*sin(u),'#f4764f',2.5)
+   }
+ }
+ restore()
+}
+function drawPost(p,t){
+ const {x,y,s,colors:c}=p;
+ local(x,y,0,s);
+ circleShadow(4,44,142,77,'#062c30d0');
+ let wave=low?0:sin(t*.0016+p.x)*3;
+ for(let i=0;i<3;i++) {
+  arc(1,26,111+i*12+wave,60+i*5+wave*.4,.15+i*.8,1.26+i*.7,'#cdfdd57a',2.1-i*.46);
+  arc(1,26,111+i*12+wave,60+i*5,3.27+i*.55,4.25+i*.63,'#bdffde57',1.9-i*.37)
+ }
+ pad(0,27,102,p.twist,0,true);
+ oval(0,35,77,41,'#214d3091');
+ oval(0,30,74,40,'#77512b');
+ oval(0,24,74,40,'#bd7a42');
+ oval(0,19,74,40,grad(-30,0,40,51,'#ffde9b','#efb871'),'#855334',2);
+ oval(0,18,69,36,null,'#ffebad',2);
+ oval(0,20,59,30,null,'#b7703ca8',1.6);
+ oval(0,20,45,24,null,'#b7703c8c',1.4);
+ oval(7,23,24,11,'#9e632c88');
+ const stacked=shots.filter(o=>o.hit&&o.id===p.id);
+ for(let j=0;j<stacked.length;j++){
+   let r=stacked[j];rope(r.dx*.36,22-j*7+r.dy*.36,1,0,1)
+ }
+ rect(-13,-23,26,46,6,grad(-13,0,13,0,c[2],c[1],c[0],c[2]));
+ oval(0,22,13,5,c[2]);
+ rect(-13,5,26,6,2,'#fcd783');
+ rect(-13,12,26,2,1,'#ffecae');
+ oval(2,-22,32,32,'#553e2b6e');
+ oval(0,-26,32,32,c[2],'#663d2b',2);
+ oval(0,-29,32,32,grad(-12,-63,10,1,'#fff1b9','#edb361','#c77839'));
+ oval(0,-29,27.4,27.4,grad(-13,-56,12,-3,c[1],c[0],c[2]),'#813e2b',1.6);
+ arc(0,-29,24,24,3.8,5.12,'#fffbc477',2.6);
+ txt(''+p.value,0,-26.7,29,'#4a271f80',800);
+ txt(''+p.value,0,-28.5,29,'#fffae4',800);
+ for(let j=0;j<stacked.length;j++){
+   let r=stacked[j];rope(r.dx*.36,22-j*7+r.dy*.36,1,0,2)
+ }
+ restore()
+}
+function landing(p,r){
+ const n=shots.filter(o=>o.hit&&o.id===r.id).length;
+ return {x:p.x+r.dx*p.s,y:p.y+(22+r.dy-7*n)*p.s}
+}
+function tossArt(t){
+ if(flight){
+  let p=targets[flight.shot.id],r=flight.shot,dest=landing(p,r);
+  const u=clamp((t-flight.start)/flight.duration,0,1);
+  const arcH=4*u*(1-u),s=lerp(1.27,p.s,u);
+  const x=lerp(origin.x,dest.x,u),y=lerp(origin.y,dest.y,u);
+  circleShadow(x,y+5,85*s,48*s,'#0a262a77');
+  rope(x,y-arcH*min(184,H*.23),s,.22*sin(u*tau),0,.56+.28*arcH);
+ } else if(shots.length<3){
+  circleShadow(origin.x,origin.y+8,105,51,'#643018cc');
+  rope(origin.x,origin.y,1.29,0,0,.48);
+  if(!low)star(origin.x+59,origin.y-26,7+3*sin(t*.004),'#fffbe0')
+ }
+}
+function resultArt(t){
+ if(!result||low)return;
+ const p=targets[result.shot.id],u=clamp((t-result.start)/930,0,1);
+ const x=p.x+result.shot.dx*p.s,y=p.y+(result.shot.dy+19)*p.s;
+ if(u>=1)return;
+ g.save();g.globalAlpha=min(1,(1-u)*3);
+ {
+  for(let j=0;j<13;j++){
+   let a=tau*j/13+u*1.7,rad=(36+u*(65+24*cos(j*13)))*p.s;
+   star(x+cos(a)*rad,y+sin(a)*rad*.8-38*u,8*(1-u)+1,j%2?'#ffdfa0':'#fff9cf')
+  }
+ }
+ local(p.x,p.y-89*p.s-25*u,0,wide?1:1.1);
+ rect(-49,-21,98,42,21,'#123d37e9','#fff2c574',1);
+ txt('+'+result.shot.value,0,0,23,'#ffedb2',750);
+ restore();restore()
+}
+
+
+// Continuous Contact V3. Bounded dwell and a later confirming frame.
+// Parent V2 SHA-256 563bc2a4381284a70bd90b8456ee452fdf951353be690c243491ea93a0e25f73
+// Input parent SHA-256 d5de97a8d96fa0f626404403e5ec537afa2af8e4f012c674d52abd4bcf5e0b08
+// Original T4 SHA-256 b1e27f6cd6de0414ebb73fc78abb9c76fe8ea38f321fc1f9e5b2da17ace56832
+// Observable test labels live in data-testid and the #stage data attributes.
+const stage=$('#stage'), release=$('#release'),reset=$('#reset'),motion=$('#motion'),
+      end=$('#end'), replay=$('#replay'), spots=Array.from(document.querySelectorAll('.spot'));
+release.insertAdjacentHTML('afterbegin',ringIcon);
+let selected=null,shots=[],flight=null,result=null,ended=false,scheduled=false;
+function total(){return shots.reduce((sum,r)=>sum+r.value,0)}
+function remaining(){return 3-shots.length-(flight?1:0)}
+function aim(i){
+ if(ended||flight||shots.length>=3||selected===i)return;
+ selected=i;
+ result=null;
+ refresh()
+}
+function settle(now){
+ if(!flight)return;
+ const shot=flight.shot;
+ flight=null;
+ shots.push(shot);
+ result={shot,start:now};
+ if(shots.length===3&&low)ended=true
+}
+function toss(){
+ if(selected===null||ended||flight||shots.length>=3)return;
+ const p=targets[selected],now=performance.now();
+ // Consume the aim before any animation, paint or deferred work. A repeat
+ // release has no selection to spend, including in the instant mode.
+ selected=null;
+ release.disabled=true;
+ result=null;
+ flight={shot:{id:p.id,dx:0,dy:0,hit:true,value:p.value},start:now,duration:560};
+ if(low)settle(now);
+ refresh()
+}
+function restart(){
+ // The frame loop reads current state. No callback can credit a prior throw.
+ selected=null;shots=[];flight=null;result=null;ended=false;
+ refresh()
+}
+function setMotion(reduced){
+ low=reduced;
+ if(low){settle(performance.now());if(shots.length===3)ended=true}
+ refresh()
+}
+
+
+// One browser touch owns this cursor. Position and elapsed residence are the
+// only gameplay inputs. No gesture classification or up-to-confirm path.
+const root=document.documentElement, cursor=$('#cursor'), fill=$('#fill'),
+      bar=$('#holdbar'), progress=$('#holdbar i');
+const holdMs=600, resetMs=1000, maxGapMs=90, creditCapMs=32, confirmGapMs=50;
+let contact=null, dwell=null, lock=null, actionCount=0, round=1;
+const buttons=[...spots,release,motion,reset,replay];
+for(const b of buttons)b.dataset.holdMs=String(b===reset?resetMs:holdMs);
+Object.assign(stage.dataset,{contact:'idle',dwell:'',latched:'',actions:'0',
+  lastAction:'',round:'1',dwellMs:String(holdMs),control:'continuous-contact'});
+
+function caption(){
+ let text;
+ const b=dwell?.button;
+ if(contact&&contact.rearmAfter!==null)text='Move off the controls to resume.';
+ else if(b===release)text='Hold to toss the ring…';
+ else if(b===reset)text='Hold to reset the round…';
+ else if(b===motion)text=low?'Hold for full motion…':'Hold for low motion…';
+ else if(b===replay)text='Hold for a new round…';
+ else if(b)text='Hold to aim for '+targets[spots.indexOf(b)].value+' points…';
+ else if(ended)text='Hold over Replay to start again.';
+ else if(flight)text='Ring in the air…';
+ else if(shots.length===3)text='Three rings tossed!';
+ else if(selected!==null)text=targets[selected].value+' pts · Hold over Toss ring.';
+ else if(result)text='+'+result.shot.value+' points! Hold over a post.';
+ else text=contact?'Hold over a numbered post.':'Keep one finger down. Hold over a post.';
+ if(msg.textContent!==text)msg.textContent=text;
+}
+function displayProgress(n){
+ fill.style.strokeDashoffset=String(1-n);
+ progress.style.transform='scaleX('+n+')';
+}
+function clearDwell(){
+ if(dwell)dwell.button.removeAttribute('data-holding');
+ dwell=null;
+ stage.dataset.dwell='';
+ bar.hidden=true;
+ cursor.dataset.mode=lock?'latched':'ready';
+ displayProgress(lock?1:0);
+}
+function hit(){
+ if(!contact||lock||contact.rearmAfter!==null)return null;
+ const zone=document.elementFromPoint(contact.x,contact.y)?.closest('button[data-testid]');
+ if(!zone||!buttons.includes(zone)||zone.disabled)return null;
+ if(ended)return zone===replay?zone:null;
+ if(zone===replay||zone===spots[selected])return null;
+ return zone;
+}
+function sample(now){
+ const b=hit();
+ if(b===(dwell?.button||null))return;
+ clearDwell();
+ if(b){
+   dwell={button:b,credit:0,lastCredit:now,atThreshold:false,duration:Number(b.dataset.holdMs)};
+   b.setAttribute('data-holding','');
+   stage.dataset.dwell=b.dataset.testid;
+   cursor.dataset.mode='charging';
+   bar.hidden=false;
+ }
+ caption()
+}
+function commit(b){
+ // Save the old region before the action can hide or replace its control.
+ // Only a later position outside that region or a new contact can rearm.
+ lock=b.getBoundingClientRect();
+ stage.dataset.latched=b.dataset.testid;
+ clearDwell();
+ stage.dataset.actions=String(++actionCount);
+ stage.dataset.lastAction=b.dataset.testid;
+ if(b===release)toss();
+ else if(b===motion)setMotion(!low);
+ else if(b===replay||b===reset){stage.dataset.round=String(++round);restart()}
+ else aim(spots.indexOf(b));
+}
+// A delayed animation frame can run before an already queued lift. Never
+// let that frame credit the unobserved time to a hold. A later fresh move
+// into neutral space is required even if the original contact is still down.
+function suspendHold(now){
+ contact.discardThrough=Math.max(contact.discardThrough,now);
+ contact.rearmAfter=contact.discardThrough;
+ lock=null;
+ stage.dataset.latched='stall';
+ clearDwell();
+ caption();
+}
+function outsideControls(){
+ const {x,y}=contact;
+ if(x<0||x>=innerWidth||y<0||y>=innerHeight)return false;
+ return buttons.every(b=>{
+  if(ended&&b!==replay)return true;
+  const r=b.getBoundingClientRect();
+  return !r.width||!r.height||x<r.left-5||x>r.right+5||y<r.top-5||y>r.bottom+5
+ });
+}
+function updateContact(now,frameMs){
+ if(!contact)return;
+ if(!root.hasPointerCapture(contact.id)||document.hidden){stopContact(true);return}
+ if(contact.rearmAfter!==null)return;
+ sample(now);
+ if(!dwell)return;
+ // Only animation frames grant credit. Movement can begin or abandon a
+ // candidate but cannot advance it. The frame and handler clocks are both
+ // performance.now(), never the earlier timestamp supplied to a RAF callback.
+ const step=Math.min(frameMs,Math.max(0,now-dwell.lastCredit));
+ dwell.lastCredit=Math.max(dwell.lastCredit,now);
+ if(step<=0)return;
+ if(!dwell.atThreshold){
+   dwell.credit=Math.min(dwell.duration,dwell.credit+Math.min(step,creditCapMs));
+   displayProgress(dwell.credit/dwell.duration);
+   if(dwell.credit>=dwell.duration)dwell.atThreshold=true;
+   return;
+ }
+ // Crossing the threshold only stages the action. A subsequent regular
+ // frame must see the same owner and candidate after queued input can retire.
+ if(frameMs>confirmGapMs)return;
+ const check=performance.now();
+ if(check-contact.frameAt>maxGapMs){suspendHold(check);return}
+ if(check-contact.frameAt<=confirmGapMs){
+   commit(dwell.button);
+   return true
+ }
+}
+function position(e){
+ const now=performance.now(), stamp=e.timeStamp;
+ // A delayed input may be delivered before the first post-stall frame.
+ // No position sample refreshes the frame clock or backdates a new hold.
+ if(!Number.isFinite(stamp)||stamp>now+1||stamp<=contact.discardThrough||
+    stamp<contact.lastStamp){schedule();return}
+ if(now-contact.frameAt>maxGapMs||now-stamp>maxGapMs){
+   suspendHold(now);schedule();return
+ }
+ contact.lastStamp=stamp;
+ contact.x=e.clientX;contact.y=e.clientY;
+ cursor.style.transform='translate3d('+contact.x+'px,'+contact.y+'px,0)';
+ if(contact.rearmAfter!==null){
+   if(e.type==='pointermove'&&outsideControls()){
+     contact.rearmAfter=null;
+     stage.dataset.latched='';
+     clearDwell();caption()
+   }
+   schedule();return
+ }
+ if(lock&&(contact.x<lock.left-5||contact.x>lock.right+5||
+           contact.y<lock.top-5||contact.y>lock.bottom+5)){
+   lock=null;stage.dataset.latched='';clearDwell();
+ }
+ // Update the candidate even on brief crossings between animation frames.
+ sample(performance.now());
+ schedule();
+}
+function stopContact(cancelled){
+ if(!contact)return;
+ contact=null;lock=null;
+ stage.dataset.contact='idle';stage.dataset.latched='';
+ cursor.setAttribute('hidden','');clearDwell();
+ // Ordinary lift never performs an action. Cancellation also drops an
+ // unspent selection. A committed toss finishes independently of input.
+ if(cancelled&&selected!==null){selected=null;refresh()}
+ else caption();
+}
+function owns(e){
+ return e.isTrusted&&e.pointerType==='touch'&&contact!==null&&contact.id===e.pointerId
+}
+document.addEventListener('pointerdown',e=>{
+ if(!e.isTrusted||e.pointerType!=='touch'||!e.isPrimary||contact||document.hidden)return;
+ try{
+  root.setPointerCapture(e.pointerId);
+  if(!root.hasPointerCapture(e.pointerId))return;
+ }catch{return}
+ contact={id:e.pointerId,x:e.clientX,y:e.clientY,frameAt:performance.now(),lastStamp:-1,discardThrough:-1,rearmAfter:null};
+ stage.dataset.contact='held';
+ cursor.removeAttribute('hidden');
+ position(e);caption();
+},true);
+document.addEventListener('pointermove',e=>{
+ if(!owns(e))return;
+ if(!root.hasPointerCapture(e.pointerId)){stopContact(true);return}
+ position(e);
+},true);
+document.addEventListener('pointerup',e=>{if(owns(e))stopContact(false)},true);
+document.addEventListener('pointercancel',e=>{if(owns(e))stopContact(true)},true);
+document.addEventListener('lostpointercapture',e=>{
+ if(owns(e)&&!root.hasPointerCapture(e.pointerId))stopContact(true);
+},true);
+// Suppress browser long-press and compatibility actions on this dedicated
+// single-contact surface. Only the primary PointerEvent stream drives play.
+document.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false,capture:true});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+function interrupt(){
+ stopContact(true);
+ if(selected!==null){selected=null;refresh()}
+}
+window.addEventListener('blur',interrupt);
+window.addEventListener('pagehide',interrupt);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()});
+reduce.addEventListener?.('change',e=>setMotion(e.matches));
+
+function refresh(){
+ const left=remaining(),locked=!!flight||shots.length===3;
+ const phase=ended?'finished':flight?'flight':locked?'scored':selected===null?'ready':'aimed';
+ stage.dataset.phase=phase;
+ stage.dataset.rings=String(left);
+ stage.dataset.settled=String(shots.length);
+ stage.dataset.aim=selected===null?'':spots[selected].dataset.spot;
+ stage.dataset.motion=low?'low':'full';
+ const points=total();
+ if(score.textContent!==String(points))score.textContent=points;
+ pips.setAttribute('aria-label',left+' ring'+(left===1?'':'s')+' left');
+ [...pips.children].forEach((e,i)=>e.classList.toggle('spent',i>=left));
+ spots.forEach((button,i)=>{
+   button.disabled=locked;
+   button.setAttribute('aria-pressed',String(i===selected))
+ });
+ motion.setAttribute('aria-pressed',String(low));
+ motion.hidden=reset.hidden=ended;
+ release.disabled=selected===null||locked;
+ caption();
+ if(ended&&end.hidden){
+   $('#total').textContent=points+' points';
+   $('#breakdown').replaceChildren(...shots.map(shot=>{
+     const tag=document.createElement('span');tag.textContent='+'+shot.value;return tag
+   }))
+ }
+ end.hidden=!ended;
+ paintFrame(performance.now());
+ schedule()
+}
+function drawAim(p){
+ const dest=landing(p,{id:p.id,dx:0,dy:0});
+ g.save();g.setLineDash([2,12]);g.lineWidth=3.6;g.strokeStyle='#fff8cbaa';
+ g.beginPath();g.moveTo(origin.x,origin.y);
+ g.quadraticCurveTo(lerp(origin.x,dest.x,.52),lerp(origin.y,dest.y,.52)-115,dest.x,dest.y);
+ g.stroke();restore();
+ local(p.x,p.y,0,p.s);
+ oval(0,24,115,64,'#efc8543b','#fff1ac',4);
+ oval(0,24,122,70,null,'#fff5cf8c',2);
+ circleShadow(0,-26,85,85,'#ffe36a88');
+ restore()
+}
+function drawMark(p){
+ local(p.x,p.y,0,p.s);
+ oval(0,-29,39.5,39.5,null,'#ffef9a',4.5);
+ for(const [x,y,r] of [[-48,-40,8],[44,-60,9],[57,-40,5]])star(x,y,r,'#fffad6');
+ restore()
+}
+let lastPaint=-Infinity;
+function schedule(){
+ if(!scheduled&&(contact||(!low&&!ended))){
+   scheduled=true;
+   requestAnimationFrame(tick)
+ }
+}
+function tick(){
+ scheduled=false;
+ const now=performance.now();
+ // This guard must precede simulation, settlement and dwell evaluation.
+ let frameMs=0;
+ if(contact){
+   frameMs=Math.max(0,now-contact.frameAt);
+   contact.frameAt=Math.max(contact.frameAt,now);
+   if(frameMs>maxGapMs){
+     suspendHold(now);
+     schedule();return
+   }
+ }
+ if(flight&&now-flight.start>=flight.duration){settle(now);refresh();return}
+ if(!ended&&shots.length===3&&result&&now-result.start>=530){ended=true;refresh();return}
+ // A committed action already painted and scheduled through refresh().
+ if(updateContact(now,frameMs))return;
+ // Sample input every frame. Avoid redrawing idle water at full display
+ // rate during a hold. Ring flight keeps the original per-frame renderer.
+ if(!low&&!ended&&(!contact||flight||now-lastPaint>=32))paintFrame(now);
+ schedule()
+}
+function paintFrame(now){
+ lastPaint=now;
+ const t=low?0:now;
+ g=ctx;g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0);g.setTransform(scale,0,0,scale,0,0);
+ g.lineJoin=g.lineCap='round';
+ for(const f of fish){
+  const a=t*.00047+f[2];
+  koi(f[0]*W+14*sin(a),f[1]*H+9*cos(a),f[2]+.16*sin(a*1.19),f[3],t)
+ }
+ for(let i=0;i<11;i++){
+  let x=W*(.1+.8*((i*.3969+.5)%1)),y=H*(.17+.69*((i*.6271+.36)%1));
+  star(x,y,4+2.7*sin(i*478+t*.0023),'#fffbcc99')
+ }
+
+ if(selected!==null)drawAim(targets[selected]);
+ for(const p of targets)drawPost(p,t);
+ if(selected!==null)drawMark(targets[selected]);
+ tossArt(now);
+ if(!ended)resultArt(now)
+}
+function layout(){
+ const main=$('main'),availW=min(innerWidth*.95,1320);
+ main.style.width=availW+'px';
+ const overhead=$('header').offsetHeight+$('footer').offsetHeight+2*parseFloat(getComputedStyle(main).paddingTop);
+ const availH=max(170,innerHeight-overhead-3);
+ wide=availW/availH>1.14;
+ W=wide?1200:720;
+ H=clamp(4*Math.round(W*availH/availW/4),wide?576:892,wide?860:1280);
+ const width=Math.min(availW,availH*W/H);
+ $('main').style.width=width+'px';
+ board.style.aspectRatio=W+' / '+H;
+ scale=clamp(Math.ceil(width*devicePixelRatio/W*4)/4,1,2);
+ board.width=W*scale;board.height=H*scale;
+ const red=['#b83544','#e7645c','#8c233e'],orange=['#c45825','#f69642','#8f391c'],jade=['#1d7968','#4baf83','#155245'];
+ const defs=wide?
+   [[.50,.257,.91,30,red],[.235,.437,1,20,orange],[.765,.437,1,20,orange],[.357,.69,1.1,10,jade],[.643,.69,1.1,10,jade]]:
+   [[.50,.225,1,30,red],[.211,.435,1.05,20,orange],[.789,.435,1.05,20,orange],[.293,.681,1.17,10,jade],[.707,.681,1.17,10,jade]];
+ targets=defs.map(([x,y,s,value,colors],id)=>({x:x*W,y:y*H,s,value,colors,id,twist:[-.29,.35,2.87,-.5,3.82][id]}));
+ origin={x:W*.5,y:H-56};
+
+ targets.forEach((p,i)=>{
+   const style=spots[i].style;
+   style.left=(100*p.x/W)+'%';style.top=(100*(p.y+8*p.s)/H)+'%';
+   style.width=(100*204*p.s/W)+'%';style.height=(100*154*p.s/H)+'%'
+ });
+ fish=wide?[[.118,.584,-.76,.98],[.154,.624,-.40,.64],[.74,.192,.48,.92],[.861,.65,2.32,1.08],[.566,.55,-2.37,.58]]:[[.257,.287,.54,.87],[.665,.565,-.46,.83],[.147,.79,.67,.79],[.49,.489,-1.24,.75]];
+
+ gardenCache();refresh()
+}
+window.addEventListener('resize',()=>{
+ if(contact&&contact.rearmAfter===null){
+   // Never carry elapsed time to a control moved by a viewport change.
+   clearDwell();
+   lock={left:contact.x-6,right:contact.x+6,top:contact.y-6,bottom:contact.y+6};
+   stage.dataset.latched='resize';clearDwell()
+ }
+ layout()
+});
+layout()
+})();
+</script>
+</body>
+</html>
