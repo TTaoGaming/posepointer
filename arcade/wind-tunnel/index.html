@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Wind Tunnel • Field Lab 04 · V2</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;height:100vh;height:100dvh;background:#091f27;color:#f4f6e8;font:16px system-ui,sans-serif;overflow:hidden;display:grid;place-items:center}
+main{height:100%;width:min(100%,1080px);min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:max(env(safe-area-inset-top),15px) max(env(safe-area-inset-right),14px) max(env(safe-area-inset-bottom),16px) max(env(safe-area-inset-left),14px)}
+header,aside{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;letter-spacing:-.05em;font-size:clamp(24px,7vw,42px);font-weight:730}
+small,output,aside span{font:700 11px ui-monospace,monospace;letter-spacing:.11em;color:#8de7ce}
+small{display:block;margin-bottom:3px}
+output{border:1px solid #36616a;padding:8px 10px;border-radius:20px;white-space:nowrap}
+section{position:relative;overflow:hidden;border-radius:22px;box-shadow:inset 0 0 0 1px #39717a;background:radial-gradient(ellipse at 55% 45%,#1c5056,#0d303c 83%)}
+canvas{width:100%;height:100%;display:block}
+aside{position:absolute;inset:14px 16px auto;pointer-events:none}
+aside span{color:#b7dcd6;font-size:10px}
+p{margin:0;text-align:center;font-size:14px;color:#cfe5df;line-height:1.45}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+nav div{position:relative;background:#153944;color:#e3f5ef;border:1px solid #37616a;display:grid;place-content:center;justify-items:center;gap:4px;min-height:82px;overflow:hidden;border-radius:17px;font-size:14px;font-weight:650}
+nav div.on{background:#b7f4c8;color:#0a3033;border-color:#c2ffda}
+nav div:last-child{color:#ffca99}
+nav div:after{content:'';position:absolute;bottom:0;left:0;height:6px;width:var(--fill,0%);background:#ffaf58}
+svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#note{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;background:#08232de3;border-radius:16px;padding:6px 12px;color:#eff7e3;pointer-events:none}
+@media(max-height:480px) and (orientation:landscape){
+main{grid-template-columns:minmax(0,1fr) 102px;grid-template-rows:auto minmax(0,1fr) auto;gap:7px 10px;padding-block:8px}
+nav{grid-column:2;grid-row:1/4;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);gap:6px}
+nav div{min-height:0;font-size:12px;gap:1px;border-radius:12px}
+h1{font-size:22px}small{display:none}svg{width:23px;height:23px}
+p{font-size:12px}output{padding:5px 8px}section{border-radius:15px}
+aside{inset:9px 12px auto}#note{bottom:6px;font-size:11px;padding:4px 9px}
+}
+</style>
+<main>
+<header><div><small>FIELD LAB / 04</small><h1>Wind Tunnel</h1></div><output>FLOW 0°</output></header>
+<section><canvas aria-label="Airflow and leaves"></canvas><aside><span>WIND FIELD</span><span id="kind">VORTEX +</span></aside><div id="note" role="status"></div></section>
+<p>Move one finger to steer. Hold a control for 0.7 s.<br>Keep touching to explore.</p>
+<nav aria-label="Flow controls">
+<div><svg viewBox="0 0 32 32"><path d="M3 11h16a4 4 0 1 0-4-4M3 16h22a3 3 0 1 0-3-3M3 21h15a4 4 0 1 1-4 4"/></svg>Breeze</div>
+<div><svg viewBox="0 0 32 32"><path d="M27 13a11 11 0 1 0-3 11c6-7-1-17-8-13s0 12 3 6M22 11l6 3 1-7"/></svg>Swirl</div>
+<div><svg viewBox="0 0 32 32" style="transform:scaleX(-1)"><path d="M27 13a11 11 0 1 0-3 11c6-7-1-17-8-13s0 12 3 6M22 11l6 3 1-7"/></svg>Reverse</div>
+<div><svg viewBox="0 0 32 32"><path d="M5 10h22M12 10V6h8v4M8 10l2 16h12l2-16M14 14v8m4-8v8"/></svg>Clear</div>
+</nav>
+</main>
+<script>
+'use strict'
+const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext('2d')
+const controls=[...document.querySelectorAll('nav div')], note=$('#note')
+const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+let w,h,rect,buttons,leaves=[],tracers=[],phase=0,angle=-.23,mode=1,empty=false
+let x=.61,y=.47,owner=null,aim=-1,credit=0,ready=false,locked=false,blocked=false,after=0
+let lastContactStamp=-Infinity
+let last=performance.now(),lastStamp=last,entered=last
+const gap=90,hold=700
+const colors=['#ffe09a','#ff9970','#95efb8','#5ad9c7','#fff3c8']
+function particle(){return {x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,a:Math.random()*TAU,
+ size:5+Math.random()*7,c:colors[Math.floor(Math.random()*colors.length)],seed:Math.random()*8}}
+function seed(){
+ empty=false
+ leaves=Array.from({length:clamp(Math.round(w*h/6500),22,60)},particle)
+ tracers=Array.from({length:Math.round(w*h/850)},particle)
+}
+function status(){
+ controls.forEach((el,i)=>el.classList.toggle('on',mode===i&&!empty))
+ $('#kind').textContent=empty?'PAUSED':['STRAIGHT','VORTEX +','VORTEX −'][mode]
+ note.textContent=blocked?'Move into the field, then back to a control':empty?'Move into the field to refill':[
+ 'Straight flow carries leaves with the wind',
+ 'Clockwise spin curves the flow',
+ 'Counterclockwise spin bends it back'][mode]
+}
+function resetAim(){
+ if(aim>=0)controls[aim].style.removeProperty('--fill')
+ aim=-1;credit=0;ready=false;locked=false
+}
+function stall(now){
+ resetAim()
+ if(owner!==null){blocked=true;after=now;status()}
+}
+function resize(){
+ rect=canvas.getBoundingClientRect();buttons=controls.map(b=>b.getBoundingClientRect())
+ w=rect.width;h=rect.height
+ const d=Math.min(devicePixelRatio,2)
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)
+ if(!empty)seed()
+ stall(performance.now())
+}
+function inside(r,e){return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom}
+function sample(e){
+ if(e.pointerType!=='touch'||owner!==e.pointerId)return
+ // A neutral sample must precede re-entry even when callbacks arrive out of order.
+ if(!Number.isFinite(e.timeStamp)||e.timeStamp<=lastContactStamp)return
+ lastContactStamp=e.timeStamp
+ const now=performance.now()
+ if(now-last>gap){stall(now);return}
+ const field=inside(rect,e)
+ if(blocked){
+   if(e.type!=='pointermove'||!field||e.timeStamp<=after)return
+   blocked=false;status()
+ }
+ const target=buttons.findIndex(b=>inside(b,e))
+ if(target!==aim){resetAim();aim=target;entered=now}
+ if(field){
+   x=clamp((e.clientX-rect.left)/w,0,1);y=clamp((e.clientY-rect.top)/h,0,1)
+   const dx=(x-.5)*w,dy=(y-.5)*h
+   if(Math.hypot(dx,dy)>5)angle=Math.atan2(dy,dx)
+   if(empty){seed();status()}
+ }
+}
+document.addEventListener('pointerdown',e=>{
+ if(owner!==null||e.pointerType!=='touch'||!e.isPrimary)return
+ owner=e.pointerId;lastContactStamp=-Infinity
+ if(document.body.hasPointerCapture(e.pointerId)||e.target.hasPointerCapture(e.pointerId))document.body.setPointerCapture(e.pointerId)
+ sample(e)
+})
+document.addEventListener('pointermove',sample)
+function retire(e){
+ if(owner!==e.pointerId||e.pointerType!=='touch')return
+ owner=null;blocked=false;resetAim();status()
+}
+for(const event of ['pointerup','pointercancel'])document.addEventListener(event,retire)
+document.body.addEventListener('lostpointercapture',e=>{if(e.target===document.body)retire(e)})
+window.addEventListener('blur',()=>stall(performance.now()))
+document.addEventListener('visibilitychange',()=>stall(performance.now()))
+window.addEventListener('resize',resize)
+function activate(i){
+ if(i===3){leaves=[];tracers=[];empty=true}
+ else {mode=i;if(empty)seed()}
+ status()
+}
+function observe(now,stamp){
+ const elapsed=now-last, frames=stamp-lastStamp
+ last=now;lastStamp=stamp
+ if(elapsed>gap||frames>gap||elapsed<0||document.hidden){stall(now);return 0}
+ if(elapsed<=0||frames<=0)return 0
+ const step=Math.min(elapsed,frames,32)
+ if(owner!==null&&!blocked&&aim>=0&&!locked){
+   // Confirmation has no extra credit. Allow regular 30 Hz displays.
+   if(ready&&elapsed<=40&&frames<=40){
+     locked=true;activate(aim)
+   }else{
+     credit=Math.min(hold,credit+Math.max(0,Math.min(step,now-entered,stamp-entered)))
+     controls[aim].style.setProperty('--fill',100*credit/hold+'%')
+     ready=credit>=hold
+   }
+ }
+ return step/1000
+}
+function draw(dt){
+ phase+=dt
+ const cx=w*x,cy=h*y,scale=clamp(Math.min(w,h)*.39,70,220)
+ const ux=Math.cos(angle),uy=Math.sin(angle),sign=[0,1,-1][mode]
+ const speed=sign?44:102
+ function flow(px,py){
+   const dx=px-cx,dy=py-cy,r=(dx*dx+dy*dy)/(scale*scale)
+   const k=sign*350/(scale*(1+r*1.7))
+   return [ux*speed-dy*k,uy*speed+dx*k]
+ }
+ ctx.clearRect(0,0,w,h)
+ ctx.fillStyle='#bbefe02d'
+ for(let i=w/2%26;i<w;i+=26)for(let j=h/2%26;j<h;j+=26)ctx.fillRect(i,j,1.6,1.6)
+ if(empty)return
+ ctx.lineCap='round'
+ ctx.lineWidth=1
+ ctx.strokeStyle='#94dece48'
+ ctx.beginPath()
+ for(const p of tracers){
+   if(dt>0){
+     const [dx,dy]=flow(p.x,p.y)
+     p.x=(p.x+dx*dt+w)%w;p.y=(p.y+dy*dt+h)%h
+   }
+   const [vx,vy]=flow(p.x,p.y)
+   ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+vx*.10,p.y+vy*.10)
+ }
+ ctx.stroke()
+ // Short integral curves through sample points, following the same velocity field.
+ ctx.strokeStyle='#95dace30'
+ ctx.beginPath()
+ for(let i=24;i<w;i+=90)for(let j=42;j<h;j+=79){
+   let px=i,py=j;ctx.moveTo(px,py)
+   for(let n=0;n<17;n++){const [vx,vy]=flow(px,py);px+=vx*.045;py+=vy*.045;ctx.lineTo(px,py)}
+ }
+ ctx.stroke()
+ for(const p of leaves){
+   const [vx,vy]=flow(p.x,p.y),ease=1-Math.exp(-dt*(13-p.size*.65))
+   // Wrap within [-10, extent + 10). A zero step only repaints.
+   if(dt>0){
+     p.vx+=(vx-p.vx)*ease;p.vy+=(vy-p.vy)*ease
+     p.x=(p.x+dt*p.vx+10+w+20)%(w+20)-10
+     p.y=(p.y+dt*p.vy+10+h+20)%(h+20)-10
+     p.a+=dt*(2+p.seed*.2)
+   }
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx)+Math.sin(p.a)*.56)
+   ctx.scale(p.size,p.size*(.67+.3*Math.sin(p.a*1.9)))
+   ctx.fillStyle=p.c
+   ctx.beginPath();ctx.moveTo(-1,0);ctx.quadraticCurveTo(-.3,-1.09,1,0)
+   ctx.quadraticCurveTo(.1,1.05,-1,0);ctx.fill()
+   ctx.fillStyle='#49281f38';ctx.beginPath();ctx.moveTo(-1,0);ctx.quadraticCurveTo(.1,1.05,1,0);ctx.fill()
+   ctx.strokeStyle='#17393699';ctx.lineWidth=.088;ctx.beginPath();ctx.moveTo(-1.32,.12);ctx.quadraticCurveTo(-.4,-.05,.65,0);ctx.stroke()
+   ctx.restore()
+ }
+ ctx.strokeStyle='#dafff491';ctx.lineWidth=1.3;ctx.setLineDash([3,6])
+ ctx.beginPath();ctx.moveTo(w/2,h/2);ctx.lineTo(cx,cy);ctx.stroke();ctx.setLineDash([])
+ ctx.beginPath();ctx.arc(w/2,h/2,5,0,TAU);ctx.stroke()
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(angle)
+ ctx.fillStyle='#092831bb';ctx.strokeStyle='#ddfff3';ctx.lineWidth=1.8
+ ctx.beginPath();ctx.arc(0,0,21,0,TAU);ctx.fill();ctx.stroke()
+ ctx.fillStyle='#cbffd0';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-9,-9);ctx.lineTo(-5,0);ctx.lineTo(-9,9);ctx.fill()
+ ctx.restore()
+ const label='FLOW '+(Math.round(angle*180/Math.PI)+360)%360+'°'
+ if($('output').textContent!==label)$('output').textContent=label
+}
+function frame(stamp){
+ draw(observe(performance.now(),stamp))
+ requestAnimationFrame(frame)
+}
+resize();status();requestAnimationFrame(frame)
+</script>
+</html>
