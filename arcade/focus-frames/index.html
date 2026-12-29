@@ -3,8 +3,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
 <title>Focus Frames • Dusk Ridge</title>
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-body{margin:0;background:#101824;color:#fff4d9;font:15px/1.4 system-ui,sans-serif;overscroll-behavior:none;overflow:hidden}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#101824;color:#fff4d9;font:15px/1.4 system-ui,sans-serif;overscroll-behavior:none;overflow:auto;touch-action:pinch-zoom}
 main{margin:auto;width:min(100%,540px);height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:16px;padding:max(18px,env(safe-area-inset-top)) 17px max(20px,env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px}
 .logo{width:39px;height:39px;border:2px solid #f7ba83;border-radius:13px;display:grid;place-items:center}
@@ -18,11 +18,33 @@ footer{display:grid;gap:9px}p{color:#ced6df;min-height:2.8em;font-size:14px}
 #action.live{background:linear-gradient(90deg,#81e0c1 var(--fill),#ffcc9c var(--fill));color:#101824}
 @media (orientation:landscape){main{width:min(100%,1050px);padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));grid-template-columns:1fr clamp(183px,33%,270px);grid-template-rows:auto 1fr;gap:12px}section{grid-area:1/1/3/2}header,footer{grid-column:2}footer{align-content:end}h1{font-size:22px}h2{font-size:21px}p{font-size:13px}small{letter-spacing:1px}.logo{display:none}}
 @media(max-height:600px) and (orientation:portrait){main{gap:8px;padding-block:8px}footer{gap:4px}#action{height:48px}}
+[hidden]{display:none!important}
+button{background:#203245;color:#aeead9;border:1px solid #54867e;border-radius:13px;font:600 14px/1.2 system-ui;min-height:46px;cursor:pointer;padding:4px}
+button:focus-visible{outline:3px solid #fff4d9;outline-offset:2px}
+#mode{margin-left:auto;min-width:72px}
+#buttons{width:min(100%,var(--rail,100%));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#again{grid-column:1/-1;background:#ffcc9c;color:#101824}
+body.direct{touch-action:auto}
+.direct main{min-height:420px}
+@media(orientation:landscape){
+ header{gap:3px}h1{font-size:19px}header small{font-size:9px;letter-spacing:0}
+ #mode{min-width:60px;font-size:12px}
+ .direct main{min-height:298px}
+ #buttons button{font-size:12px;overflow-wrap:anywhere}
+}
+body.compact main{width:100%;height:100dvh;min-height:156px;padding:6px;gap:5px;grid-template-columns:1fr;grid-template-rows:auto minmax(53px,1fr) auto}
+.compact header,.compact section,.compact footer{grid-area:auto}
+.compact header{justify-content:space-between}
+.compact h1{font-size:17px}
+.compact header small,.compact .logo,.compact footer small,.compact footer p,.compact footer h2{display:none}
+.compact section{border-radius:12px}
+.compact #buttons button{font-size:13px}
+#status{font-size:12px;color:#aeead9;margin-left:auto}
 </style></head><body>
 <main>
-<header><div class="logo"></div><div><small>DUSK RIDGE &nbsp; / &nbsp; 01</small><h1>Focus Frames</h1></div></header>
+<header><div class="logo"></div><div><small>DUSK RIDGE &nbsp; / &nbsp; 01</small><h1>Focus Frames</h1></div><button id="mode" type="button">Buttons</button><span id="status" aria-live="polite" hidden></span></header>
 <section aria-label="Three abstract figures on a mountain ridge. Hold on one of their rings."><canvas></canvas></section>
-<footer aria-live="polite"><small id="tag"></small><h2></h2><p></p><div id="action"></div></footer>
+<footer aria-live="polite"><small id="tag"></small><h2></h2><p></p><div id="action"></div><div id="buttons" hidden><button>Near ridge</button><button>High pass</button><button>Far ridge</button><button id="again" hidden>Replay</button></div></footer>
 </main>
 <script>
 'use strict'
@@ -31,7 +53,7 @@ const figures=[[.22,.63,'Near ridge'],[.5,.39,'High pass'],[.78,.62,'Far ridge']
 const fitTime=650,replayTime=750
 let w,h,r,owner=null,point=null,chosen=-1,goal=-1,credit=0,anchor=null,
     previous=null,frameTime=null,gate=0,dirty=true
-const reset=()=>{goal=-1;credit=0;anchor=null;dirty=true}
+const reset=()=>{primed=false;lastAnchor=null;goal=-1;credit=0;anchor=null;dirty=true}
 function stall(){reset();gate=owner===null?0:1}
 let bounds=null, geometryCutoff=-Infinity
 function measure(){
@@ -40,11 +62,13 @@ function measure(){
          document.documentElement.clientWidth,document.documentElement.clientHeight,v?.offsetLeft,v?.offsetTop,v?.width,v?.height,v?.scale]
 }
 function refresh(){
+ updateMode()
  const current=measure()
  if(current.some((v,i)=>v!==bounds[i])){resize();return true}
  return false
 }
 function resize(){
+ updateMode()
  bounds=measure()
  if(owner!==null){geometryCutoff=blockedAt=performance.now();primed=false;lastAnchor=null}
  const b=canvas.getBoundingClientRect()
@@ -77,9 +101,41 @@ function sample(e){
   reset();goal=t;anchor=p
  }
 }
-let blockedAt=0
+let blockedAt=0, direct=false, manual=false
+const mode=$('#mode'), choices=[...document.querySelectorAll('#buttons button')]
+function updateMode(){
+ const compact=innerHeight<298||innerWidth<320||(innerWidth>innerHeight&&innerWidth<440)
+ const forced=compact||(window.visualViewport?.scale||1)>1.001
+ const next=manual||forced
+ const rail=Math.max(150,(window.visualViewport?.width||innerWidth)-16)+'px'
+ if(next&&$('#buttons').style.getPropertyValue('--rail')!==rail)$('#buttons').style.setProperty('--rail',rail)
+ if(next!==direct||document.body.classList.contains('compact')!==compact){
+  retire();direct=next
+  document.body.classList.toggle('direct',direct)
+  document.body.classList.toggle('compact',compact)
+  action.hidden=direct;$('#buttons').hidden=!direct
+  $('section').ariaLabel=direct?'Three abstract silhouettes on a mountain ridge.':'Hold on a silhouette ring to fit the guide.'
+ }
+ mode.hidden=forced;$('#status').hidden=!compact
+ set('#mode',direct?'Dwell':'Buttons')
+}
+mode.addEventListener('click',()=>{
+ if(mode.hidden)return
+ retire();manual=!manual;updateMode();resize();display()
+})
+choices.forEach((btn,i)=>btn.addEventListener('click',e=>{
+ if(!direct||btn.hidden||(chosen>=0)!==(i===3))return
+ retire();chosen=i===3?-1:i;display()
+ if(e.detail===0){
+  const focus=choices[chosen<0?0:3]
+  focus.focus({preventScroll:true})
+  focus.scrollIntoView({block:'nearest',inline:'center'})
+ }
+}))
+addEventListener('keydown',e=>{if(e.repeat&&(e.key===' '||e.key==='Enter'))e.preventDefault()})
+
 addEventListener('pointerdown',e=>{
- if(e.pointerType!=='touch'||owner!==null)return
+ updateMode();if(direct||e.target===mode||e.target?.closest?.('button')||e.pointerType!=='touch'||owner!==null)return
  refresh();geometryCutoff=-Infinity;owner=e.pointerId;gate=0;previous=null;frameTime=null;reset();sample(e)
 })
 addEventListener('pointermove',e=>{if(e.pointerId===owner)sample(e)})
@@ -96,6 +152,11 @@ function display(){
  set('h2',locked?figures[chosen][2]:goal>=0?'Steady…':'Choose a silhouette')
  set('p',gate===1?'Move outside all active targets, then back in.':gate===2?'Move back into a target to restart the hold.':locked?'Your frame stays here. Keep your finger down and move to Replay.':'Keep one finger down. Move to a ring and hold still to fit the guide.')
  set('#action',locked?'↻   Hold here to replay':'◎   Hold a ring for 0.65 s')
+ if(direct){
+  choices.forEach((btn,i)=>btn.hidden=(i===3)!==locked)
+  set('#status',locked?figures[chosen][2]:'Buttons')
+  set('p',locked?'Choose Replay to frame another subject.':'Tap a button or use Tab and Enter.')
+ }
  action.classList.toggle('live',locked)
  action.style.setProperty('--fill',(goal===3?100*credit/replayTime:0)+'%')
  draw()
@@ -166,7 +227,7 @@ function draw(){
  c.beginPath();c.rect(0,0,w,h);c.rect(x-a,y-d,a*2,d*2);c.fill('evenodd')
  for(let u of [-1,1])for(let v of [-1,1]){
   const X=x+a*u,Y=y+d*v
-  line(chosen>=0?'#85ffdc':'#fff8df',3,[[X-u*17,Y],[X,Y],[X,Y-v*17]])
+  line(chosen>=0?'#85ffdc':'#fff8df',3,[[X-u*Math.min(17,d*.65),Y],[X,Y],[X,Y-v*Math.min(17,d*.65)]])
  }
  for(let u of [-1,1]){
   line('#ffffff40',1,[[x+a*u/3,y-d],[x+a*u/3,y+d]])
@@ -177,8 +238,8 @@ function draw(){
   if(i===idx){c.beginPath();c.arc(X*w,Y*h,r,-Math.PI/2,-Math.PI/2+Math.min(1,credit/fitTime)*2*Math.PI);c.strokeStyle='#68ffda';c.lineWidth=6;c.stroke()}
  })
  c.fillStyle='#fef0cd';c.font='bold 11px monospace'
- c.fillText(chosen>=0?'◆  FITTED':'○  LIVE GUIDE',17,25)
- c.textAlign='right';c.fillText('B07',w-17,25);c.textAlign='left'
+ if(h>125)c.fillText(chosen>=0?'◆  FITTED':direct?'○  BUTTONS':'○  LIVE GUIDE',17,25)
+ c.textAlign='right';if(h>125)c.fillText('B07',w-17,25);c.textAlign='left'
  if(point&&chosen<0)circle(point.x-b.left,point.y-b.top,4,'#fff')
 }
 resize();requestAnimationFrame(loop)
