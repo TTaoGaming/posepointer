@@ -70,6 +70,29 @@ h1{margin:.2rem 0 .35rem;font-size:clamp(2rem,8vw,4rem);font-weight:850;line-hei
  .neutral{min-height:34px}
 }
 main.native-pan{touch-action:auto}
+#pages{display:grid;grid-template-columns:minmax(0,1fr) 5.7em minmax(0,1fr);gap:5px;align-items:center;margin-top:4px}
+#pages[hidden]{display:none}
+#pages span{text-align:center;font-size:.72rem;color:#cdd9ef}
+#pages button:disabled{opacity:.48}
+@media(max-height:420px) and (min-width:490px){
+ main{padding:5px 12px 10px}
+ header{display:grid;grid-template-columns:minmax(0,155px) minmax(0,1fr);
+   grid-template-rows:auto auto;align-items:start;column-gap:10px;row-gap:1px;margin-bottom:4px}
+ .kicker{grid-column:1;grid-row:1;font-size:9px;line-height:12px;letter-spacing:.09em}
+ h1{grid-column:1;grid-row:2;font-size:25px;line-height:26px;margin:0}
+ .intro{grid-column:2;grid-row:1;font-size:11px;line-height:13px;margin:0}
+ .again{grid-column:2;grid-row:2;font-size:11px;line-height:13px;margin:1px 0 0}
+ #pages{margin-top:3px;gap:4px}
+ .neutral{margin:1px 0;min-height:22px;font-size:11px}
+ .grid{gap:4px;grid-auto-rows:minmax(48px,auto)}
+ .card{display:grid;align-content:center;min-height:48px;padding:3px 7px 7px;row-gap:2px}
+ .card .number{display:none}
+ .card .name{font-size:13px;line-height:15px}
+ .card .desc{font-size:10px;line-height:12px}
+ .card:has(.preview) .name{padding-inline-end:42px}
+ .card .preview{position:absolute;top:5px;right:6px;font-size:8px;line-height:10px}
+ .card i{height:4px}
+}
 </style>
 </head>
 <body>
@@ -81,6 +104,7 @@ main.native-pan{touch-action:auto}
 <p class="again">When the page opens, touch down again on the game.</p>
 </header>
 <nav class="categories" id="categories" aria-label="Arcade categories"></nav>
+<nav class="pages" id="pages" aria-label="Pages in this category" hidden></nav>
 <section class="neutral" aria-label="Space between controls"><h2 id="group-name">Play</h2><p id="group-note" aria-live="polite">Move here to re-arm between choices.</p></section>
 <nav class="grid" id="cards" aria-labelledby="group-name"></nav>
 <div class="cursor" id="cursor" aria-hidden="true" hidden></div>
@@ -90,26 +114,121 @@ main.native-pan{touch-action:auto}
 'use strict';
 // The only category and route config. All routes are same-origin /arcade/ pages.
 const GROUPS=[
- {key:'play',name:'Play',games:[
-  ['paddle-workshop','Paddle Workshop','Steer a paddle and clear the board.'],
-  ['ten-pin-sprint','Ten-Pin Sprint','Line up a rolling ball.',true],
-  ['drift-tray','Drift Tray','Nudge pieces across a physics tray.'],
-  ['pocket-rally','Pocket Rally','Guide a tiny racer through gates.'],
-  ['ring-garden','Ring Garden','Work through a garden of rings.'],
-  ['polar-rink','Polar Rink','Play air hockey against the CPU.']
- ]},
- {key:'learn',name:'Learn',games:[
-  ['shape-sort-theater','Shape Sort Theater','Guide shapes to their matching places.'],
-  ['number-garden','Number Garden','Explore a garden of numbers.'],
-  ['clock-studio','Clock Studio','Explore a clock, one step at a time.']
- ]},
- {key:'create',name:'Create / Tools',games:[
-  ['color-garden','Color Garden','Grow a canvas of color.'],
-  ['stampboard','Stampboard','Layer shapes into a picture.'],
-  ['photo-strip-studio','Photo Strip Studio','Compose a strip of playful frames.'],
-  ['turn-board','Turn Board','Take turns at a shared board.']
- ]}
+  {
+    "key": "play",
+    "name": "Play",
+    "games": [
+      [
+        "paddle-workshop",
+        "Paddle Workshop",
+        "Move a paddle to rebound the ball and clear bricks."
+      ],
+      [
+        "ten-pin-sprint",
+        "Ten-Pin Sprint",
+        "Line up a ball and aim for the pins.",
+        true
+      ],
+      [
+        "drift-tray",
+        "Drift Tray",
+        "Nudge pieces around a physics tray."
+      ],
+      [
+        "pocket-rally",
+        "Pocket Rally",
+        "Steer a tiny racer through gates."
+      ],
+      [
+        "ring-garden",
+        "Ring Garden",
+        "Guide the action through a garden of rings."
+      ],
+      [
+        "polar-rink",
+        "Polar Rink",
+        "Slide your mallet to play air hockey against the CPU."
+      ],
+      [
+        "wind-tunnel",
+        "Wind Tunnel",
+        "Steer an airflow field and watch particles move.",
+        true
+      ],
+      [
+        "maze-atlas",
+        "Maze Atlas",
+        "Guide a marker through a maze to the exit."
+      ]
+    ]
+  },
+  {
+    "key": "learn",
+    "name": "Learn",
+    "games": [
+      [
+        "shape-sort-theater",
+        "Shape Sort Theater",
+        "Match shapes to their places."
+      ],
+      [
+        "number-garden",
+        "Number Garden",
+        "Compare two groups to see which has more."
+      ],
+      [
+        "clock-studio",
+        "Clock Studio",
+        "Explore telling time on a clock face."
+      ],
+      [
+        "tangram-theater",
+        "Tangram Theater",
+        "Fit pieces into a silhouette. Dwell may stall at low frame rates.",
+        true
+      ],
+      [
+        "paper-circuits",
+        "Paper Circuits",
+        "Choose parts to solve a virtual circuit puzzle.",
+        true
+      ]
+    ]
+  },
+  {
+    "key": "create",
+    "name": "Create / Tools",
+    "games": [
+      [
+        "color-garden",
+        "Color Garden",
+        "Grow a canvas of color."
+      ],
+      [
+        "stampboard",
+        "Stampboard",
+        "Layer stamps into a picture."
+      ],
+      [
+        "photo-strip-studio",
+        "Photo Strip Studio",
+        "Compose illustrated frames, no real photos."
+      ],
+      [
+        "turn-board",
+        "Turn Board",
+        "Use a timer and a shared turn board."
+      ],
+      [
+        "focus-frames",
+        "Focus Frames",
+        "Frame simulated silhouettes, without a camera or real photos.",
+        true
+      ]
+    ]
+  }
 ];
+const PAGE_SIZE=6;
 function createTouchDwell(commit){
  const dwell=650, cap=32, regular=50, stall=90;
  let owner=null,target=null,targetFrame=null,previousFrame=null,stallAt=null,groupAt=null,credit=0,candidate=false,done=false;
@@ -151,15 +270,24 @@ function createTouchDwell(commit){
 }
 const stage=document.getElementById('stage'),list=document.getElementById('cards'),cursor=document.getElementById('cursor');
 const categoryList=document.getElementById('categories'),groupName=document.getElementById('group-name'),groupNote=document.getElementById('group-note');
-const links=new Map(),categories=new Map();
+const links=new Map(),categories=new Map(),pages=new Map();
+const pageList=document.getElementById('pages');
+let currentKey='play',currentPage=0;
 const groups=new Map(GROUPS.map(g=>[g.key,g]));
-function renderGroup(key){
+function renderGroup(key,page=0){
  const current=groups.get(key);
  if(!current)return;
+ currentKey=key;
+ const count=Math.ceil(current.games.length/PAGE_SIZE);
+ currentPage=Math.min(Math.max(page,0),count-1);
+ pageList.hidden=count<=1;
+ pageList.querySelector('span').textContent='Page '+(currentPage+1)+' of '+count;
+ pages.get('prev').disabled=currentPage===0;
+ pages.get('next').disabled=currentPage+1===count;
  groupName.textContent=current.name;
  for(const [id,control] of categories)control.setAttribute('aria-pressed',String(id===key));
  list.replaceChildren();links.clear();
- current.games.forEach(([slug,name,desc,preview],i)=>{
+ current.games.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE).forEach(([slug,name,desc,preview],i)=>{
   const a=document.createElement('a');
   a.className='card control';a.href='/arcade/'+slug+'/';a.dataset.control='game:'+slug;
   const n=document.createElement('span');n.className='number';n.textContent=String(i+1).padStart(2,'0');n.setAttribute('aria-hidden','true');
@@ -175,13 +303,21 @@ function select(key,now){
  flow.relayout(now);
  renderGroup(key);
 }
+function changePage(direction,now){
+ const count=Math.ceil(groups.get(currentKey).games.length/PAGE_SIZE);
+ const next=currentPage+(direction==='next'?1:-1);
+ if(next<0||next>=count)return false;
+ flow.relayout(now);renderGroup(currentKey,next);return true;
+}
 function elementOf(target){
  if(target?.startsWith('group:'))return categories.get(target.slice(6));
+ if(target?.startsWith('page:'))return pages.get(target.slice(5));
  return target?.startsWith('game:')?links.get(target.slice(5)):undefined;
 }
 const flow=createTouchDwell((target,now)=>{
  if(syncMode())return;
  if(target.startsWith('group:')){select(target.slice(6),now);return;}
+ if(target.startsWith('page:')){changePage(target.slice(5),now);return;}
  const link=elementOf(target);if(link)location.assign(link.href);
 });
 for(const g of GROUPS){
@@ -192,6 +328,19 @@ for(const g of GROUPS){
  categories.set(g.key,button);categoryList.append(button);
  button.addEventListener('click',e=>{if(!e.defaultPrevented)select(g.key,performance.now());});
 }
+for(const [dir,label] of [['prev','Previous page'],['next','Next page']]){
+ const button=document.createElement('button');button.type='button';
+ button.className='category control';button.dataset.control='page:'+dir;
+ button.setAttribute('aria-controls','cards');button.textContent=label;
+ const progress=document.createElement('i');progress.setAttribute('aria-hidden','true');button.append(progress);
+ pages.set(dir,button);
+ button.addEventListener('click',e=>{
+  if(e.defaultPrevented||button.disabled)return;
+  if(changePage(dir,performance.now())&&e.detail===0&&!isTouchClick(e))links.values().next().value?.focus();
+ });
+}
+const pageCount=document.createElement('span');pageCount.setAttribute('aria-live','polite');
+pageList.append(pages.get('prev'),pageCount,pages.get('next'));
 renderGroup('play');
 let point=null,lastTouch=-Infinity,previous=null,mode=null,epoch=0,lastGesture=null;
 const gestures=new Map();
@@ -211,7 +360,7 @@ function syncMode(){
 function targetAt(x,y){
  const node=document.elementFromPoint(x,y);
  const control=node?.closest('[data-control]');
- return control&&(list.contains(control)||categoryList.contains(control))?control:null;
+ return control&&(list.contains(control)||categoryList.contains(control)||pageList.contains(control))?control:null;
 }
 function capture(e){
  if(e.pointerType!=='touch')return;
@@ -231,7 +380,7 @@ function capture(e){
 }
 function track(id,t,moveTime=null){
  const el=targetAt(point.x,point.y);
- flow.change(id,el?el.dataset.control:null,t,moveTime);
+ flow.change(id,el&&!el.disabled?el.dataset.control:null,t,el?.disabled?null:moveTime);
 }
 function move(e){
  if(e.pointerType!=='touch'||syncMode()||e.pointerId!==flow.snapshot().owner)return;
@@ -269,7 +418,7 @@ stage.addEventListener('click',e=>{
  const tracked=Number.isInteger(e.pointerId)&&e.pointerId>=0?gestures.get(e.pointerId):lastGesture;
  const control=e.target?.closest('[data-control]');
  const good=native&&tracked?.epoch===epoch&&tracked.mode==='native'&&tracked.phase==='released'&&!tracked.blocked&&
-    tracked.control!==null&&tracked.control===control&&e.timeStamp>=tracked.down;
+    tracked.control!==null&&tracked.control===control&&!control?.disabled&&e.timeStamp>=tracked.down;
  if(good){tracked.phase='used';return;}
  e.preventDefault();e.stopPropagation();
 },true);
