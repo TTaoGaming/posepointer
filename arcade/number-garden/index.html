@@ -64,7 +64,7 @@ const rounds=[[2,4],[3,3],[5,2],[1,3],[7,7],[9,6],[8,10],[10,9]];
 const keys=['fewer','same','more'];
 let round=0,wrong=0,owner=null,candidate=null,latched=null,recovery=null;
 let x=0,y=0,ax=0,ay=0,last=0,credit=0,ready=false;
-const HOLD=520,MAX_GAP=90,MAX_CREDIT=32,DRIFT=11;
+const HOLD=520,MAX_GAP=90,MAX_CREDIT=32,REGULAR_FRAME=40,DRIFT=11;
 for(const side of ['l','r']){
  const panel=$(side+'dots');
  for(let i=0;i<10;i++){const d=document.createElement('span');d.className='dot';panel.append(d);}
@@ -115,7 +115,7 @@ function tick(){
    if(!b||b.disabled||b===latched)reset();
    else if(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT){
     reset();candidate=b;ax=x;ay=y;b.setAttribute('data-holding','');
-   }else if(ready&&dt<=MAX_CREDIT){
+   }else if(ready&&dt<=REGULAR_FRAME){
     latched=b;reset();apply(b);
    }else{
     credit=Math.min(HOLD,credit+Math.min(dt,MAX_CREDIT));ready=credit===HOLD;
