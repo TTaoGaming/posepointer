@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A continuous-touch light garden. Touch once, glide, hold to choose.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Color Garden · PosePointer</title>
+<style>
+:root{color-scheme:dark;background:#080d19;font-family:system-ui,-apple-system,sans-serif;color:#e9f5f3}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 12% 18%,#123347 0%,transparent 37%),radial-gradient(ellipse at 94% 78%,#2e193a 0%,transparent 39%),#080d19}
+main{width:min(1240px,100%);margin:auto;padding:clamp(10px,2.8vw,36px);display:flex;min-height:100svh;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:end;gap:1rem;margin:4px 3px clamp(11px,2vw,24px)}
+.kicker,.session{letter-spacing:.17em;text-transform:uppercase;font-size:clamp(9px,1.5vw,12px);font-weight:780;color:#8cbbba}
+.session{display:flex;align-items:center;white-space:nowrap;gap:8px;margin-bottom:6px}
+.session::before{content:"";display:block;border:1px solid #a8e7db;width:7px;height:7px;border-radius:50%;background:#83cfc2;box-shadow:0 0 13px #84d6c4a0}
+h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(37px,7.5vw,89px);letter-spacing:-.075em;line-height:.92;margin:7px 0 0}
+#stage{height:clamp(385px,73svh,820px);height:min(77svh,820px);min-height:360px;position:relative;isolation:isolate;overflow:hidden;border:1px solid #a7e0d842;border-radius:clamp(13px,2.5vw,31px);background:#0c1a29;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;box-shadow:0 24px 80px #0008}
+#stage>*{pointer-events:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.finger{z-index:4;position:absolute;left:var(--x,0%);top:var(--y,0%);transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;display:block;background:conic-gradient(var(--ink,#a5ffdc) var(--progress,0%),transparent 0);filter:drop-shadow(0 0 6px var(--ink,#a5ffdc))}
+.finger[hidden]{display:none}.finger::before{content:"";display:block;position:absolute;inset:4px;border-radius:50%;background:#10202c;border:1px solid var(--ink,#a5ffdc)}
+.finger::after{content:"";display:block;position:absolute;inset:16px;border-radius:50%;background:#fff;box-shadow:0 0 7px #fff}
+.prompt{position:absolute;inset:0 0 20%;display:grid;place-content:center;text-align:center;transition:opacity .35s ease;padding:24px;text-shadow:0 2px 20px #000b;font-size:clamp(18px,4.5vw,39px);font-family:Georgia,serif;letter-spacing:-.025em;color:#f2faff}
+.prompt small{display:block;margin:12px auto 0;font:500 clamp(12px,2vw,16px)/1.4 system-ui;letter-spacing:.005em;color:#d3e8f1}
+.prompt.hidden{opacity:0}
+.status{position:absolute;top:13px;left:17px;right:16px;display:flex;justify-content:space-between;align-items:center;color:#c7e3e6;font-size:clamp(10px,1.65vw,13px);line-height:1.35}
+.status strong{font-weight:750;color:#ecfaf8}
+.counter{margin-left:10px;text-align:right;font-variant-numeric:tabular-nums}
+.shelf{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:clamp(4px,1.3vw,14px);padding:clamp(7px,1.7vw,18px);background:linear-gradient(transparent,#0b1325ec 50%,#0b1325)}
+.zone{position:relative;isolation:isolate;display:flex;align-items:center;min-width:0;min-height:clamp(53px,8.2vh,77px);border:1px solid #a2bed45b;border-radius:clamp(9px,1.7vw,17px);background:#112336;overflow:hidden;padding:5px clamp(6px,1.5vw,15px);gap:clamp(5px,1.3vw,14px)}
+.zone::before{content:"";position:absolute;inset:0;transform:scaleX(var(--fill,0));transform-origin:left;background:#3b70817a;z-index:-1}
+.zone[data-zone="sunset"]::before{background:#7b4c746b}
+.zone[aria-current="true"]{border-color:#a8e1d6;background:#1a3a49}
+.zone[data-zone="sunset"][aria-current="true"]{border-color:#ffc1a5;background:#482d46}
+.zone .icon{flex:0 0 auto;display:grid;place-items:center;font-size:clamp(15px,3vw,26px);color:#b5f2e4;width:clamp(18px,4vw,40px);text-align:center}
+.zone[data-zone="sunset"] .icon{color:#ffd1a4}
+.zone b,.zone small{display:block;line-height:1.2;white-space:nowrap}
+.zone b{font-size:clamp(12px,2.5vw,21px);color:#f1f8fd}.zone small{font-size:clamp(9px,1.45vw,12px);color:#b8d3e2;margin-top:3px}
+footer{font-size:clamp(11px,1.7vw,14px);color:#a9becf;margin:9px 3px 0;line-height:1.42}
+@media (max-height:520px) and (orientation:landscape){
+main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.session{font-size:9px}#stage{height:77svh;min-height:200px}.zone{min-height:44px}footer{margin-top:5px;font-size:10px}}
+@media (prefers-reduced-motion:reduce){.prompt{transition:none}}
+</style>
+</head>
+<body><main>
+<header><div><div class="kicker">PosePointer · Light studio / 01</div><h1>Color Garden</h1></div><div class="session">Touch only</div></header>
+<section id="stage" aria-label="Color Garden play area. Keep one finger on the surface. Move to reveal blooms. Hold a tile to select or replay.">
+<canvas id="art" aria-hidden="true"></canvas>
+<div class="status"><span><strong id="palette-name">Pond</strong> <span aria-hidden="true">/</span> Light garden</span><span id="counter" class="counter" aria-live="polite">0 of 12 blooms</span></div>
+<div id="prompt" class="prompt">Touch anywhere to begin<small>Keep your finger down. Glide through the field.<br>Leave a finger on a tile to change or replay.</small></div>
+<div class="shelf" aria-label="Hold targets">
+<div class="zone" data-zone="pond" aria-current="true"><span class="icon" aria-hidden="true">◈</span><span><b>Pond</b><small>Hold to choose</small></span></div>
+<div class="zone" data-zone="sunset" aria-current="false"><span class="icon" aria-hidden="true">✳</span><span><b>Sunset</b><small>Hold to choose</small></span></div>
+<div class="zone" data-zone="replay"><span class="icon" aria-hidden="true">↻</span><span><b>Replay</b><small>Hold to clear</small></span></div>
+</div>
+<div class="finger" id="cursor0" aria-hidden="true" hidden></div><div class="finger" id="cursor1" aria-hidden="true" hidden></div>
+</section>
+<footer>Keep contact from play through replay. Add a second finger for a second trail. Lifting ends contact; it never selects.</footer>
+</main>
+<script>
+"use strict";
+(() => {
+  const stage=document.getElementById("stage"), canvas=document.getElementById("art"), ctx=canvas.getContext("2d");
+  const prompt=document.getElementById("prompt"), counter=document.getElementById("counter");
+  const paletteName=document.getElementById("palette-name");
+  const tiles=[...document.querySelectorAll(".zone")];
+  const fingers=[document.getElementById("cursor0"),document.getElementById("cursor1")];
+  const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const DWELL=680, HOLD_SLOP=20, HALT=220, LIMIT=2;
+  const colors={
+    pond:{name:"Pond",ground:"#0b1629",edge:"#153d44",primary:"#72f3d9",alt:"#b4b6ff",spark:"#d9f9ce",bloom:"#83e0ad",seed:"#8fdfca"},
+    sunset:{name:"Sunset",ground:"#1d142b",edge:"#4c2443",primary:"#ffc190",alt:"#f2a8fb",spark:"#ffe7bd",bloom:"#ffac98",seed:"#ffbfa5"}
+  };
+  const points=[
+    [.13,.33],[.32,.26],[.51,.35],[.71,.25],[.87,.42],[.20,.57],
+    [.40,.53],[.62,.52],[.79,.62],[.12,.70],[.47,.72],[.65,.74]
+  ];
+  const contacts=new Map();
+  let w=1,h=1,theme="pond",paths=[],seeds=[],previousFrame=null,started=false;
+  const now=()=>performance.now();
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const sq=(x,y)=>x*x+y*y;
+  const pct=(n)=>Math.round(n*100)+"%";
+  const rgba=(hex,a)=>hex+Math.round(clamp(a,0,1)*255).toString(16).padStart(2,"0");
+  const palette=()=>colors[theme];
+  function resetGarden(){
+    paths=[];
+    seeds=points.map(([x,y],id)=>({x,y,id,at:null}));
+    for(const p of contacts.values()){
+      p.tipTime=now();
+      if(p.zone===null) addTrail(p.x,p.y,p.owner, p.tipTime);
+    }
+    counter.textContent="0 of "+seeds.length+" blooms";
+  }
+  function measurement(){
+    const r=stage.getBoundingClientRect(),dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+    w=Math.max(r.width,1);h=Math.max(r.height,1);
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    for(const p of contacts.values()){ p.lx=p.x*w; p.ly=p.y*h; p.anchorX=p.lx; p.anchorY=p.ly; p.wait=0; p.since=now(); p.suspended=true; }
+    previousFrame=null;
+  }
+  function coords(e){
+    const r=stage.getBoundingClientRect();
+    const cx=e.clientX-r.left, cy=e.clientY-r.top;
+    return {x:clamp(cx/r.width,0,1),y:clamp(cy/r.height,0,1),lx:cx,ly:cy,cx:e.clientX,cy:e.clientY,inside:cx>=0&&cy>=0&&cx<=r.width&&cy<=r.height};
+  }
+  function zoneAt(cx,cy){
+    for(const tile of tiles){ const r=tile.getBoundingClientRect();if(cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom)return tile.dataset.zone; }
+    return null;
+  }
+  function addTrail(x,y,col,t){
+    paths.push({x,y,col,t});
+    if(paths.length>240)paths.splice(0,paths.length-240);
+  }
+  function uncover(ax,ay,bx,by,t){
+    const u=(bx-ax)*w,v=(by-ay)*h, vv=sq(u,v);
+    let changed=false;
+    const hit=Math.max(18,Math.min(38,Math.min(w,h)*.061));
+    for(const s of seeds){
+      if(s.at!==null)continue;
+      const sx=(s.x-ax)*w,sy=(s.y-ay)*h;
+      const f=vv?clamp((sx*u+sy*v)/vv,0,1):0;
+      if(sq(sx-f*u,sy-f*v)>hit*hit)continue;
+      s.at=t;changed=true;
+    }
+    if(changed){
+      const n=seeds.filter(s=>s.at!==null).length;
+      counter.textContent=n===seeds.length?"Garden in bloom":n+" of "+seeds.length+" blooms";
+    }
+  }
+  function rezone(p,q){
+    const z=zoneAt(q.cx,q.cy);
+    if(z!==p.zone){p.zone=z;p.wait=0;p.latch=false;p.anchorX=q.lx;p.anchorY=q.ly;p.since=now();return;}
+    if(!p.latch && z!==null && sq(q.lx-p.anchorX,q.ly-p.anchorY)>HOLD_SLOP*HOLD_SLOP){
+      p.wait=0;p.anchorX=q.lx;p.anchorY=q.ly;p.since=now();
+    }
+  }
+  function down(e){
+    if(e.pointerType!=="touch"||contacts.has(e.pointerId)||contacts.size===LIMIT) return;
+    const q=coords(e),t=now();
+    if(![q.x,q.y].every(Number.isFinite))return;
+    const owner=[...contacts.values()].some(p=>p.owner===0)?1:0;
+    const p={...q,id:e.pointerId,owner,zone:null,wait:0,latch:false,anchorX:q.lx,anchorY:q.ly,tipTime:t,since:t,suspended:false};
+    rezone(p,q); contacts.set(e.pointerId,p);
+    try{stage.setPointerCapture(e.pointerId);}catch{}
+    started=true;
+    prompt.classList.add("hidden");
+    addTrail(q.x,q.y,owner,t);
+    if(p.zone===null)uncover(q.x,q.y,q.x,q.y,t);
+    render(t);
+  }
+  function move(e){
+    const p=contacts.get(e.pointerId);if(!p||e.pointerType!=="touch")return;
+    const q=coords(e),t=now(),fromZone=p.zone;
+    if(![q.x,q.y].every(Number.isFinite))return;
+    rezone(p,q);
+    if(q.inside&&(sq(q.lx-p.lx,q.ly-p.ly)>.5)){
+      if(p.inside&&fromZone===null&&p.zone===null){
+        const d=Math.hypot(q.lx-p.lx,q.ly-p.ly), hops=Math.min(12,Math.max(1,Math.ceil(d/10)));
+        for(let i=1;i<=hops;i++){const n=i/hops;addTrail(p.x+(q.x-p.x)*n,p.y+(q.y-p.y)*n,p.owner,t);}
+        uncover(p.x,p.y,q.x,q.y,t);
+      }else if(p.zone===null){
+        addTrail(q.x,q.y,p.owner,t);uncover(q.x,q.y,q.x,q.y,t);
+      }
+    }
+    Object.assign(p,q,{tipTime:t,suspended:false});
+  }
+  function retire(e){
+    if(!contacts.has(e.pointerId))return;
+    contacts.delete(e.pointerId);
+    updateTiles();renderCursors();
+  }
+  function retireAll(){
+    contacts.clear();previousFrame=null;
+    updateTiles();renderCursors();
+  }
+  function activate(zone,p){
+    if(zone==="replay"){resetGarden();return;}
+    theme=zone;
+    paletteName.textContent=palette().name;
+    for(const tile of tiles)if(tile.dataset.zone!=="replay"){
+      tile.setAttribute("aria-current",String(tile.dataset.zone===theme));
+    }
+  }
+  function updateTiles(){
+    for(const tile of tiles){
+      let amount=0;for(const p of contacts.values())if(p.zone===tile.dataset.zone)amount=Math.max(amount,p.latch?1:clamp(p.wait/DWELL,0,1));
+      tile.style.setProperty("--fill",pct(amount));
+    }
+  }
+  function frame(t){
+    const dt=previousFrame===null?0:t-previousFrame;
+    previousFrame=t;
+    const fired=new Set();
+    for(const p of contacts.values()){
+      if(p.zone===null||p.latch||p.suspended)continue;
+      /* A suspended renderer doesn't finish the hold while it is absent. Touch itself
+         remains active without motion and needs no stream of pointermove events. */
+      if(dt<0||dt>HALT){p.wait=0;p.since=t;continue;}
+      p.wait+=Math.min(dt,Math.max(0,t-p.since));
+      if(p.wait<DWELL)continue;
+      p.latch=true;
+      if(!fired.has(p.zone)){fired.add(p.zone);activate(p.zone,p);}
+    }
+    updateTiles();render(t);
+    requestAnimationFrame(frame);
+  }
+  function ellipse(x,y,a,b,angle,fill){
+    ctx.beginPath();ctx.ellipse(x,y,a,b,angle,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+  }
+  function ring(x,y,r,stroke,width=1){
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke();
+  }
+  function gradient(x,y,r,a,b){
+    const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,a);g.addColorStop(1,b);
+    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  function blossom(s,t){
+    const x=s.x*w,y=s.y*h, color=palette(), r=Math.max(3,Math.min(6,w*.014));
+    if(s.at===null){
+      ring(x,y,r*2.25,rgba(color.seed,.30),1);
+      ellipse(x,y,r*.58,r*.58,0,rgba(color.seed,.83));
+      return;
+    }
+    const age=reduced?1:clamp((t-s.at)/320,0,1), petal=r*(1+age*1.7), petals=5+s.id%3;
+    gradient(x,y,r*7,rgba(color.bloom,.18),rgba(color.bloom,0));
+    for(let i=0;i<petals;i++){
+      const a=i*Math.PI*2/petals+s.id*.11;
+      ellipse(x+Math.cos(a)*petal*.87,y+Math.sin(a)*petal*.87,petal*.92,petal*.40,a,rgba(i%2?color.bloom:color.spark,.28+age*.44));
+    }
+    ellipse(x,y,r*.78,r*.78,0,rgba(color.spark,.90));
+    ring(x,y,petal*2.22,rgba(color.bloom,.28),1);
+  }
+  function renderCursors(){
+    const p=palette();
+    for(const node of fingers)node.hidden=true;
+    for(const v of contacts.values()){
+      if(!v.inside)continue;
+      const node=fingers[v.owner];
+      node.style.setProperty("--x",v.x*100+"%");
+      node.style.setProperty("--y",v.y*100+"%");
+      node.style.setProperty("--ink",v.owner?p.alt:p.primary);
+      node.style.setProperty("--progress",pct(v.latch?1:v.wait/DWELL));
+      node.hidden=false;
+    }
+  }
+  function render(t){
+    const p=palette();
+    ctx.fillStyle=p.ground;ctx.fillRect(0,0,w,h);
+    gradient(w*.40,h*.44,Math.max(w,h)*.72,rgba(p.edge,.84),rgba(p.edge,0));
+    for(let i=0;i<44;i++){
+      const dx=((i*37+19)%997)/997,dy=((i*71+37)%991)/991;
+      const v=(i%3+1)*.13;
+      ellipse(dx*w,dy*h,i%5===0?1.25:.72,i%5===0?1.25:.72,0,rgba(p.seed,v));
+    }
+    for(let i=0;i<6;i++){
+      ctx.strokeStyle=rgba(p.seed,.10+i*.011);ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(-30,h*(.43+i*.045));
+      ctx.bezierCurveTo(w*.35,h*(.01+i*.045),w*.67,h*(.91-i*.043),w+20,h*(.48+i*.035));
+      ctx.stroke();
+    }
+    if(started)paths=paths.filter(f=>t-f.t<1800);
+    for(const f of paths){
+      const a=clamp(1-(t-f.t)/1800,0,1),c=f.col?p.alt:p.primary,x=f.x*w,y=f.y*h,r=4+a*9;
+      gradient(x,y,r*2,rgba(c,a*.29),rgba(c,0));
+      ellipse(x,y,Math.max(1,a*3),Math.max(1,a*3),0,rgba(c,a*.82));
+    }
+    for(const s of seeds)blossom(s,t);
+    renderCursors();
+  }
+  stage.addEventListener("pointerdown",down);
+  stage.addEventListener("pointermove",move);
+  stage.addEventListener("pointerup",retire);
+  stage.addEventListener("pointercancel",retire);
+  stage.addEventListener("lostpointercapture",retire);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)retireAll();});
+  window.addEventListener("blur",retireAll);
+  window.addEventListener("resize",measurement);
+  if("ResizeObserver" in window)new ResizeObserver(measurement).observe(stage);
+  resetGarden();measurement();render(now());requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
