@@ -68,7 +68,7 @@ main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.sessi
   const tiles=[...document.querySelectorAll(".zone")];
   const fingers=[document.getElementById("cursor0"),document.getElementById("cursor1")];
   const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const DWELL=680, HOLD_SLOP=20, HALT=220, LIMIT=2;
+  const DWELL=680, HOLD_SLOP=20, HALT=90, MAX_STEP=34, EVENT_MAX_AGE=72, LIMIT=2;
   const colors={
     pond:{name:"Pond",ground:"#0b1629",edge:"#153d44",primary:"#72f3d9",alt:"#b4b6ff",spark:"#d9f9ce",bloom:"#83e0ad",seed:"#8fdfca"},
     sunset:{name:"Sunset",ground:"#1d142b",edge:"#4c2443",primary:"#ffc190",alt:"#f2a8fb",spark:"#ffe7bd",bloom:"#ffac98",seed:"#ffbfa5"}
@@ -99,7 +99,7 @@ main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.sessi
     w=Math.max(r.width,1);h=Math.max(r.height,1);
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    for(const p of contacts.values()){ p.lx=p.x*w; p.ly=p.y*h; p.anchorX=p.lx; p.anchorY=p.ly; p.wait=0; p.since=now(); p.suspended=true; }
+    for(const p of contacts.values()){ p.lx=p.x*w; p.ly=p.y*h; block(p,now()); }
     previousFrame=null;
   }
   function coords(e){
@@ -131,19 +131,39 @@ main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.sessi
       counter.textContent=n===seeds.length?"Garden in bloom":n+" of "+seeds.length+" blooms";
     }
   }
+  function eventTime(e){
+    const t=e.timeStamp;
+    return t>1e12?t-performance.timeOrigin:t;
+  }
+  function usable(e,t){
+    const et=eventTime(e);
+    return Number.isFinite(et)&&et<=t+2&&t-et<=EVENT_MAX_AGE;
+  }
+  function block(p,t){
+    if(p.suspended)return;
+    p.suspended=true;p.blockedAt=t;p.wait=0;p.ready=false;p.zone=null;
+  }
+  function detectGap(t){
+    if(previousFrame!==null&&(t-previousFrame>HALT||t<previousFrame)){
+      for(const p of contacts.values())block(p,t);
+    }
+  }
   function rezone(p,q){
     const z=zoneAt(q.cx,q.cy);
-    if(z!==p.zone){p.zone=z;p.wait=0;p.latch=false;p.anchorX=q.lx;p.anchorY=q.ly;p.since=now();return;}
+    if(z!==p.zone){p.zone=z;p.wait=0;p.ready=false;p.latch=false;p.anchorX=q.lx;p.anchorY=q.ly;p.since=now();return;}
     if(!p.latch && z!==null && sq(q.lx-p.anchorX,q.ly-p.anchorY)>HOLD_SLOP*HOLD_SLOP){
-      p.wait=0;p.anchorX=q.lx;p.anchorY=q.ly;p.since=now();
+      p.wait=0;p.ready=false;p.anchorX=q.lx;p.anchorY=q.ly;p.since=now();
     }
   }
   function down(e){
-    if(e.pointerType!=="touch"||contacts.has(e.pointerId)||contacts.size===LIMIT) return;
-    const q=coords(e),t=now();
-    if(![q.x,q.y].every(Number.isFinite))return;
+    const t=now();
+    if(e.pointerType!=="touch"||contacts.has(e.pointerId)||contacts.size===LIMIT||!usable(e,t)) return;
+    detectGap(t);
+    if(!contacts.size)previousFrame=t;
+    const q=coords(e);
+    if(!q.inside||![q.x,q.y].every(Number.isFinite))return;
     const owner=[...contacts.values()].some(p=>p.owner===0)?1:0;
-    const p={...q,id:e.pointerId,owner,zone:null,wait:0,latch:false,anchorX:q.lx,anchorY:q.ly,tipTime:t,since:t,suspended:false};
+    const p={...q,id:e.pointerId,owner,zone:null,wait:0,latch:false,anchorX:q.lx,anchorY:q.ly,tipTime:t,since:t,suspended:false,blockedAt:-Infinity,ready:false};
     rezone(p,q); contacts.set(e.pointerId,p);
     try{stage.setPointerCapture(e.pointerId);}catch{}
     started=true;
@@ -154,8 +174,19 @@ main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.sessi
   }
   function move(e){
     const p=contacts.get(e.pointerId);if(!p||e.pointerType!=="touch")return;
-    const q=coords(e),t=now(),fromZone=p.zone;
-    if(![q.x,q.y].every(Number.isFinite))return;
+    const q=coords(e),t=now();
+    detectGap(t);
+    if(!usable(e,t)||![q.x,q.y].every(Number.isFinite))return;
+    if(p.suspended){
+      const moved=sq(q.lx-p.lx,q.ly-p.ly)>1;
+      Object.assign(p,q,{tipTime:t});
+      if(eventTime(e)>p.blockedAt && moved && q.inside && zoneAt(q.cx,q.cy)===null){
+        p.suspended=false;p.wait=0;p.latch=false;p.ready=false;p.since=t;p.anchorX=q.lx;p.anchorY=q.ly;
+        addTrail(q.x,q.y,p.owner,t);uncover(q.x,q.y,q.x,q.y,t);
+      }
+      return;
+    }
+    const fromZone=p.zone;
     rezone(p,q);
     if(q.inside&&(sq(q.lx-p.lx,q.ly-p.ly)>.5)){
       if(p.inside&&fromZone===null&&p.zone===null){
@@ -166,7 +197,7 @@ main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.sessi
         addTrail(q.x,q.y,p.owner,t);uncover(q.x,q.y,q.x,q.y,t);
       }
     }
-    Object.assign(p,q,{tipTime:t,suspended:false});
+    Object.assign(p,q,{tipTime:t});
   }
   function retire(e){
     if(!contacts.has(e.pointerId))return;
@@ -193,17 +224,20 @@ main{padding:6px 10px}header{margin:1px 2px 7px}h1{font-size:37px}.kicker,.sessi
   }
   function frame(t){
     const dt=previousFrame===null?0:t-previousFrame;
+    /* Neither a delayed frame nor a pre-stall, queued move can authorize dwell.
+       Require neutral fresh motion then a complete new hold on this contact. */
+    detectGap(t);
     previousFrame=t;
     const fired=new Set();
     for(const p of contacts.values()){
-      if(p.zone===null||p.latch||p.suspended)continue;
-      /* A suspended renderer doesn't finish the hold while it is absent. Touch itself
-         remains active without motion and needs no stream of pointermove events. */
-      if(dt<0||dt>HALT){p.wait=0;p.since=t;continue;}
-      p.wait+=Math.min(dt,Math.max(0,t-p.since));
-      if(p.wait<DWELL)continue;
-      p.latch=true;
-      if(!fired.has(p.zone)){fired.add(p.zone);activate(p.zone,p);}
+      if(p.zone===null||p.latch||p.suspended||!p.inside)continue;
+      if(p.ready&&dt>=0&&dt<=HALT){
+        p.latch=true;p.ready=false;
+        if(!fired.has(p.zone)){fired.add(p.zone);activate(p.zone,p);}
+      }else if(dt>=0&&dt<=HALT){
+        p.wait+=Math.min(dt,MAX_STEP,Math.max(0,t-p.since));
+        if(p.wait>=DWELL)p.ready=true;
+      }
     }
     updateTiles();render(t);
     requestAnimationFrame(frame);
