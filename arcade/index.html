@@ -6,7 +6,7 @@
 <title>PosePointer Arcade</title>
 <style>
 :root{color-scheme:dark;background:#0b1020;color:#f6f8ff;font:600 16px/1.35 system-ui,sans-serif;--muted:#bdc8e4;--faint:#8fa0c9}*{box-sizing:border-box}body{margin:0}
-main{width:min(100%,55rem);margin:0 auto;padding:clamp(.8rem,4vw,2.4rem);touch-action:none}
+main{width:min(100%,55rem);margin:0 auto;padding:clamp(.8rem,4vw,2.4rem);touch-action:pinch-zoom}
 .kicker{margin:0;color:#a9e6d9;font-size:.66rem;font-weight:850;letter-spacing:.22em;text-transform:uppercase}
 h1{margin:.2rem 0 .35rem;font-size:clamp(2rem,8vw,4rem);font-weight:850;line-height:1;letter-spacing:-.065em}
 .intro{margin:.45rem 0;max-width:40rem;color:var(--muted);font-size:.92rem}
@@ -42,46 +42,88 @@ h1{margin:.2rem 0 .35rem;font-size:clamp(2rem,8vw,4rem);font-weight:850;line-hei
  .card .desc{font-size:10px;line-height:11px}
  .card i{height:3px}
 }
+/* Category controls, a neutral re-arm strip, and a responsive unclipped grid. */
+.categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.category{position:relative;min-width:0;min-height:44px;border:1px solid #7888aa;
+ border-radius:10px;padding:4px 5px;background:#1b2842;color:#e9f5ff;font:800 .86rem/1.15 system-ui;text-align:center}
+.category[aria-pressed="true"]{background:#d2f3ed;color:#112a31;border-color:#d2f3ed}
+.category[data-active]{outline:2px solid #9ce0fc;outline-offset:-3px}
+.category:focus-visible{outline:3px solid #fff1ae;outline-offset:2px}
+.control i{position:absolute;bottom:1px;left:0;width:var(--hold,0%);height:4px;background:#9ce8d4}
+.category[aria-pressed="true"] i{background:#1f5660}
+.neutral{display:flex;min-height:30px;align-items:center;justify-content:space-between;gap:9px;margin:3px 0;color:#ccd7ee;font-size:.76rem}
+.neutral h2{margin:0;font-size:.95rem;color:#e7f2ff;font-weight:820}
+.neutral p{margin:0;text-align:right;color:#fff1ae}
+.card{overflow:visible}
+@media(max-height:420px) and (min-width:490px){
+ .again{margin-bottom:4px}
+ .category{font-size:12px}
+ .neutral{min-height:23px;font-size:10px;margin:2px 0}
+ .neutral h2{font-size:12px}
+ .card{min-height:49px}
+}
+@media(max-width:349px){
+ main{padding:8px;touch-action:pan-y pinch-zoom}
+ .grid{grid-template-columns:1fr}
+ .card{min-height:55px}
+ .category{font-size:.74rem}
+ .neutral{min-height:34px}
+}
+main.native-pan{touch-action:auto}
 </style>
 </head>
 <body>
 <main id="stage" aria-labelledby="title">
 <header>
-<p class="kicker">PosePointer · One finger · No camera</p>
+<p class="kicker" id="input-kicker">PosePointer · One finger · No camera</p>
 <h1 id="title">Arcade</h1>
-<p class="intro">Touch down, keep your finger on the screen, and move to a card. Hold still on it until it opens. Keyboard: Tab to a card and press Enter.</p>
+<p class="intro" id="input-guidance">Keep one finger down and dwell to choose a category or open a game. Keyboard: Tab and Enter.</p>
 <p class="again">When the page opens, touch down again on the game.</p>
 </header>
-<nav class="grid" id="cards" aria-label="Arcade games"></nav>
+<nav class="categories" id="categories" aria-label="Arcade categories"></nav>
+<section class="neutral" aria-label="Space between controls"><h2 id="group-name">Play</h2><p id="group-note" aria-live="polite">Move here to re-arm between choices.</p></section>
+<nav class="grid" id="cards" aria-labelledby="group-name"></nav>
 <div class="cursor" id="cursor" aria-hidden="true" hidden></div>
 </main>
 <noscript><p>This directory needs JavaScript to construct its game links and handle touch dwell.</p></noscript>
 <script>
 'use strict';
-// The only card config. Delete lines for games that should remain in preview.
-const GAMES=[
- ['color-garden','Color Garden','Grow a canvas of color.'],
- ['stampboard','Stampboard','Layer shapes into a picture.'],
- ['paddle-workshop','Paddle Workshop','Steer a paddle and clear the board.'],
- ['ten-pin-sprint','Ten-Pin Sprint','Line up a rolling ball.',true],
- ['shape-sort-theater','Shape Sort Theater','Guide shapes to their matching places.'],
- ['drift-tray','Drift Tray','Nudge pieces across a physics tray.'],
- ['photo-strip-studio','Photo Strip Studio','Compose a strip of playful frames.'],
- ['pocket-rally','Pocket Rally','Guide a tiny racer through gates.']
+// The only category and route config. All routes are same-origin /arcade/ pages.
+const GROUPS=[
+ {key:'play',name:'Play',games:[
+  ['paddle-workshop','Paddle Workshop','Steer a paddle and clear the board.'],
+  ['ten-pin-sprint','Ten-Pin Sprint','Line up a rolling ball.',true],
+  ['drift-tray','Drift Tray','Nudge pieces across a physics tray.'],
+  ['pocket-rally','Pocket Rally','Guide a tiny racer through gates.'],
+  ['ring-garden','Ring Garden','Work through a garden of rings.'],
+  ['polar-rink','Polar Rink','Play air hockey against the CPU.']
+ ]},
+ {key:'learn',name:'Learn',games:[
+  ['shape-sort-theater','Shape Sort Theater','Guide shapes to their matching places.'],
+  ['number-garden','Number Garden','Explore a garden of numbers.'],
+  ['clock-studio','Clock Studio','Explore a clock, one step at a time.']
+ ]},
+ {key:'create',name:'Create / Tools',games:[
+  ['color-garden','Color Garden','Grow a canvas of color.'],
+  ['stampboard','Stampboard','Layer shapes into a picture.'],
+  ['photo-strip-studio','Photo Strip Studio','Compose a strip of playful frames.'],
+  ['turn-board','Turn Board','Take turns at a shared board.']
+ ]}
 ];
 function createTouchDwell(commit){
  const dwell=650, cap=32, regular=50, stall=90;
- let owner=null,target=null,targetFrame=null,previousFrame=null,stallAt=null,credit=0,candidate=false,done=false;
+ let owner=null,target=null,targetFrame=null,previousFrame=null,stallAt=null,groupAt=null,credit=0,candidate=false,done=false;
  function clear(){target=null;targetFrame=null;credit=0;candidate=false;done=false;}
  function down(id,now){
   if(owner!==null||!Number.isFinite(now))return false;
-  owner=id;stallAt=null;previousFrame=now;clear();return true;
+  owner=id;stallAt=null;groupAt=null;previousFrame=now;clear();return true;
  }
  function change(id,next,now,moveTime=null){
   if(id!==owner||owner===null||done)return false;
-  if(stallAt!==null){
-   if(next!==null||!Number.isFinite(moveTime)||moveTime<=stallAt||moveTime>now)return false;
-   stallAt=null;clear();
+  if(stallAt!==null||groupAt!==null){
+   const gate=Math.max(stallAt??-Infinity,groupAt??-Infinity);
+   if(next!==null||!Number.isFinite(moveTime)||moveTime<=gate||moveTime>now)return false;
+   stallAt=null;groupAt=null;clear();
    return true;
   }
   if(next!==target){clear();target=next;targetFrame=now;}
@@ -89,7 +131,7 @@ function createTouchDwell(commit){
  }
  function end(id){
   if(owner===null||id!==owner)return false;
-  owner=null;previousFrame=null;stallAt=null;clear();return true;
+  owner=null;previousFrame=null;stallAt=null;groupAt=null;clear();return true;
  }
  function frame(t){
   if(owner===null||!Number.isFinite(t))return;
@@ -97,70 +139,151 @@ function createTouchDwell(commit){
    previousFrame=t;stallAt=t;clear();return;
   }
   previousFrame=t;
-  if(stallAt!==null||target===null||done||targetFrame===null||t<=targetFrame)return;
+  if(stallAt!==null||groupAt!==null||target===null||done||targetFrame===null||t<=targetFrame)return;
   const dt=t-targetFrame;targetFrame=t;credit+=Math.min(dt,cap);
   if(dt>regular){candidate=false;return;}
   if(credit<dwell)return;
   if(!candidate){candidate=true;return;}
-  done=true;commit(target);
+  done=true;commit(target,t);
  }
- return {down,change,end,frame,snapshot:()=>({owner,target,credit,dwell,stallAt})};
+ function relayout(t){if(owner!==null){groupAt=t;clear();}}
+ return {down,change,end,frame,relayout,snapshot:()=>({owner,target,credit,dwell,stallAt,groupAt})};
 }
 const stage=document.getElementById('stage'),list=document.getElementById('cards'),cursor=document.getElementById('cursor');
-const links=new Map();
-GAMES.forEach(([slug,name,desc,preview],i)=>{
- const a=document.createElement('a');
- a.className='card';a.href='/arcade/'+slug+'/';a.dataset.slug=slug;
- const n=document.createElement('span');n.className='number';n.textContent=String(i+1).padStart(2,'0');
- n.setAttribute('aria-hidden','true');
- const h=document.createElement('span');h.className='name';h.textContent=name;
- const p=document.createElement('span');p.className='desc';p.textContent=desc;
- const b=document.createElement('i');b.setAttribute('aria-hidden','true');
- a.append(n,h,p);
- if(preview){const badge=document.createElement('span');badge.className='preview';badge.textContent='Preview';a.append(badge);}
- a.append(b);links.set(slug,a);list.append(a);
+const categoryList=document.getElementById('categories'),groupName=document.getElementById('group-name'),groupNote=document.getElementById('group-note');
+const links=new Map(),categories=new Map();
+const groups=new Map(GROUPS.map(g=>[g.key,g]));
+function renderGroup(key){
+ const current=groups.get(key);
+ if(!current)return;
+ groupName.textContent=current.name;
+ for(const [id,control] of categories)control.setAttribute('aria-pressed',String(id===key));
+ list.replaceChildren();links.clear();
+ current.games.forEach(([slug,name,desc,preview],i)=>{
+  const a=document.createElement('a');
+  a.className='card control';a.href='/arcade/'+slug+'/';a.dataset.control='game:'+slug;
+  const n=document.createElement('span');n.className='number';n.textContent=String(i+1).padStart(2,'0');n.setAttribute('aria-hidden','true');
+  const h=document.createElement('span');h.className='name';h.textContent=name;
+  const p=document.createElement('span');p.className='desc';p.textContent=desc;
+  const b=document.createElement('i');b.setAttribute('aria-hidden','true');
+  a.append(n,h,p);
+  if(preview){const badge=document.createElement('span');badge.className='preview';badge.textContent='Preview';a.append(badge);}
+  a.append(b);links.set(slug,a);list.append(a);
+ });
+}
+function select(key,now){
+ flow.relayout(now);
+ renderGroup(key);
+}
+function elementOf(target){
+ if(target?.startsWith('group:'))return categories.get(target.slice(6));
+ return target?.startsWith('game:')?links.get(target.slice(5)):undefined;
+}
+const flow=createTouchDwell((target,now)=>{
+ if(syncMode())return;
+ if(target.startsWith('group:')){select(target.slice(6),now);return;}
+ const link=elementOf(target);if(link)location.assign(link.href);
 });
-const flow=createTouchDwell(slug=>{const link=links.get(slug);if(link)location.assign(link.href);});
-let point=null,lastTouch=-Infinity,previous=null;
+for(const g of GROUPS){
+ const button=document.createElement('button');button.type='button';
+ button.className='category control';button.dataset.control='group:'+g.key;
+ button.setAttribute('aria-controls','cards');button.textContent=g.name;
+ const progress=document.createElement('i');progress.setAttribute('aria-hidden','true');button.append(progress);
+ categories.set(g.key,button);categoryList.append(button);
+ button.addEventListener('click',e=>{if(!e.defaultPrevented)select(g.key,performance.now());});
+}
+renderGroup('play');
+let point=null,lastTouch=-Infinity,previous=null,mode=null,epoch=0,lastGesture=null;
+const gestures=new Map();
+const intro=document.getElementById('input-guidance'),kicker=document.getElementById('input-kicker');
+function syncMode(){
+ const zoomed=(window.visualViewport?.scale??1)>1.05;
+ const narrow=(document.documentElement?.clientWidth||window.innerWidth||Infinity)<350;
+ const next=zoomed||narrow?'native':'dwell';
+ if(next!==mode){
+  stop();mode=next;epoch++;gestures.clear();lastGesture=null;
+  stage.classList.toggle('native-pan',mode==='native');
+  kicker.textContent=mode==='native'?'PosePointer · Zoom / narrow view · No camera':'PosePointer · One finger · No camera';
+  intro.textContent=mode==='native'?'Pan or scroll as usual. Tap a category or game, or use Tab and Enter.':'Keep one finger down and dwell to choose a category or open a game. Pinch to zoom. Keyboard: Tab and Enter.';
+ }
+ return mode==='native';
+}
+function targetAt(x,y){
+ const node=document.elementFromPoint(x,y);
+ const control=node?.closest('[data-control]');
+ return control&&(list.contains(control)||categoryList.contains(control))?control:null;
+}
 function capture(e){
  if(e.pointerType!=='touch')return;
- const now=performance.now();
- if(!flow.down(e.pointerId,now))return;
+ const native=syncMode(),now=performance.now();
  lastTouch=now;
+ const item={epoch,mode,phase:'active',blocked:false,down:now,control:targetAt(e.clientX,e.clientY)};
+ if(native){
+  for(const pending of gestures.values())if(pending.epoch===epoch&&pending.phase==='active'){
+   pending.blocked=true;item.blocked=true;
+  }
+ }
+ gestures.delete(e.pointerId);gestures.set(e.pointerId,item);lastGesture=item;
+ if(gestures.size>12)gestures.delete(gestures.keys().next().value);
+ if(native||!flow.down(e.pointerId,now))return;
  stage.setPointerCapture(e.pointerId);
- point={x:e.clientX,y:e.clientY};track(e.pointerId,lastTouch);
+ point={x:e.clientX,y:e.clientY};track(e.pointerId,now);
 }
 function track(id,t,moveTime=null){
- const node=document.elementFromPoint(point.x,point.y);
- const link=node?.closest('a[data-slug]');
- flow.change(id,link&&list.contains(link)?link.dataset.slug:null,t,moveTime);
+ const el=targetAt(point.x,point.y);
+ flow.change(id,el?el.dataset.control:null,t,moveTime);
 }
 function move(e){
- if(e.pointerId!==flow.snapshot().owner||e.pointerType!=='touch')return;
- point={x:e.clientX,y:e.clientY};track(e.pointerId,performance.now(),e.timeStamp);
+ if(e.pointerType!=='touch'||syncMode()||e.pointerId!==flow.snapshot().owner)return;
+ const moved=!point||point.x!==e.clientX||point.y!==e.clientY;
+ point={x:e.clientX,y:e.clientY};track(e.pointerId,performance.now(),moved?e.timeStamp:null);
 }
-function terminal(e){if(flow.end(e.pointerId)){point=null;lastTouch=performance.now();}}
-function stop(){const {owner}=flow.snapshot();if(owner!==null)flow.end(owner);point=null;}
+function terminal(e){
+ const record=gestures.get(e.pointerId);
+ if(record?.phase==='active')record.phase=e.type==='pointerup'?'released':'canceled';
+ if(flow.end(e.pointerId)){point=null;lastTouch=performance.now();}
+}
+function stop(){
+ const {owner}=flow.snapshot();
+ if(owner!==null){
+  flow.end(owner);
+  if(stage.hasPointerCapture(owner))stage.releasePointerCapture(owner);
+ }
+ point=null;
+}
 stage.addEventListener('pointerdown',capture);
 stage.addEventListener('pointermove',move);
 for(const k of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(k,terminal);
 window.addEventListener('blur',stop);
-window.addEventListener('resize',stop);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-// Ignore native compatibility click for touch; preserve conventional mouse and
-// detail=0 keyboard/assistive activation of real anchors. No touch-up handler navigates.
-list.addEventListener('click',e=>{
- const touch=e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||
+window.addEventListener('resize',()=>{stop();syncMode();});
+window.visualViewport?.addEventListener('resize',syncMode);
+window.visualViewport?.addEventListener('scroll',syncMode);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else syncMode();});
+function isTouchClick(e){
+ return e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||
    (e.detail!==0&&!e.pointerType&&performance.now()-lastTouch<700);
- if(touch)e.preventDefault();
-});
+}
+stage.addEventListener('click',e=>{
+ if(!isTouchClick(e))return;
+ const native=syncMode();
+ const tracked=Number.isInteger(e.pointerId)&&e.pointerId>=0?gestures.get(e.pointerId):lastGesture;
+ const control=e.target?.closest('[data-control]');
+ const good=native&&tracked?.epoch===epoch&&tracked.mode==='native'&&tracked.phase==='released'&&!tracked.blocked&&
+    tracked.control!==null&&tracked.control===control&&e.timeStamp>=tracked.down;
+ if(good){tracked.phase='used';return;}
+ e.preventDefault();e.stopPropagation();
+},true);
+syncMode();
+
 function animate(){
- const now=performance.now(), {owner}=flow.snapshot();
- if(point&&owner!==null)track(owner,now);
- flow.frame(now);
- const {target,credit,dwell}=flow.snapshot();
- if(previous!==target&&previous!==null){const old=links.get(previous);old?.removeAttribute('data-active');old?.style.removeProperty('--hold');}
- if(target!==null){const a=links.get(target);a?.setAttribute('data-active','');a?.style.setProperty('--hold',Math.min(100,credit/dwell*100)+'%');}
+ const native=syncMode(), now=performance.now(), {owner}=flow.snapshot();
+ if(!native&&point&&owner!==null)track(owner,now);
+ if(!native)flow.frame(now);
+ const {target,credit,dwell,stallAt,groupAt}=flow.snapshot();
+ const message=native?'Pan, scroll, or tap to choose.':stallAt!==null||groupAt!==null?'Slide to this space, then back to a choice.':'Move here to re-arm between choices.';
+ if(groupNote.textContent!==message)groupNote.textContent=message;
+ if(previous!==target&&previous!==null){const old=elementOf(previous);old?.removeAttribute('data-active');old?.style.removeProperty('--hold');}
+ if(target!==null){const a=elementOf(target);a?.setAttribute('data-active','');a?.style.setProperty('--hold',Math.min(100,credit/dwell*100)+'%');}
  previous=target;
  cursor.hidden=!point;
  if(point)cursor.style.transform='translate('+point.x+'px,'+point.y+'px) translate(-50%,-50%)';
