@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Ten-Pin Sprint · Continuous Contact Test</title>
+<title>Ten-Pin Sprint · Continuous Contact · Safety V2</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#11102a;--cream:#fff7df;--mint:#72ffdb;--gold:#ffdc6a;--lilac:#b9aedc;--fill:0%}
@@ -96,7 +96,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-56.75%);widt
 <div id="field"><div id="window"><canvas id="game" width="1280" height="800" aria-label="Bowling lane"></canvas></div><div id="readout"></div></div>
 </section>
 <section id="panel" aria-label="Hold and move one finger">
-<div id="label"><span>CONTINUOUS CONTACT TEST</span><span id="signal">IDLE</span></div>
+<div id="label"><span>CONTACT TEST · V2</span><span id="signal">IDLE</span></div>
 <div id="instruction" aria-live="polite"><strong id="notice">Aim on the strip</strong><span id="guide">Keep one finger down.</span></div>
 <div id="rail" class="focus"><div id="scale"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b></div><div id="tip" hidden></div><div id="railText" hidden></div></div>
 <div id="target"><strong id="verb">BOWL</strong><span id="timer">HOLD 0.9s</span></div>
@@ -123,6 +123,11 @@ const surface=$('surface'),rail=$('rail'),target=$('target'),cursor=$('cursor');
 const score=()=>shots.reduce((n,r)=>n+r.points,0);
 const status=s=>$('notice').textContent=s;
 const DWELL=900, TOLERANCE=14;
+const DWELL_GAP=90, FRAME_CREDIT=32, CONFIRM_FRAME=70;
+let gapBlocked=false,blocks=0,previousRaf=null,lastCredit=0;
+let motionFloor=0;
+// A checkpoint in the DOM input clock. Do not compare event times with a RAF timestamp.
+const eventFloor=()=>new Event('checkpoint').timeStamp;
 let selected=0,locked=true,pauseGate='',pauseReason='',contact=null,armed=false;
 let dwell=null,progress=0,revision=0,lastFrame=now(),bowls=0,replays=0,resumes=0;
 const chips=[...document.querySelectorAll('.chip')],ticks=[...$('scale').children];
@@ -147,6 +152,9 @@ function sync(){
   if(!act){
     headline=phase==='result'?'+'+shots.at(-1).points+' points':'Ball in play';
     body='Keep your finger down.';
+  }else if(gapBlocked){
+    headline='Hold interrupted';
+    body='Move off the target, then return.';
   }else if(!armed){
     headline=aiming?'Aim on the strip':paused?'Game paused':'Round complete';
     body=aiming?(live?'Move to a number. Stay down.':'Keep one finger down on a number.'):
@@ -166,10 +174,10 @@ function sync(){
   ticks.forEach((el,i)=>el.classList.toggle('now',i+1===selected));
   $('tip').hidden=!armed||!aiming;
   $('tip').style.left=((aim/8.19+.5)*100)+'%';
-  target.classList.toggle('ok',armed&&!!act);
+  target.classList.toggle('ok',armed&&!!act&&!gapBlocked);
   target.classList.toggle('charging',!!dwell);
   txt($('verb'),act||(phase==='rolling'?'ROLLING':'SCORED'));
-  txt($('timer'),act?'HOLD 0.9s':'');
+  txt($('timer'),gapBlocked?'MOVE OFF':act?'HOLD 0.9s':'');
 }
 function fill(value){
   progress=value;
@@ -177,10 +185,10 @@ function fill(value){
   if(dwell)txt($('timer'),Math.floor(value*100)+'%');
 }
 function disarm(){
-  dwell=null;armed=false;fill(0);
+  dwell=null;armed=false;gapBlocked=false;lastCredit=0;fill(0);
 }
 function change(){
-  disarm();revision++;sync();
+  disarm();revision++;if(contact)motionFloor=eventFloor();sync();
 }
 function forget(){
   const old=contact;contact=null;cursor.hidden=true;
@@ -207,12 +215,20 @@ window.addEventListener('pageshow',visible);
 window.addEventListener('blur',()=>retire('focus'));
 window.addEventListener('resize',()=>{retire('resize');resize()});
 surface.addEventListener('contextmenu',e=>e.preventDefault());
+function blockDwell(){
+  if(!gapBlocked)blocks++;
+  gapBlocked=true;motionFloor=eventFloor();lastCredit=0;
+  dwell=null;fill(0);sync();
+}
 function move(e){
   const stamp=now();
   if(document.hidden||pauseGate==='hidden'){retire('visibility');return;}
   const p=contact;
   if(!p||e.pointerId!==p.id||e.pointerType!==p.kind)return;
   if(!e.isPrimary||!(e.buttons&1)||!inside({x:e.clientX,y:e.clientY},rect(surface))){retire('contact lost');return;}
+  // Already queued motion cannot clear a later block or seed a different action.
+  if(!Number.isFinite(e.timeStamp)||e.timeStamp<motionFloor||(gapBlocked&&e.timeStamp===motionFloor))return;
+  motionFloor=e.timeStamp;
   p.x=e.clientX;p.y=e.clientY;
   cursor.style.left=p.x+'px';cursor.style.top=p.y+'px';cursor.hidden=false;
   if(Math.round((stamp-lastFrame)*1000)>STALL_US){
@@ -220,14 +236,22 @@ function move(e){
   }
   const zone=where(p),act=command();
   if(!act)return;
+  if(stamp-lastFrame>DWELL_GAP && (dwell||armed&&zone==='target')){
+    blockDwell();return;
+  }
+  if(gapBlocked){
+    if(zone==='target')return;
+    // Only a new move from this active contact outside the target permits re-entry.
+    gapBlocked=false;sync();
+  }
   if(zone==='target'&&armed){
     if(!dwell||length(p.x-dwell.x,p.y-dwell.y)>TOLERANCE){
-      dwell={id:p.id,x:p.x,y:p.y,start:stamp,act,revision};
+      lastCredit=0;dwell={id:p.id,x:p.x,y:p.y,start:stamp,act,revision,credit:0,readyAt:null};
       sync();fill(0);
     }
     return;
   }
-  if(dwell){dwell=null;fill(0);sync();}
+  if(dwell){lastCredit=0;dwell=null;fill(0);sync();}
   if(zone!=='rail')return;
   armed=true;
   if(act==='BOWL'){
@@ -247,6 +271,7 @@ surface.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(contact||!e.isPrimary||e.button!==0){retire('extra contact');return;}
   contact={id:e.pointerId,kind:e.pointerType,x:e.clientX,y:e.clientY};
+  motionFloor=e.timeStamp;
   lastFrame=now();
   try{surface.setPointerCapture(e.pointerId)}catch{retire('capture lost');return}
   sync();move(e);
@@ -259,7 +284,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture']){
 function commit(t){
   if(!contact||!dwell||!armed||document.hidden||pauseGate==='hidden'||contact.id!==dwell.id||
      dwell.revision!==revision||command()!==dwell.act||where(contact)!=='target')return;
-  if(t-dwell.start<DWELL)return;
+  if(gapBlocked||dwell.credit<DWELL||dwell.readyAt===null||t<=dwell.readyAt)return;
   if(dwell.act==='BOWL'){
     if(locked||!selected||phase!=='ready'||shots.length===3)return;
     launch('contact-dwell',t);bowls++;
@@ -275,6 +300,7 @@ window.tenPinState=()=>({phase,score:score(),shots:shots.map(v=>({...v})),hit,ai
   paused:!!pauseGate,pauseReason,resumeStage:pauseGate||null,activeMs:activeUs/1000,simTick:tick,
   ball:{x:ball.x,z:ball.z,vx:ball.vx,vz:ball.vz},revision,locked,trigger,
   contact:contact?{...contact}:null,zone:contact?where(contact):null,armed,dwellMs:progress*DWELL,
+  gapBlocked,blocks,lastCredit,confirmPending:dwell?.readyAt!=null,
   dwellRequired:DWELL,action:command(),bowls,replays,resumes,rail:rect(rail),target:rect(target)});
 
 function resetRack(){
@@ -604,15 +630,32 @@ function draw(){
     label(dwell.act+'   '+Math.floor(progress*100)+'%',640,538,32,mint,900);
   }
 }
-function frame(){
+function frame(raf){
   const t=now();
+  // Compare consecutive callback times and consecutive RAF times separately.
+  // An input can legitimately have arrived after this frame's RAF timestamp.
+  const rafStep=Number.isFinite(raf)&&previousRaf!==null ? raf-previousRaf : null;
+  previousRaf=Number.isFinite(raf)?raf:null;
+  const stepMs=t-lastFrame, gap=Math.max(stepMs,rafStep??0);
   if(document.hidden){if(contact)hide();}
   else if(pauseGate!=='hidden'){
     if(contact&&Math.round((t-lastFrame)*1000)>STALL_US)pause('visible-gap',false,false);
     if(contact&&!pauseGate)update(t);
     if(dwell&&contact){
-      if(where(contact)!=='target'){dwell=null;fill(0);sync();}
-      else{fill(clamp((t-dwell.start)/DWELL,0,1));commit(t);}
+      if(gap>DWELL_GAP)blockDwell();
+      else if(where(contact)!=='target'){lastCredit=0;dwell=null;fill(0);sync();}
+      else if(stepMs>0 && (rafStep===null||rafStep>0)){
+        if(dwell.readyAt!==null){
+          // Confirmation must be on a subsequent regular frame, never on threshold crossing.
+          lastCredit=0;
+          if(gap<=CONFIRM_FRAME)commit(t);
+        }else{
+          lastCredit=clamp(t-Math.max(lastFrame,dwell.start),0,Math.min(FRAME_CREDIT,DWELL-dwell.credit));
+          dwell.credit+=lastCredit;
+          if(dwell.credit>=DWELL)dwell.readyAt=t;
+          fill(dwell.credit/DWELL);
+        }
+      }
     }
     draw();
   }
