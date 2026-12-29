@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maze Atlas V4 • Passage charts</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at top,#12353e,#071b24 75%);color:#f6f3dc;font:16px system-ui,sans-serif;display:grid;place-items:center;touch-action:none}
+main{display:grid;grid-template-areas:"head" "map" "help";width:min(94vw,calc((100dvh - 188px)*.65217),490px);gap:16px}
+header{grid-area:head} h1{margin:0;font:italic bold 36px Georgia,serif;letter-spacing:-1px;display:flex;gap:9px;align-items:center}
+svg{width:35px;height:35px}
+label,small{font: bold 11px ui-monospace,monospace;letter-spacing:1.8px;color:#a7ded3}
+label{display:block;margin:8px 0 0}b{color:#ffb47b}
+aside{grid-area:help;min-height:95px}
+#status{font-weight:650;color:#e2ffa4;margin:6px 0 3px}
+p{margin:0;line-height:1.4;color:#c4dcd9;font-size:14px}
+canvas{width:100%;aspect-ratio:300/460;grid-area:map;display:block;border-radius:22px;box-shadow:0 0 0 2px #518681,0 12px 32px #0004}
+@media (orientation:landscape){
+main{grid-template-areas:"head map" "help map";grid-template-columns:clamp(146px,26vw,250px) auto;gap:10px 14px;width:auto;align-items:center}
+canvas{width:min(calc(98vw - clamp(146px,26vw,250px) - 14px),144vh,780px);aspect-ratio:460/300}
+h1{font-size:clamp(22px,4vw,34px);gap:4px}svg{width:23px}label,small{letter-spacing:1px;font-size:10px}p{font-size:13px}#status{font-size:14px}}
+</style>
+<main>
+<header><h1><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#85b8ac"/><path fill="#e2ffa4" d="M27 0L24 22 13 40 16 18Z"/><path fill="#071b24" d="M20 17l3 3-3 3-3-3Z"/></svg>Maze Atlas</h1>
+<label><b id="chapter"></b> · <span id="name"></span></label></header>
+<canvas aria-label="Touch maze with numbered survey gates and a finish flag"></canvas>
+<aside><small id="progress"></small><div role="status" id="status"></div><p id="tip"></p></aside>
+</main>
+<script>
+'use strict';
+const c=document.querySelector('canvas'),g=c.getContext('2d'),$=id=>document.getElementById(id);
+const charts=[
+ ['Quiet inlet',[[36,70],[121,93],[225,192],[329,115],[424,220]]],
+ ['Twin peaks',[[36,232],[110,207],[190,82],[270,91],[350,215],[424,93]]],
+ ['Moon strait',[[36,65],[108,194],[188,76],[268,211],[348,96],[424,209]]]
+];
+const CREDIT=32, HEALTHY=50, FAULT=90;
+let confirmations=0;
+let level=0,path,reefs,next,ship,aim=null,id=null,epoch=0,faultAt=-1,blocked=false,fresh=false,entered=false,held=0,last=null,won=false,land,base;
+const radius=9,zone=28,need=320;
+function setup(n){
+ level=n;path=charts[n][1];ship=path[0].slice();next=1;won=false;
+ reefs=path.slice(1,-1).flatMap(([x,y])=>[[x-10,0,x+10,y-53],[x-10,y+53,x+10,300]]);
+ $('chapter').textContent='0'+(level+1)+' / 03';$('name').textContent=charts[n][0].toUpperCase();resize()
+}
+function pt([x,y]){return land?[x,y]:[y,460-x]}
+function resize(){
+ land=matchMedia('(orientation:landscape)').matches;
+ let s=Math.min(3,Math.max(2,devicePixelRatio)),w=land?460:300,h=land?300:460;
+ c.width=w*s;c.height=h*s;g.setTransform(c.width/w,0,0,c.height/h,0,0);
+ base=document.createElement('canvas');base.width=c.width;base.height=c.height;
+ const q=base.getContext('2d');q.setTransform(c.width/w,0,0,c.height/h,0,0);
+ q.fillStyle='#0e3545';q.fillRect(0,0,w,h);
+ q.lineWidth=.65;
+ for(let j=0;j<h+22;j+=7){
+ q.beginPath();for(let i=0;i<=w;i+=2)q.lineTo(i,j+6*Math.sin(i/32+j/27)+4*Math.cos(i/27-j/47));
+ q.strokeStyle='#255266';q.stroke()}
+ for(let x=10;x<w;x+=20)for(let y=10;y<h;y+=20){q.fillStyle='#7cb9c060';q.fillRect(x,y,1.5,1.5)}
+ for(let [x,y,X,Y] of reefs){
+ let [a,b]=pt([x,y]),[d,e]=pt([X,Y]);
+ for(let i=0;i<4;i++){let k=[6,3,0,-4][i];q.beginPath();q.roundRect(Math.min(a,d)-k,Math.min(b,e)-k,Math.abs(a-d)+2*k,Math.abs(b-e)+2*k,6);q.fillStyle=['#207078','#60ae9f','#dbbc84','#bd835c'][i];q.fill()}
+ let [l,m]=pt([(x+X)/2,y===0?Y-10:y+10]);q.fillStyle='#ffdeb0';q.beginPath();q.arc(l,m,3,0,7);q.fill()
+ }
+}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+let wall=null,contactSinceFrame=false;
+function replayHit(p){
+ const [x,y]=pt(p);
+ return Math.hypot(Math.max(0,Math.abs(x-(land?230:150))-59),y-(land?150:230))<=30
+}
+function confirmedHold(dt,regular){
+ if(!entered){entered=true;return false}
+ if(held>=need)return regular;
+ held=Math.min(need,held+dt);
+ return false
+}
+function clearHold(){entered=false;held=0}
+function reset(requireExit=true){epoch++;faultAt=performance.now();blocked=requireExit;fresh=false;confirmations=0;clearHold();aim=null}
+function touch(e){
+ if(e.pointerType!=='touch'||!Number.isFinite(e.timeStamp)||e.timeStamp<=faultAt||e.timeStamp>performance.now()+1)return;
+ if(e.type==='pointerdown'){if(id!==null)return;id=e.pointerId;contactSinceFrame=true;c.setPointerCapture(id)}
+ if(e.pointerId!==id)return;
+ let r=c.getBoundingClientRect(),a=(e.clientX-r.left)/r.width,b=(e.clientY-r.top)/r.height;
+ if(!(a>=0&&a<=1&&b>=0&&b<=1)){reset();return}
+ aim=land?[460*a,300*b]:[460*(1-b),300*a];
+ if(blocked){fresh=e.type==='pointermove'&&(won?!replayHit(aim):path.slice(1).every(p=>dist(aim,p)>zone));if(!fresh)confirmations=0;return}
+ if(won?!replayHit(aim):dist(aim,path[next])>zone)clearHold()
+}
+for(let type of ['pointerdown','pointermove'])c.addEventListener(type,touch);
+for(let type of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(type,e=>{
+ if(e.pointerId===id){id=null;aim=null;fresh=false;confirmations=0;clearHold()}
+});
+addEventListener('resize',()=>{if(id!==null)reset();resize()});document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
+function legal([x,y]){
+ return x>=radius&&x<=460-radius&&y>=radius&&y<=300-radius&&reefs.every(([a,b,d,e])=>
+ Math.hypot(x-Math.max(a,Math.min(d,x)),y-Math.max(b,Math.min(e,y)))>=radius)
+}
+function step(dt,regular){
+ if(!aim)return;
+ if(blocked){if(fresh&&++confirmations>=2){blocked=false;fresh=false;confirmations=0;aim=null}return}
+ if(won){
+  if(replayHit(aim)&&confirmedHold(dt,regular)){reset();setup(0)}
+  return
+ }
+ let scale=Math.min(1,.23*dt/Math.max(.001,dist(ship,aim)));
+ let delta=ship.map((v,i)=>(aim[i]-v)*scale/4);
+ for(let j=0;j<4;j++)for(let axis=0;axis<2;axis++){
+ let p=ship.slice();p[axis]+=delta[axis];if(legal(p))ship=p}
+ const target=path[next];
+ if(dist(ship,target)>zone||dist(aim,target)>zone){clearHold();return}
+ if(!confirmedHold(dt,regular))return;
+ next++;clearHold();
+ if(next===path.length){
+ if(level===2){won=true;aim=null;faultAt=performance.now()}
+ else{reset();setup(level+1)}
+ }
+}
+const lime='#e2ffa4',salmon='#ffb880',ivory='#fff6d4';
+function ring(x,y,r,color,width=0,portion=1){
+ g.beginPath();g.arc(x,y,r,-Math.PI/2,Math.PI*(2*portion-.5));
+ if(width){g.strokeStyle=color;g.lineWidth=width;g.stroke()}else{g.fillStyle=color;g.fill()}
+}
+function text(s,x,y,size,color){g.fillStyle=color;g.font='bold '+size+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)}
+function draw(){
+ g.drawImage(base,0,0,land?460:300,land?300:460);
+ for(let i=1;i<path.length;i++){
+ let [x,y]=pt(path[i]),active=i===next,done=i<next,color=active?lime:done?'#74e4c2':'#94bfc6';
+ ring(x,y,zone,active?'#386257':'#123a46');g.setLineDash(active?[]:[3,4]);ring(x,y,zone,color,active?2:1.4);g.setLineDash([]);
+ if(active&&held)ring(x,y,33,salmon,5,held/need);
+ text(done?'✓':i===path.length-1?'⚑':i,x,y,20,color)
+ }
+ let [x,y]=pt(ship);
+ if(aim){let [a,b]=pt(aim);g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.lineWidth=1.5;g.setLineDash([3,4]);g.strokeStyle='#ffe6ab97';g.stroke();g.setLineDash([]);ring(a,b,16,blocked?salmon:ivory,2)}
+ ring(x,y,14,'#092432');ring(x,y,11,ivory);ring(x,y,8,'#f7774a');ring(x-2,y-2,2.4,ivory);
+ if(won){
+ let a=land?230:150,b=land?150:230;g.fillStyle='#061b27dc';g.fillRect(0,0,a*2,b*2);
+ text('✦   ✦   ✦',a,b-106,19,salmon);text('Atlas complete',a,b-66,27,ivory);
+ g.beginPath();g.roundRect(a-89,b-30,178,60,30);g.fillStyle=blocked?'#a5c3bf':lime;g.fill();
+ text('↻  Replay',a,b,21,'#092432');
+ g.fillStyle='#45616b';g.fillRect(a-65,b+40,130,6);
+ g.fillStyle=salmon;g.fillRect(a-65,b+40,130*held/need,6);
+ text(blocked?'Move off Replay first':'Hold here to sail again',a,b+73,15,ivory)
+ }
+ const goal=next===path.length-1?'the flag':'gate '+next;
+ const set=(i,v)=>{if($(i).textContent!==v)$(i).textContent=v};
+ set('progress',won?'VOYAGE COMPLETE':(next-1)+' / '+(path.length-1)+' MARKS   ·   '+(blocked?'RESET':entered?Math.floor(100*held/need)+'%':'SURVEY'));
+ set('status',won?'Every route is mapped.':blocked?'Move into open water':entered?'Stay here…':'Guide the dot to '+goal);
+ set('tip',won?'Slide onto Replay and stay there. No lift needed.':blocked?'Slide away from all circles, pause briefly, then return.':'Keep one finger down. Steer through gaps and pause inside each bright ring.')
+}
+function frame(t){
+ const now=performance.now();
+ if(last!==null){
+ const gap=t-last,elapsed=now-wall;
+ const regular=gap>0&&gap<=HEALTHY&&elapsed>0&&elapsed<=HEALTHY;
+ // A lift may have arrived before this frame. Preserve any existing recovery lock.
+ if(gap>FAULT||gap<0||elapsed>FAULT)reset(blocked||contactSinceFrame||id!==null);
+ else if(blocked&&!regular)confirmations=0;
+ else if(gap>0)step(Math.min(CREDIT,gap),regular)
+ }
+ contactSinceFrame=id!==null;wall=now;last=t;draw();requestAnimationFrame(frame)
+}
+setup(0);requestAnimationFrame(frame)
+</script>
+</html>
