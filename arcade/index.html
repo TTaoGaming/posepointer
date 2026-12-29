@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PosePointer Arcade</title>
+<style>
+:root{color-scheme:dark;background:#0b1020;color:#f6f8ff;font:600 16px/1.35 system-ui,sans-serif;--muted:#bdc8e4;--faint:#8fa0c9}*{box-sizing:border-box}body{margin:0}
+main{width:min(100%,55rem);margin:0 auto;padding:clamp(.8rem,4vw,2.4rem);touch-action:none}
+.kicker{margin:0;color:#a9e6d9;font-size:.66rem;font-weight:850;letter-spacing:.22em;text-transform:uppercase}
+h1{margin:.2rem 0 .35rem;font-size:clamp(2rem,8vw,4rem);font-weight:850;line-height:1;letter-spacing:-.065em}
+.intro{margin:.45rem 0;max-width:40rem;color:var(--muted);font-size:.92rem}
+.again{margin:.3rem 0 1.05rem;font-size:.79rem;color:#fff1ae}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.card{position:relative;min-width:0;min-height:6.6rem;display:flex;flex-direction:column;gap:.26rem;justify-content:center;overflow:hidden;text-decoration:none;color:#f6f8ff;border:1px solid #555f81;border-radius:1rem;padding:.8rem .72rem .9rem;background:linear-gradient(134deg,#1d2c4c,#201b3b)}
+.card:hover,.card[data-active]{border-color:#d9edff;background:linear-gradient(134deg,#23385d,#30244b)}
+.card:focus-visible{outline:3px solid #fff1ae;outline-offset:3px}
+.card .number{font-size:.61rem;letter-spacing:.17em;font-weight:800;color:#d2e6ff}
+.card .name{font-size:clamp(.94rem,3.8vw,1.38rem);font-weight:850;line-height:1.1;letter-spacing:-.025em}
+.card .desc{font-size:.73rem;color:#d0dcf6}
+.card i{position:absolute;bottom:0;left:0;width:var(--hold,0%);height:.29rem;background:#a9e6d9}
+.card:nth-child(2){background:linear-gradient(138deg,#192b45,#322446)}
+.card:nth-child(3){background:linear-gradient(138deg,#1d3447,#143d42)}
+.card:nth-child(4){background:linear-gradient(138deg,#252941,#43283c)}
+.card:nth-child(5){background:linear-gradient(138deg,#303956,#302443)}
+.card:nth-child(6){background:linear-gradient(138deg,#243447,#213d36)}
+.preview{font-size:.59rem;font-weight:850;line-height:1.12;color:#fff1ae;text-transform:uppercase;letter-spacing:.11em}
+@media(max-height:420px) and (min-width:490px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cursor{position:fixed;inset:0 auto auto 0;width:1rem;height:1rem;border:2px solid white;border-radius:50%;outline:2px solid #111626;z-index:3;pointer-events:none}
+[hidden]{display:none}
+@media(max-height:420px){main{padding:.55rem 1rem}.kicker{font-size:.55rem}h1{font-size:2rem;margin:.1rem 0}.intro{font-size:.76rem;margin:.2rem 0}.again{font-size:.68rem;margin:.2rem 0 .42rem}.grid{gap:.45rem}.card{min-height:4.7rem;padding:.45rem .64rem .55rem;gap:.16rem}.card .name{font-size:1rem}.card .desc{font-size:.65rem}}
+</style>
+</head>
+<body>
+<main id="stage" aria-labelledby="title">
+<header>
+<p class="kicker">PosePointer · One finger · No camera</p>
+<h1 id="title">Arcade</h1>
+<p class="intro">Touch down, keep your finger on the screen, and move to a card. Hold still on it until it opens. Keyboard: Tab to a card and press Enter.</p>
+<p class="again">When the page opens, touch down again on the game.</p>
+</header>
+<nav class="grid" id="cards" aria-label="Arcade games"></nav>
+<div class="cursor" id="cursor" aria-hidden="true" hidden></div>
+</main>
+<noscript><p>This directory needs JavaScript to construct its game links and handle touch dwell.</p></noscript>
+<script>
+'use strict';
+// The only card config. Delete lines for games that should remain in preview.
+const GAMES=[
+ ['color-garden','Color Garden','Grow a canvas of color.'],
+ ['stampboard','Stampboard','Layer shapes into a picture.'],
+ ['paddle-workshop','Paddle Workshop','Steer a paddle and clear the board.'],
+ ['ten-pin-sprint','Ten-Pin Sprint','Line up a rolling ball.',true],
+ ['shape-sort-theater','Shape Sort Theater','Guide shapes to their matching places.'],
+ ['drift-tray','Drift Tray','Nudge pieces across a physics tray.']
+];
+function createTouchDwell(commit){
+ const dwell=650, cap=32;
+ let owner=null,target=null,last=null,credit=0,candidate=false,done=false;
+ function clear(){target=null;last=null;credit=0;candidate=false;done=false;}
+ function down(id){if(owner!==null)return false;owner=id;clear();return true;}
+ function change(id,next,t){
+  if(id!==owner||owner===null||done)return false;
+  if(next!==target){clear();target=next;last=t;}
+  return true;
+ }
+ function end(id){if(owner===null||id!==owner)return false;owner=null;clear();return true;}
+ function frame(t){
+  if(target===null||owner===null||done||last===null||t<=last)return;
+  const dt=t-last;last=t;credit+=Math.min(dt,cap);
+  if(dt>cap){candidate=false;return;}
+  if(credit<dwell)return;
+  if(!candidate){candidate=true;return;}
+  done=true;commit(target);
+ }
+ return {down,change,end,frame,snapshot:()=>({owner,target,credit,dwell})};
+}
+const stage=document.getElementById('stage'),list=document.getElementById('cards'),cursor=document.getElementById('cursor');
+const links=new Map();
+GAMES.forEach(([slug,name,desc,preview],i)=>{
+ const a=document.createElement('a');
+ a.className='card';a.href='/arcade/'+slug+'/';a.dataset.slug=slug;
+ const n=document.createElement('span');n.className='number';n.textContent=String(i+1).padStart(2,'0');
+ n.setAttribute('aria-hidden','true');
+ const h=document.createElement('span');h.className='name';h.textContent=name;
+ const p=document.createElement('span');p.className='desc';p.textContent=desc;
+ const b=document.createElement('i');b.setAttribute('aria-hidden','true');
+ a.append(n,h,p);
+ if(preview){const badge=document.createElement('span');badge.className='preview';badge.textContent='Preview';a.append(badge);}
+ a.append(b);links.set(slug,a);list.append(a);
+});
+const flow=createTouchDwell(slug=>{const link=links.get(slug);if(link)location.assign(link.href);});
+let point=null,lastTouch=-Infinity,previous=null;
+function capture(e){
+ if(e.pointerType!=='touch'||!flow.down(e.pointerId))return;
+ lastTouch=performance.now();
+ stage.setPointerCapture(e.pointerId);
+ point={x:e.clientX,y:e.clientY};track(e.pointerId,lastTouch);
+}
+function track(id,t){
+ const node=document.elementFromPoint(point.x,point.y);
+ const link=node?.closest('a[data-slug]');
+ flow.change(id,link&&list.contains(link)?link.dataset.slug:null,t);
+}
+function move(e){
+ if(e.pointerId!==flow.snapshot().owner||e.pointerType!=='touch')return;
+ point={x:e.clientX,y:e.clientY};track(e.pointerId,performance.now());
+}
+function terminal(e){if(flow.end(e.pointerId)){point=null;lastTouch=performance.now();}}
+function stop(){const {owner}=flow.snapshot();if(owner!==null)flow.end(owner);point=null;}
+stage.addEventListener('pointerdown',capture);
+stage.addEventListener('pointermove',move);
+for(const k of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(k,terminal);
+window.addEventListener('blur',stop);
+window.addEventListener('resize',stop);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+// Ignore native compatibility click for touch; preserve conventional mouse and
+// detail=0 keyboard/assistive activation of real anchors. No touch-up handler navigates.
+list.addEventListener('click',e=>{
+ const touch=e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||
+   (e.detail!==0&&!e.pointerType&&performance.now()-lastTouch<700);
+ if(touch)e.preventDefault();
+});
+function animate(t){
+ const {owner}=flow.snapshot();
+ if(point&&owner!==null)track(owner,t);
+ flow.frame(t);
+ const {target,credit,dwell}=flow.snapshot();
+ if(previous!==target&&previous!==null){const old=links.get(previous);old?.removeAttribute('data-active');old?.style.removeProperty('--hold');}
+ if(target!==null){const a=links.get(target);a?.setAttribute('data-active','');a?.style.setProperty('--hold',Math.min(100,credit/dwell*100)+'%');}
+ previous=target;
+ cursor.hidden=!point;
+ if(point)cursor.style.transform='translate('+point.x+'px,'+point.y+'px) translate(-50%,-50%)';
+ requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
+
