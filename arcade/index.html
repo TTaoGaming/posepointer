@@ -93,6 +93,11 @@ main.native-pan{touch-action:auto}
  .card .preview{position:absolute;top:5px;right:6px;font-size:8px;line-height:10px}
  .card i{height:4px}
 }
+@media(max-width:349px){
+ #pages{grid-template-columns:minmax(44px,1fr) minmax(0,3.7rem) minmax(44px,1fr);gap:4px}
+ #pages span{font-size:11px;overflow-wrap:anywhere}
+}
+main.native-pan [data-control]{scroll-margin:8px}
 </style>
 </head>
 <body>
@@ -328,10 +333,10 @@ for(const g of GROUPS){
  categories.set(g.key,button);categoryList.append(button);
  button.addEventListener('click',e=>{if(!e.defaultPrevented)select(g.key,performance.now());});
 }
-for(const [dir,label] of [['prev','Previous page'],['next','Next page']]){
+for(const [dir,label,accessible] of [['prev','Prev','Previous page'],['next','Next','Next page']]){
  const button=document.createElement('button');button.type='button';
  button.className='category control';button.dataset.control='page:'+dir;
- button.setAttribute('aria-controls','cards');button.textContent=label;
+ button.setAttribute('aria-controls','cards');button.setAttribute('aria-label',accessible);button.textContent=label;
  const progress=document.createElement('i');progress.setAttribute('aria-hidden','true');button.append(progress);
  pages.set(dir,button);
  button.addEventListener('click',e=>{
@@ -342,7 +347,7 @@ for(const [dir,label] of [['prev','Previous page'],['next','Next page']]){
 const pageCount=document.createElement('span');pageCount.setAttribute('aria-live','polite');
 pageList.append(pages.get('prev'),pageCount,pages.get('next'));
 renderGroup('play');
-let point=null,lastTouch=-Infinity,previous=null,mode=null,epoch=0,lastGesture=null;
+let point=null,lastTouch=-Infinity,previous=null,mode=null,epoch=0,lastGesture=null,keyboardAt=-Infinity;
 const gestures=new Map();
 const intro=document.getElementById('input-guidance'),kicker=document.getElementById('input-kicker');
 function syncMode(){
@@ -363,6 +368,7 @@ function targetAt(x,y){
  return control&&(list.contains(control)||categoryList.contains(control)||pageList.contains(control))?control:null;
 }
 function capture(e){
+ keyboardAt=-Infinity;
  if(e.pointerType!=='touch')return;
  const native=syncMode(),now=performance.now();
  lastTouch=now;
@@ -400,6 +406,17 @@ function stop(){
  }
  point=null;
 }
+// Reveal keyboard-focused controls only in the ordinary pan/tap mode. Do
+// not reposition the stage for pointer focus or while a dwell owner is active.
+window.addEventListener('keydown',e=>{
+ if((e.key==='Tab'||e.key==='Enter'||e.key===' ')&&!e.altKey&&!e.ctrlKey&&!e.metaKey)keyboardAt=performance.now();
+},true);
+stage.addEventListener('focusin',e=>{
+ if(mode!=='native'||flow.snapshot().owner!==null||performance.now()-keyboardAt>300)return;
+ const control=e.target?.closest('[data-control]');
+ if(control&&(list.contains(control)||categoryList.contains(control)||pageList.contains(control)))
+  control.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+});
 stage.addEventListener('pointerdown',capture);
 stage.addEventListener('pointermove',move);
 for(const k of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(k,terminal);
