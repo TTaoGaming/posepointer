@@ -1,0 +1,263 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#161d2b"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Paper Circuits</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#161d2b;color:#fdf3db}
+body{margin:0}
+#stage{height:100dvh;min-height:285px;overflow:hidden;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(5px,1.6vh,15px);padding:clamp(10px,3vw,28px);touch-action:none;user-select:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.eyebrow,.badge,.state,legend{font-size:.65rem;letter-spacing:.15em;font-weight:800;text-transform:uppercase}
+.eyebrow,.state,legend{color:#aabed1} h1{font-size:clamp(1.2rem,4vw,2.6rem);line-height:1.1;margin:.17em 0 0}
+.badge{border:1px solid #839baf;border-radius:99px;padding:6px 8px;text-align:center;color:#dbeaf0;white-space:nowrap}
+#board{display:grid;align-content:center;justify-items:center;position:relative;min-height:0;gap:8px;padding:8px 10px;border-radius:18px;background-color:#222c42;background-image:radial-gradient(#465871 1px,transparent 1px);background-size:14px 14px;border:1px solid #617693;--accent:#d9f09a;--back:#35413b}
+#board[data-team="B"]{--accent:#b4dbff;--back:#314259}
+#team{background:var(--back);font-weight:800;letter-spacing:.075em;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:4px 12px;font-size:clamp(.72rem,2vw,.95rem)}
+#clock{font-size:clamp(3.1rem,18vw,15rem);line-height:.92;font-variant-numeric:tabular-nums;letter-spacing:-.085em;padding-right:.085em;font-weight:900;color:var(--accent);font-feature-settings:"tnum";white-space:nowrap}
+#meter{width:min(76%,440px);height:7px;background:#10182a;border:1px solid #5c7089;border-radius:20px;overflow:hidden}
+#meter span{display:block;height:100%;background:var(--accent);width:var(--remain,100%);transition:none}
+.state{letter-spacing:.10em}.panel{display:grid;gap:8px}
+.legend{font-size:.68rem;color:#d3dfed;margin:0}.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.resetrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tile{min-height:49px;position:relative;display:grid;text-align:center;place-content:center;padding:4px 5px;border:1px solid #7c92a9;background:#293950;border-radius:11px;overflow:hidden;font:750 clamp(.72rem,2.2vw,.95rem)/1.15 system-ui,sans-serif;color:#fdf3db}
+.tile::after{content:"";position:absolute;pointer-events:none;bottom:0;left:0;width:var(--fill,0%);height:4px;background:#e7fca5}
+.tile[data-key="toggle"]{background:#e2f2ac;color:#202b23;border-color:#d9f09a}.tile[data-key="toggle"]::after{background:#29384e}
+.tile[data-key="confirm"]{border-color:#e8ab94;color:#ffdcc8;background:#503930}.tile[data-key="confirm"]::after{background:#ffdcc8}
+.tile[data-on="true"]{border:2px solid #d9f09a}
+.tile[aria-disabled="true"]{opacity:.5}
+#hint{font-size:.72rem;line-height:1.25;margin:0;color:#d3dfed;min-height:1.25em}
+#cursor{pointer-events:none;position:absolute;z-index:3;left:var(--x);top:var(--y);width:26px;height:26px;border:2px solid #142038;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #f2f9d1,0 1px 6px 3px #0e162b;background:radial-gradient(circle,#fff9d5 0 24%,transparent 30%)}
+#cursor[hidden]{display:none}
+@media(orientation:landscape) and (max-height:480px){#stage{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:9px;gap:8px}header{grid-column:1/-1}.panel{gap:6px;align-content:center}.tile{min-height:47px}#clock{font-size:clamp(3rem,14vw,7rem)}#board{padding:4px}.state{text-align:center}}
+
+#board{padding:8px;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;grid-template-columns:minmax(0,1fr);gap:5px}
+#diagram{height:100%;width:100%;max-height:380px;min-height:0}
+#result{text-align:center;font-size:clamp(.7rem,2vw,1rem);font-weight:800}
+#board[data-lit="true"]{--accent:#ffde86;--back:#4a3d2b}
+#lamp{fill:#34405a;stroke:#97a8bf;stroke-width:3}
+#board[data-lit="true"] #lamp{fill:#ffde86;stroke:#fef4bf}
+#beam{visibility:hidden}#board[data-lit="true"] #beam{visibility:visible}
+#branches{stroke:#93a7be;stroke-width:5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#branches .energized{stroke:#ffde86}
+.tile[data-key="next"]{background:#e5f1b8;color:#202b23;border-color:#e5f1b8}.tile[data-key="next"]::after{background:#29384e}
+.tile[data-on="true"]{border:2px solid #ffde86}
+.row:last-of-type{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-height:480px) and (orientation:landscape){#stage{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}}
+</style></head><body>
+<main id="stage" aria-labelledby="title">
+<header><div><div class="eyebrow">Paper Lab / 01</div><h1 id="title">Paper Circuits</h1></div><span class="badge">Virtual only</span></header>
+<section id="board" data-lit="false" aria-label="Paper circuit model">
+<div id="team">01 · The short loop</div>
+<svg id="diagram" viewBox="0 0 400 200" aria-hidden="true">
+<g id="branches"></g>
+<circle id="lamp" cx="341" cy="98" r="26"/>
+<path d="m332 93 5 10 4-7 5 7 4-10m-15 19h12" fill="none" stroke="#151b2c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+<path id="beam" d="m341 58v-10m28 23 7-7m5 34h12m-25 28 8 8m-35 4v12" stroke="#ffde86" stroke-width="3" stroke-linecap="round"/>
+<circle cx="41" cy="98" r="25" fill="#31435d" stroke="#aabed1" stroke-width="3"/>
+<path d="M34 98h14m-7-7v14" stroke="#edf3e3" stroke-width="3" stroke-linecap="round"/>
+</svg>
+<div id="result" role="status">Open path · lamp off</div>
+</section>
+<section class="panel" aria-label="Dwell choices">
+<p class="legend">Keep touching · hold to choose</p>
+<div class="row"><div class="tile" data-key="1">01</div><div class="tile" data-key="2">02</div><div class="tile" data-key="3">03</div></div>
+<p class="legend">Path gates</p>
+<div class="row"><div class="tile" data-key="A">A · Open</div><div class="tile" data-key="B">B · Open</div><div class="tile" data-key="C">C · Open</div></div>
+<div class="row"><div class="tile" data-key="replay">Replay</div><div class="tile" data-key="next">Next puzzle</div></div>
+<p id="hint">Keep one finger down. Move onto a tile and hold still.</p>
+</section>
+<div id="cursor" hidden aria-hidden="true"></div>
+</main><script>
+"use strict";
+(() => {
+ const stage=document.getElementById("stage"),board=document.getElementById("board"),team=document.getElementById("team"),result=document.getElementById("result"),branches=document.getElementById("branches"),cursor=document.getElementById("cursor"),hint=document.getElementById("hint");
+ const tiles=[...document.querySelectorAll(".tile")], byKey=new Map(tiles.map(el=>[el.dataset.key,el]));
+ const DWELL=680, STALL=90, MAX_DELTA=32, CONFIRM_MAX=50, EVENT_MAX_AGE=72, SLOP=16;
+ let active=null,lastRafCallback=null,layoutReady=false;
+ let puzzle=0,closed={},diagramKey="";
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const puzzles=[
+  {name:"The short loop",goal:"Close A and B to finish the loop.", paths:[["A","B"]],rows:[{y:98,gates:["A","B"]}]},
+  {name:"Two routes",goal:"Find either closed route. The upper route needs both gates.", paths:[["A","B"],["C"]],rows:[{y:58,gates:["A","B"]},{y:138,gates:["C"]}]},
+  {name:"The shared gate",goal:"Close A and at least one of the lower or upper gates.", paths:[["A","B"],["A","C"]],common:"A",rows:[{y:58,gates:["B"]},{y:138,gates:["C"]}]}
+ ];
+ const put=(el,s)=>{if(el.textContent!==s)el.textContent=s;};
+ function actionable(k){return !/^[ABC]$/.test(k)||puzzles[puzzle].paths.some(v=>v.includes(k));}
+ function apply(k){
+   if(k==="replay"){closed={};return;}
+   if(k==="next"){puzzle=(puzzle+1)%puzzles.length;closed={};return;}
+   if(/^[123]$/.test(k)){if(puzzle!==Number(k)-1){puzzle=Number(k)-1;closed={};}return;}
+   if(actionable(k))closed[k]=!closed[k];
+ }
+ function lamps(){
+   const spec=puzzles[puzzle], paths=spec.paths.map(path=>path.every(k=>closed[k])), lit=paths.includes(true);
+   return {spec,paths,lit};
+ }
+ function renderDiagram(spec,paths,lit){
+   const draw=(d,on)=>'<path d="'+d+'" class="'+(on?"energized":"")+'"/>';
+   const gate=(x,y,k,on)=>{
+     const w=14, endY=closed[k]?y:y-18;
+     return '<g>'+draw('M'+(x-w)+' '+y+'L'+(x+w)+' '+endY,on)+
+      '<circle cx="'+(x-w)+'" cy="'+y+'" r="4" fill="#edf3e3" stroke="none"/>'+
+      '<circle cx="'+(x+w)+'" cy="'+y+'" r="4" fill="#edf3e3" stroke="none"/>'+
+      '<text x="'+x+'" y="'+(y+21)+'" text-anchor="middle" stroke="none" fill="#e5eefa" font-family="system-ui,sans-serif" font-weight="800" font-size="14">'+k+'</text></g>';
+   };
+   const fork=spec.common?159:85, right=295;
+   let d=draw("M41 123V172H341V124",lit);
+   if(spec.common) d+=draw("M66 98H100M128 98H159",lit)+gate(114,98,spec.common,lit);
+   else d+=draw("M66 98H85",lit);
+   d+=draw("M295 98H315",lit);
+   spec.rows.forEach((row,i)=>{
+     const {y,gates}=row,on=paths[i],gap=14;
+     let prev=fork;
+     d+=draw("M"+fork+" 98V"+y+"M"+right+" "+y+"V98",on);
+     gates.forEach((k,index)=>{
+       const x=fork+(right-fork)*(index+1)/(gates.length+1);
+       d+=draw("M"+prev+" "+y+"H"+(x-gap),on)+gate(x,y,k,on);prev=x+gap;
+     });
+     d+=draw("M"+prev+" "+y+"H"+right,on);
+   });
+   return d;
+ }
+ function render(){
+   const {spec,paths,lit}=lamps(), sig=puzzle+"|"+["A","B","C"].map(k=>Number(Boolean(closed[k]))).join("");
+   if(sig!==diagramKey){
+     diagramKey=sig;board.dataset.lit=String(lit);
+     branches.innerHTML=renderDiagram(spec,paths,lit);
+     put(team,"0"+(puzzle+1)+" · "+spec.name);
+     put(result,lit?"Closed path · lamp on":"Open path · lamp off");
+   }
+   put(hint,active?.blocked?"Move onto the paper board to rearm.":spec.goal);
+   const pct=active&&!active.blocked?Math.min(100,Math.round(100*active.credit/DWELL)):0;
+   for(const el of tiles){
+     const k=el.dataset.key, enabled=actionable(k);
+     if(/^[ABC]$/.test(k))put(el,k+" · "+(enabled?(closed[k]?"Closed":"Open"):"Not used"));
+     el.style.setProperty("--fill",enabled&&active?.zone===k?pct+"%":"0%");
+     el.dataset.on=String(k===String(puzzle+1)||!!closed[k]);
+     el.setAttribute("aria-disabled",String(!enabled));
+   }
+   cursor.hidden=!active||!active.inside;
+   if(active?.inside){cursor.style.setProperty("--x",100*active.x+"%");cursor.style.setProperty("--y",100*active.y+"%");}
+ }
+  function eventTime(e){
+    const t=e.timeStamp;
+    return t>1e12?t-performance.timeOrigin:t;
+  }
+  function coordinates(e){
+    const r=stage.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+    const inside=x>=0&&y>=0&&x<=r.width&&y<=r.height;
+    let zone=null;
+    if(inside)for(const tile of tiles){
+      const b=tile.getBoundingClientRect();
+      if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom){
+        zone=tile.dataset.key;break;
+      }
+    }
+    return {x:clamp(x/Math.max(1,r.width),0,1),y:clamp(y/Math.max(1,r.height),0,1),px:x,py:y,inside,zone};
+  }
+  function invalidate(t){
+    if(!active)return;
+    // A newer stall supersedes the previous recovery epoch, even when the
+    // contact is already blocked. Input queued during that stall cannot rearm.
+    active.blocked=true;active.validAfter=t;active.credit=0;active.ready=false;active.lastTick=null;active.zone=null;
+    render();
+  }
+  function detectGap(t){
+    if(!active)return;
+    const baseline=Math.max(lastRafCallback??-Infinity,active.startAt);
+    if(t-baseline>STALL)invalidate(t);
+  }
+  function usable(e,t){
+    const et=eventTime(e);
+    return Number.isFinite(et)&&et<=t+2&&t-et<=EVENT_MAX_AGE;
+  }
+  function start(e){
+    const t=performance.now();
+    if(active||e.pointerType!=="touch"||!usable(e,t))return;
+    const q=coordinates(e);
+    if(!q.inside)return;
+    active={...q,id:e.pointerId,ax:q.px,ay:q.py,credit:0,startAt:t,validAfter:-Infinity,latched:false,ready:false,blocked:false,lastTick:null};
+    try{stage.setPointerCapture(e.pointerId);}catch{}
+    render();
+  }
+  function move(e){
+    if(!active||active.id!==e.pointerId||e.pointerType!=="touch")return;
+    const t=performance.now();
+    detectGap(t);
+    if(!usable(e,t))return;
+    const q=coordinates(e), moved=Math.hypot(q.px-active.px,q.py-active.py)>1;
+    if(active.blocked){
+      /* A queued move from before the stall is not fresh. The finger must really
+         move through an in-stage neutral region before another hold can count. */
+      if(eventTime(e)>active.validAfter&&moved&&q.inside&&q.zone===null){
+        Object.assign(active,q,{blocked:false,credit:0,startAt:t,ax:q.px,ay:q.py,latched:false,ready:false,lastTick:null});
+      }else{
+        const validAfter=active.validAfter;
+        Object.assign(active,q,{zone:null,validAfter});
+      }
+      render();return;
+    }
+    const changed=q.zone!==active.zone;
+    if(changed||(!active.latched&&q.zone&&Math.hypot(q.px-active.ax,q.py-active.ay)>SLOP)){
+      Object.assign(active,{credit:0,startAt:t,ax:q.px,ay:q.py,ready:false,lastTick:null});
+      if(changed)active.latched=false;
+    }
+    Object.assign(active,q);
+    render();
+  }
+  function end(e){
+    if(active?.id!==e.pointerId)return;
+    active=null;
+    render();
+  }
+  function clear(){active=null;lastRafCallback=null;render();}
+  function resized(){
+    if(layoutReady)invalidate(performance.now());
+    layoutReady=true;
+  }
+  function frame(){
+    // The browser's RAF argument is the animation sample time, not when this
+    // callback actually ran. Use consecutive callback-local clock samples for
+    // both lateness and credit; handlers never advance this baseline.
+    const t=performance.now();
+    detectGap(t);
+    lastRafCallback=t;
+    const p=active;
+    if(p?.zone&&actionable(p.zone)&&!p.blocked&&!p.latched&&p.inside&&t>=p.startAt){
+      if(p.lastTick===null){p.lastTick=t;}
+      else if(t>p.lastTick){
+        const elapsed=t-p.lastTick;
+        p.lastTick=t;
+        if(elapsed>STALL){invalidate(t);}
+        else if(p.ready){
+          if(elapsed<=CONFIRM_MAX&&actionable(p.zone)){
+            p.latched=true;
+            p.ready=false;
+            apply(p.zone);
+          }else{
+            // A late confirmation frame is not proof of continued intent.
+            p.ready=false;
+            p.credit=0;
+          }
+        }else{
+          p.credit+=Math.min(elapsed,MAX_DELTA);
+          if(p.credit>=DWELL)p.ready=true;
+        }
+      }
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+  stage.addEventListener("pointerdown",start);
+  stage.addEventListener("pointermove",move);
+  for(const k of ["pointerup","pointercancel","lostpointercapture"])stage.addEventListener(k,end);
+  window.addEventListener("blur",clear);
+  window.addEventListener("resize",resized);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)clear();});
+  resized();
+  if("ResizeObserver" in window){
+    let initial=true;
+    new ResizeObserver(()=>{if(initial){initial=false;return;}resized();}).observe(stage);
+  }
+  render();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
