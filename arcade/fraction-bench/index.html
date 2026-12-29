@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Fraction Bench · compare fraction strips</title>
+<style>
+:root{font-family:system-ui,sans-serif;color-scheme:dark;background:#1a2230;color:#fff9e9}*{box-sizing:border-box}body{margin:0}main{max-width:44rem;margin:auto;padding:clamp(8px,2.8vw,20px)}h1{margin:0;font-size:clamp(1.5rem,6vw,2.3rem)}p{margin:.3em 0;line-height:1.25}#surface{touch-action:none;user-select:none}
+.line{margin:6px 0;border:1px solid #768ea6;padding:5px;border-radius:10px;background:#24364a}.line p{margin:0 0 4px;font-weight:700}
+.pieces{display:grid;gap:3px}
+button{position:relative;isolation:isolate;min-width:0;min-height:44px;background:#405875;border:1px solid #a9bfd7;border-radius:8px;color:#fff9e9;font:700 .92rem system-ui;padding:3px}
+button[aria-pressed=true]{outline:2px solid #ffdf90;outline-offset:-3px}
+.pieces button{background:#2d455b;color:#f5f8ff}.pieces button[data-filled=true]{background:#995d32;color:#fff9e9}
+.pieces button[data-holding]{outline:2px solid #ffd98e;outline-offset:-2px}
+button:after{position:absolute;inset:auto 0 0;height:4px;content:"";background:#ffd98e;transform-origin:left;transform:scaleX(var(--fill,0))}
+button:focus-visible{outline:3px solid white;outline-offset:1px}
+#denoms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:4px 0}
+#tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#rest{min-height:44px;border:1px dashed #9eabc2;border-radius:8px;display:grid;place-items:center;text-align:center;margin:5px 0}
+#status{min-height:2.55em;color:#ffe2a3;margin:.22em 0}
+#cursor{position:fixed;z-index:3;width:18px;height:18px;pointer-events:none;transform:translate(-50%,-50%);border:2px solid white;background:#1825359f;border-radius:100%}[hidden]{display:none!important}
+@media(orientation:landscape) and (min-width:480px) and (max-height:460px){
+ main{padding:5px 8px;max-width:54rem}h1{font-size:1.4rem}#surface{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);grid-template-areas:"bars controls" "status status";gap:5px 8px}
+ #bars{grid-area:bars}#controls{grid-area:controls}#status{grid-area:status}#denoms{margin:2px 0 4px}#tools{grid-template-columns:repeat(2,minmax(0,1fr))}.line{margin:3px 0 5px}#rest{margin:4px 0 0;min-height:35px}
+}
+</style>
+<main><h1>Fraction Bench</h1><p id="guide">Keep one finger down. Glide along either strip to preview a fraction. Pause to set it. Change how many equal pieces a strip has with the Pieces buttons.</p>
+<section id="surface" aria-label="Fraction comparison bench" aria-describedby="guide">
+<div id="bars">
+ <div class="line"><p id="caption-a"></p><div class="pieces" id="pieces-a" aria-label="Strip A"></div></div>
+ <div class="line"><p id="caption-b"></p><div class="pieces" id="pieces-b" aria-label="Strip B"></div></div>
+</div>
+<div id="controls">
+ <p id="selected">Pieces for A</p>
+ <div id="denoms" role="group" aria-label="Number of equal pieces">
+ <button id="den2" type="button">2</button><button id="den3" type="button">3</button><button id="den4" type="button">4</button><button id="den6" type="button">6</button>
+ </div>
+ <div id="tools" role="group" aria-label="Comparison tools">
+ <button id="a" type="button">Edit A</button><button id="b" type="button">Edit B</button>
+ <button id="swap" type="button">Swap strips</button><button id="compare" type="button">Show relation</button>
+ </div>
+ <div id="rest">Rest here · no action</div>
+</div>
+<p id="status" role="status">Two strips of the same whole.</p><div id="cursor" hidden aria-hidden="true"></div>
+</section>
+<details><summary>Keyboard and assistive input</summary><p>Tab to a control, then use Enter or Space to choose. Each piece is marked with the fraction it sets. Escape cancels current touch.</p></details></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),surface=$('surface'),cursor=$('cursor');
+const rows={a:{n:1,d:2},b:{n:2,d:4}},names=['a','b'],parts=[2,3,4,6];
+let edit='a',show=false,owner=null,candidate=null,latched=null,recovery=null;
+let x=0,y=0,ax=0,ay=0,last=0,credit=0,ready=false;
+const HOLD=520,MAX_GAP=90,MAX_CREDIT=32,REGULAR_FRAME=40,DRIFT=11;
+function say(s){$('status').textContent=s;}
+function relation(){
+ const a=rows.a,b=rows.b,v=a.n*b.d-b.n*a.d;
+ return a.n+'/'+a.d+' '+(v===0?'equals':v<0?'is less than':'is greater than')+' '+b.n+'/'+b.d+'.';
+}
+function render(){
+ for(const name of names){
+  const {n,d}=rows[name],bar=$('pieces-'+name),label=name.toUpperCase();
+  $('caption-'+name).textContent=label+' · '+n+'/'+d;
+  if(bar.children.length!==d){
+   bar.replaceChildren();bar.style.gridTemplateColumns='repeat('+d+',minmax(0,1fr))';
+   for(let i=1;i<=d;i++){
+    const b=document.createElement('button');b.type='button';b.id='piece-'+name+'-'+i;b.dataset.strip=name;b.dataset.n=i;b.textContent=i;
+    bar.append(b);
+   }
+  }
+  Array.from(bar.children).forEach((b,i)=>{
+   b.dataset.filled=String(i<n);b.setAttribute('aria-label',label+': select '+(i+1)+' of '+d+' equal pieces');
+  });
+  $(name).setAttribute('aria-pressed',String(edit===name));
+ }
+ $('selected').textContent='Pieces for '+edit.toUpperCase();
+ for(const d of parts)$('den'+d).setAttribute('aria-pressed',String(rows[edit].d===d));
+ $('compare').textContent=show?'Hide relation':'Show relation';$('compare').setAttribute('aria-pressed',String(show));
+}
+function apply(b){
+ if(!b||b.disabled)return;
+ let msg='';
+ if(b.dataset.strip){edit=b.dataset.strip;rows[edit].n=Number(b.dataset.n);msg=edit.toUpperCase()+' set to '+rows[edit].n+'/'+rows[edit].d+'.';}
+ else if(names.includes(b.id)){edit=b.id;msg='Editing strip '+edit.toUpperCase()+'.';}
+ else if(b.id.startsWith('den')){
+  const d=Number(b.id.slice(3));if(!parts.includes(d))return;
+  // Keep numerator unless there are fewer available pieces, then clamp.
+  rows[edit].d=d;rows[edit].n=Math.min(d,rows[edit].n);
+  msg=edit.toUpperCase()+' now has '+d+' equal pieces.';
+ }
+ else if(b.id==='swap'){[rows.a,rows.b]=[rows.b,rows.a];msg='Strips swapped.';}
+ else if(b.id==='compare'){show=!show;msg=show?'':'Relation hidden.';}
+ else return;
+ render();say([msg,show?relation():''].filter(Boolean).join(' '));
+}
+function reset(){
+ if(candidate){candidate.removeAttribute('data-holding');candidate.style.removeProperty('--fill');}
+ candidate=null;credit=0;ready=false;
+}
+function end(){owner=null;recovery=null;latched=null;cursor.hidden=true;reset();}
+function gap(now){reset();recovery={after:now,left:false};last=now;say('Input paused. Move to Rest, then return to a control.');}
+function target(){const b=document.elementFromPoint(x,y)?.closest('button');return b&&surface.contains(b)?b:null;}
+function locate(e){x=e.clientX;y=e.clientY;cursor.style.left=x+'px';cursor.style.top=y+'px';}
+function tick(){
+ const now=performance.now(),dt=now-last;
+ if(owner!==null){
+  if(dt>MAX_GAP||dt<0)gap(now);
+  else if(!recovery&&dt>0){
+   const b=target();if(latched&&latched!==b)latched=null;
+   if(!b||b.disabled||b===latched)reset();
+   else if(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT){
+    reset();candidate=b;ax=x;ay=y;b.setAttribute('data-holding','');
+   }else if(ready&&dt<=REGULAR_FRAME){
+    latched=b;reset();apply(b);
+   }else{
+    credit=Math.min(HOLD,credit+Math.min(dt,MAX_CREDIT));ready=credit===HOLD;
+    b.style.setProperty('--fill',String(credit/HOLD));
+   }
+  }
+ }
+ last=now;requestAnimationFrame(tick);
+}
+surface.addEventListener('pointerdown',e=>{
+ e.preventDefault();if(owner!==null||e.button!==0)return;
+ owner=e.pointerId;last=performance.now();locate(e);cursor.hidden=false;
+ try{surface.setPointerCapture(owner);}catch{end();}
+});
+surface.addEventListener('pointermove',e=>{
+ if(e.pointerId!==owner)return;
+ const now=performance.now();if(now-last>MAX_GAP||now<last)gap(now);
+ locate(e);const b=target();
+ if(recovery){
+  if(!Number.isFinite(e.timeStamp)||e.timeStamp<=recovery.after||e.timeStamp>now)return;
+  if(!b){recovery.left=true;latched=null;return;}
+  if(!recovery.left||b.disabled)return;
+  recovery=null;last=now;say('Ready. Pause on a control.');
+ }
+ if(latched&&latched!==b)latched=null;
+ if(candidate&&(candidate!==b||Math.hypot(x-ax,y-ay)>DRIFT))reset();
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,e=>{if(e.pointerId===owner)end();});
+window.addEventListener('blur',end);document.addEventListener('visibilitychange',()=>{if(document.hidden)end();});
+surface.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){end();return;}
+ if(owner!==null||!surface.contains(e.target)||!e.target.matches('button')||!['Enter',' '].includes(e.key))return;
+ e.preventDefault();if(!e.repeat)apply(e.target);
+});
+surface.addEventListener('click',e=>{if(owner===null&&e.detail===0&&!e.pointerType)apply(e.target.closest('button'));});
+
+surface.addEventListener('pointermove',e=>{
+ if(e.pointerId!==owner||recovery)return;
+ const b=target();
+ if(b?.dataset.strip){const n=b.dataset.n,r=rows[b.dataset.strip];$('caption-'+b.dataset.strip).textContent=b.dataset.strip.toUpperCase()+' · '+r.n+'/'+r.d+' → '+n+'/'+r.d;}
+ for(const key of names){if(b?.dataset.strip!==key)$('caption-'+key).textContent=key.toUpperCase()+' · '+rows[key].n+'/'+rows[key].d;}
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,()=>{if(owner===null)render();});
+render();requestAnimationFrame(tick);
+</script></html>
