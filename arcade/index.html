@@ -25,10 +25,23 @@ h1{margin:.2rem 0 .35rem;font-size:clamp(2rem,8vw,4rem);font-weight:850;line-hei
 .card:nth-child(5){background:linear-gradient(138deg,#303956,#302443)}
 .card:nth-child(6){background:linear-gradient(138deg,#243447,#213d36)}
 .preview{font-size:.59rem;font-weight:850;line-height:1.12;color:#fff1ae;text-transform:uppercase;letter-spacing:.11em}
-@media(max-height:420px) and (min-width:490px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 .cursor{position:fixed;inset:0 auto auto 0;width:1rem;height:1rem;border:2px solid white;border-radius:50%;outline:2px solid #111626;z-index:3;pointer-events:none}
 [hidden]{display:none}
 @media(max-height:420px){main{padding:.55rem 1rem}.kicker{font-size:.55rem}h1{font-size:2rem;margin:.1rem 0}.intro{font-size:.76rem;margin:.2rem 0}.again{font-size:.68rem;margin:.2rem 0 .42rem}.grid{gap:.45rem}.card{min-height:4.7rem;padding:.45rem .64rem .55rem;gap:.16rem}.card .name{font-size:1rem}.card .desc{font-size:.65rem}}
+@media(max-height:420px) and (min-width:490px){
+ main{padding:6px 12px 10px}
+ .kicker{font-size:9px;line-height:11px}
+ h1{font-size:25px;line-height:27px;margin:1px 0 3px}
+ .intro{font-size:11px;line-height:13px;margin:0 0 2px}
+ .again{font-size:10px;line-height:12px;margin:0 0 5px}
+ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .card{min-height:44px;padding:3px 7px 5px;gap:1px;border-radius:11px}
+ .card .number,.card .preview{font-size:8px;line-height:9px}
+ .card .name{font-size:13px;line-height:14px}
+ .card .desc{font-size:10px;line-height:11px}
+ .card i{height:3px}
+}
 </style>
 </head>
 <body>
@@ -52,28 +65,46 @@ const GAMES=[
  ['paddle-workshop','Paddle Workshop','Steer a paddle and clear the board.'],
  ['ten-pin-sprint','Ten-Pin Sprint','Line up a rolling ball.',true],
  ['shape-sort-theater','Shape Sort Theater','Guide shapes to their matching places.'],
- ['drift-tray','Drift Tray','Nudge pieces across a physics tray.']
+ ['drift-tray','Drift Tray','Nudge pieces across a physics tray.'],
+ ['photo-strip-studio','Photo Strip Studio','Compose a strip of playful frames.'],
+ ['pocket-rally','Pocket Rally','Guide a tiny racer through gates.']
 ];
 function createTouchDwell(commit){
- const dwell=650, cap=32;
- let owner=null,target=null,last=null,credit=0,candidate=false,done=false;
- function clear(){target=null;last=null;credit=0;candidate=false;done=false;}
- function down(id){if(owner!==null)return false;owner=id;clear();return true;}
- function change(id,next,t){
+ const dwell=650, cap=32, regular=50, stall=90;
+ let owner=null,target=null,targetFrame=null,previousFrame=null,stallAt=null,credit=0,candidate=false,done=false;
+ function clear(){target=null;targetFrame=null;credit=0;candidate=false;done=false;}
+ function down(id,now){
+  if(owner!==null||!Number.isFinite(now))return false;
+  owner=id;stallAt=null;previousFrame=now;clear();return true;
+ }
+ function change(id,next,now,moveTime=null){
   if(id!==owner||owner===null||done)return false;
-  if(next!==target){clear();target=next;last=t;}
+  if(stallAt!==null){
+   if(next!==null||!Number.isFinite(moveTime)||moveTime<=stallAt||moveTime>now)return false;
+   stallAt=null;clear();
+   return true;
+  }
+  if(next!==target){clear();target=next;targetFrame=now;}
   return true;
  }
- function end(id){if(owner===null||id!==owner)return false;owner=null;clear();return true;}
+ function end(id){
+  if(owner===null||id!==owner)return false;
+  owner=null;previousFrame=null;stallAt=null;clear();return true;
+ }
  function frame(t){
-  if(target===null||owner===null||done||last===null||t<=last)return;
-  const dt=t-last;last=t;credit+=Math.min(dt,cap);
-  if(dt>cap){candidate=false;return;}
+  if(owner===null||!Number.isFinite(t))return;
+  if(previousFrame!==null&&t-previousFrame>stall){
+   previousFrame=t;stallAt=t;clear();return;
+  }
+  previousFrame=t;
+  if(stallAt!==null||target===null||done||targetFrame===null||t<=targetFrame)return;
+  const dt=t-targetFrame;targetFrame=t;credit+=Math.min(dt,cap);
+  if(dt>regular){candidate=false;return;}
   if(credit<dwell)return;
   if(!candidate){candidate=true;return;}
   done=true;commit(target);
  }
- return {down,change,end,frame,snapshot:()=>({owner,target,credit,dwell})};
+ return {down,change,end,frame,snapshot:()=>({owner,target,credit,dwell,stallAt})};
 }
 const stage=document.getElementById('stage'),list=document.getElementById('cards'),cursor=document.getElementById('cursor');
 const links=new Map();
@@ -92,19 +123,21 @@ GAMES.forEach(([slug,name,desc,preview],i)=>{
 const flow=createTouchDwell(slug=>{const link=links.get(slug);if(link)location.assign(link.href);});
 let point=null,lastTouch=-Infinity,previous=null;
 function capture(e){
- if(e.pointerType!=='touch'||!flow.down(e.pointerId))return;
- lastTouch=performance.now();
+ if(e.pointerType!=='touch')return;
+ const now=performance.now();
+ if(!flow.down(e.pointerId,now))return;
+ lastTouch=now;
  stage.setPointerCapture(e.pointerId);
  point={x:e.clientX,y:e.clientY};track(e.pointerId,lastTouch);
 }
-function track(id,t){
+function track(id,t,moveTime=null){
  const node=document.elementFromPoint(point.x,point.y);
  const link=node?.closest('a[data-slug]');
- flow.change(id,link&&list.contains(link)?link.dataset.slug:null,t);
+ flow.change(id,link&&list.contains(link)?link.dataset.slug:null,t,moveTime);
 }
 function move(e){
  if(e.pointerId!==flow.snapshot().owner||e.pointerType!=='touch')return;
- point={x:e.clientX,y:e.clientY};track(e.pointerId,performance.now());
+ point={x:e.clientX,y:e.clientY};track(e.pointerId,performance.now(),e.timeStamp);
 }
 function terminal(e){if(flow.end(e.pointerId)){point=null;lastTouch=performance.now();}}
 function stop(){const {owner}=flow.snapshot();if(owner!==null)flow.end(owner);point=null;}
@@ -121,10 +154,10 @@ list.addEventListener('click',e=>{
    (e.detail!==0&&!e.pointerType&&performance.now()-lastTouch<700);
  if(touch)e.preventDefault();
 });
-function animate(t){
- const {owner}=flow.snapshot();
- if(point&&owner!==null)track(owner,t);
- flow.frame(t);
+function animate(){
+ const now=performance.now(), {owner}=flow.snapshot();
+ if(point&&owner!==null)track(owner,now);
+ flow.frame(now);
  const {target,credit,dwell}=flow.snapshot();
  if(previous!==target&&previous!==null){const old=links.get(previous);old?.removeAttribute('data-active');old?.style.removeProperty('--hold');}
  if(target!==null){const a=links.get(target);a?.setAttribute('data-active','');a?.style.setProperty('--hold',Math.min(100,credit/dwell*100)+'%');}
