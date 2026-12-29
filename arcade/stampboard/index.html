@@ -70,7 +70,7 @@ const symbols={empty:'·',plan:'◇',done:'✓',flag:'!'};
 const cells=Array(15).fill('empty'), buttons=[];
 let mode='plan', previous=null, armedUntil=0, armedBy=null;
 let owner=null,candidate=null,latched=null,x=0,y=0,ax=0,ay=0,credit=0,ready=false,lastFrame=0,recovery=null;
-const DWELL=480,LONG=1100,ARM=5500,DRIFT=11,MAX_FRAME_GAP=90,MAX_CREDIT=32;
+const DWELL=480,LONG=1100,ARM=5500,DRIFT=11,MAX_FRAME_GAP=90,MAX_CREDIT=32,REGULAR_FRAME=40;
 for(let i=0;i<cells.length;i++){const b=document.createElement('button');b.type='button';b.id='cell'+i;b.className='cell';b.dataset.index=i;board.append(b);buttons.push(b);}
 function say(s){$('status').textContent=s;}
 function render(){
@@ -122,7 +122,7 @@ function drive(){
      resetCandidate();candidate=b;ax=x;ay=y;b.setAttribute('data-holding','');
     }else{
      const duration=b.id==='confirm'?LONG:DWELL;
-     if(ready&&dt<=MAX_CREDIT){
+     if(ready&&dt<=REGULAR_FRAME){
       latched=b;resetCandidate();apply(b,now,owner);
      }else{
       credit=Math.min(duration,credit+Math.min(dt,MAX_CREDIT));
