@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111927"><title>Paddle Workshop</title>
+<style>
+:root{color-scheme:dark;--ink:#edf6ff;--dim:#b5c5db;--lime:#e9ff99;--mint:#7aeacb;--border:#3d5269}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 20% 0,#29405a 0%,#111927 52%,#0a101c 100%);font:16px system-ui,sans-serif;color:var(--ink)}
+main{width:min(100%,560px);margin:auto;padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));}
+header{display:flex;align-items:end;justify-content:space-between;gap:8px;padding:3px 2px 9px}
+.kicker{display:block;font-size:.66rem;font-weight:790;letter-spacing:.19em;color:var(--mint)}
+h1{font-size:clamp(22px,6vw,38px);line-height:1;margin:3px 0 0;letter-spacing:-.05em}#hud{font-size:clamp(10px,3vw,14px);text-align:right;font-weight:720;white-space:nowrap;font-variant-numeric:tabular-nums}
+.board{border:2px solid var(--border);border-radius:23px;background:#101a29;box-shadow:0 16px 40px #0308119c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+svg{display:block;width:100%;height:min(66dvh,570px);min-height:285px;outline:none;touch-action:none}svg text{font-family:system-ui,sans-serif;pointer-events:none}
+#brickLayer{pointer-events:none}#controlBadge{min-height:1.3em;color:var(--mint);font-size:.8rem;font-weight:700;display:block;margin:7px 2px 0}.how{margin:4px 2px 0;color:var(--dim);font-size:clamp(11px,3.2vw,15px);line-height:1.35}.how b{color:var(--ink)} 
+@media (orientation:landscape) and (max-height:520px){
+  main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:3px;padding-top:max(5px,env(safe-area-inset-top));padding-bottom:max(5px,env(safe-area-inset-bottom))}
+  header{padding:0 2px 3px}h1{font-size:clamp(18px,4.4vh,24px)}.kicker{font-size:.55rem}
+  .board{min-height:0;border-radius:16px}svg{height:100%;min-height:0}
+  #controlBadge,.how{margin:0 2px;font-size:11px;line-height:1.2}
+}
+</style></head><body>
+<main>
+<header><div><span class="kicker">POSEPOINTER · TOUCH ARCADE</span><h1>Paddle Workshop</h1></div><div id="hud"></div></header>
+<div class="board"><svg id="stage" viewBox="0 0 400 490" aria-label="Paddle Workshop touch playfield. Keep one finger down and hold still on glowing targets.">
+<defs><pattern id="dotfield" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#354461"/></pattern><linearGradient id="plate" x2="1" y2="1"><stop stop-color="#1b2e43"/><stop offset="1" stop-color="#111b2a"/></linearGradient></defs>
+<rect width="400" height="490" fill="url(#plate)"/><rect width="400" height="490" fill="url(#dotfield)"/>
+<rect x="11" y="11" width="378" height="468" rx="24" fill="none" stroke="#5b7191" stroke-width="1.2"/>
+<path d="M12 385H388" stroke="#3d536a" stroke-dasharray="4 7"/><text x="200" y="471" fill="#7892ab" font-size="12" text-anchor="middle" letter-spacing="2">PADDLE FOLLOWS FINGER LEFT / RIGHT</text>
+<g id="brickLayer"></g><rect id="paddle" x="153" y="418" width="94" height="15" rx="7.5" fill="#e9ff99"/><circle id="ball" cx="200" cy="402" r="8" fill="#fff"/>
+<g id="overlay" pointer-events="none">
+<rect x="28" y="151" width="344" height="193" rx="22" fill="#0e1929" stroke="#51708b" stroke-width="2"/>
+<text id="panelHead" x="200" y="188" text-anchor="middle" fill="#edf6ff" font-size="23" font-weight="760"></text>
+<text id="panelBody" x="200" y="213" text-anchor="middle" fill="#b8caff" font-size="13"></text>
+<rect id="targetRect" x="82" y="235" width="236" height="72" rx="20" fill="#334d43" stroke="#e9ff99" stroke-width="3"/>
+<text id="targetLabel" x="200" y="268" text-anchor="middle" fill="#f0ffba" font-size="23" font-weight="800"></text>
+<rect x="112" y="284" width="176" height="7" rx="3.5" fill="#1b302e"/><rect id="progress" x="112" y="284" width="0" height="7" rx="3.5" fill="#e9ff99"/>
+<text id="panelFoot" x="200" y="326" text-anchor="middle" fill="#b6c8dd" font-size="12"></text>
+</g>
+<g id="cursor" visibility="hidden" pointer-events="none"><circle r="13" stroke="#0e1929" stroke-width="6" fill="none"/><circle r="13" stroke="#7aeacb" stroke-width="2.7" fill="none"/><circle r="2.5" fill="#fff"/></g>
+</svg></div>
+<span id="controlBadge" role="status" aria-live="polite"></span>
+<p class="how"><b>Keep one finger down:</b> hold still to fill the start meter, then slide left or right. There’s nothing to pick up or release. Lifting pauses play.</p>
+</main>
+<script>
+'use strict';
+(()=>{
+const W=400,H=490,PADDLE=94,PY=418,BALL=8,DWELL=680,ARM=70,HOLD_RADIUS=23;
+const TARGET=[82,235,318,307], match=(p,b)=>p.x>=b[0]&&p.x<=b[2]&&p.y>=b[1]&&p.y<=b[3];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), $=id=>document.getElementById(id);
+const el=Object.fromEntries(['stage','hud','overlay','panelHead','panelBody','panelFoot','targetLabel','targetRect','progress','brickLayer','ball','paddle','cursor','controlBadge'].map(id=>[id,$(id)]));
+const palette=['#ec9f9f','#f9d17e','#7aeacb','#8dbef6','#bbabfb','#efabce'];
+let owner=null,last=null,contact=null,stallRearm=false,phase='intro',pausedFrom=null,round=1,lives=3,score=0,roundHits=0,bricks=[],px=W/2;
+let ball={x:200,y:402,vx:0,vy:0},gate, gateProgress=0, lastClock=null, turn=0, actions=0, lastTransition='intro', lastUi='';
+
+function resetGate(allowOnFirstEntry) {
+   gate={eligible:allowOnFirstEntry,neutralSince:null,started:null,anchor:null,notBefore:null};
+   gateProgress=0;
+}
+function makeBricks(){
+   const count=round===1?6:10,cols=round===1?3:5;
+   const width=(348-(cols-1)*9)/cols;
+   bricks=Array.from({length:count},(_,i)=>({x:26+i%cols*(width+9),y:55+Math.floor(i/cols)*33,w:width,h:22,alive:true,c:palette[i%palette.length]}));
+   el.brickLayer.replaceChildren(...bricks.map(b=>{const x=document.createElementNS('http://www.w3.org/2000/svg','rect');x.setAttribute('x',b.x);x.setAttribute('y',b.y);x.setAttribute('width',b.w);x.setAttribute('height',b.h);x.setAttribute('rx',9);x.setAttribute('fill',b.c);return x;}));
+   roundHits=0;
+}
+function setPhase(next){phase=next;lastTransition=next;resetGate(false);}
+function park(){ball={x:px,y:PY-16,vx:0,vy:0};}
+function newGame(){round=1;lives=3;score=0;turn++;makeBricks();park();}
+function serve(){
+   ball={x:px,y:PY-17,vx:px>W/2?-110:111,vy:-237-(round-1)*34};
+   setPhase('play');
+}
+function enterResume(){
+   if(phase!=='resume')return;
+   const resume=pausedFrom; pausedFrom=null;
+   if(resume==='play'){setPhase('play');return;}
+   if(resume==='intro'){newGame();serve();return;}
+   if(resume==='serve'){serve();return;}
+   if(resume==='round'){round++;makeBricks();park();serve();return;}
+   if(resume==='done'){newGame();serve();return;}
+   setPhase('intro');
+}
+function act(){
+   actions++;
+   if(phase==='intro'||phase==='done'){newGame();serve();}
+   else if(phase==='serve')serve();
+   else if(phase==='round'){round++;makeBricks();park();serve();}
+   else if(phase==='resume')enterResume();
+}
+function acquire(id,p,t){
+   if(owner!==null||!Number.isFinite(t)||!p||![p.x,p.y].every(Number.isFinite))return false;
+   owner=id;stallRearm=false;contact={x:clamp(p.x,0,W),y:clamp(p.y,0,H)};last=t;lastClock=t;
+   gate.notBefore=t;
+   if(phase==='resume')resetGate(false);
+   return true;
+}
+function move(id,p,t){
+   if(owner!==id||!p||![p.x,p.y,t].every(Number.isFinite)||t<last)return false;
+   contact={x:clamp(p.x,0,W),y:clamp(p.y,0,H)};last=t;
+   if(stallRearm&&!match(contact,TARGET))stallRearm=false;
+   return true;
+}
+function clearContact(id){
+   if(owner===null||(id!==null&&id!==owner))return false;
+   owner=null;contact=null;last=null;lastClock=null;stallRearm=false;resetGate(false);
+   if(phase!=='resume'){pausedFrom=phase;phase='resume';lastTransition='contact-lost';}
+   return true;
+}
+function suspendForFrameGap(t){
+   if(phase!=='resume'){pausedFrom=phase;phase='resume';}
+   lastTransition='clock-paused';lastClock=t;contact=null;stallRearm=true;resetGate(false);
+}
+function updateDwell(t){
+   if(phase==='play'||!contact||stallRearm)return;
+   const within=match(contact,TARGET);
+   if(!within){
+      gateProgress=0;gate.started=null;gate.anchor=null;
+      gate.neutralSince??=t;
+      if(t-gate.neutralSince>=ARM)gate.eligible=true;
+      return;
+   }
+   gate.neutralSince=null;
+   if(!gate.eligible)return;
+   if(!gate.anchor||Math.hypot(contact.x-gate.anchor.x,contact.y-gate.anchor.y)>HOLD_RADIUS){
+      gate.started=t;gate.anchor={...contact};gateProgress=0;
+   }
+   gateProgress=clamp((t-gate.started)/DWELL,0,1);
+   if(gateProgress===1){act();}
+}
+function overlapsRect(b,r){return Math.hypot(b.x-clamp(b.x,r.x,r.x+r.w),b.y-clamp(b.y,r.y,r.y+r.h))<BALL;}
+function physics(dt){
+   const prevX=ball.x,prevY=ball.y;
+   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+   if(ball.x<12+BALL){ball.x=12+BALL;ball.vx=Math.abs(ball.vx);}
+   if(ball.x>W-12-BALL){ball.x=W-12-BALL;ball.vx=-Math.abs(ball.vx);}
+   if(ball.y<13+BALL){ball.y=13+BALL;ball.vy=Math.abs(ball.vy);}
+   const left=px-PADDLE/2;
+   if(ball.vy>0&&prevY+BALL<=PY&&ball.y+BALL>=PY&&ball.x+BALL>=left&&ball.x-BALL<=left+PADDLE){
+      let angle=clamp((ball.x-px)/(PADDLE/2),-.92,.92)*1.1;
+      const speed=clamp(Math.hypot(ball.vx,ball.vy)*1.015,255+round*15,370+round*15);
+      if(Math.abs(angle)<.1)angle=ball.vx<0?-.11:.11;
+      ball.vx=speed*Math.sin(angle);ball.vy=-speed*Math.cos(angle);ball.y=PY-BALL-.2;
+   }
+   for(const b of bricks){
+      if(b.alive&&overlapsRect(ball,b)){
+         if(prevY+BALL<=b.y||prevY-BALL>=b.y+b.h)ball.vy*=-1;
+         else if(prevX+BALL<=b.x||prevX-BALL>=b.x+b.w)ball.vx*=-1;
+         else ball.vy*=-1;
+         b.alive=false;roundHits++;score+=10;
+         if(roundHits===bricks.length){setPhase(round===2?'done':'round');park();}
+         break;
+      }
+   }
+   if(ball.y>H+BALL){lives--;setPhase(lives>0?'serve':'done');park();}
+}
+function tick(t){
+   if(!Number.isFinite(t)||owner===null){lastClock=null;return;}
+   const dt=lastClock===null?0:clamp((t-lastClock)/1000,0,.035);
+   if(lastClock!==null&&t-lastClock>180){suspendForFrameGap(t);return;}
+   lastClock=t;
+   if(phase==='play'){
+       if(contact)px=clamp(contact.x,12+PADDLE/2,W-12-PADDLE/2);
+       let remaining=dt;
+       while(remaining>0&&phase==='play'){const h=Math.min(1/180,remaining);physics(h);remaining-=h;}
+   }else updateDwell(t);
+}
+const panels={
+ intro:['Warm up','Hold here until the meter fills.','Start workshop','Then slide your finger. Keep it down.'],
+ serve:['Next ball','Sweep off the target and come back.','Serve ball','Hold still to launch. No lifting needed.'],
+ round:['Board cleared','Sweep off the target and come back.','Next board','Board two has a wider brick rack.'],
+ done:['Workshop complete','Sweep off the target and come back.','Play again','A fresh run starts with three balls.']
+};
+function render(){
+   const resume=phase==='resume';
+   const panel=resume?['Contact paused',gate.eligible?'Hold here to continue.':owner===null?'Touch outside first, then slide here.':'Move outside first, then slide back here.',pausedFrom==='play'?'Resume play':pausedFrom==='done'?'Replay':'Continue','No release can launch or commit an action.']:panels[phase];
+   let label=panel?.[0]??'';
+   if(phase==='done'&&lives===0)label='Out of balls';
+   const badge=owner===null?'No contact · touch the board to begin':phase==='play'?'Finger connected · slide left or right':gate.eligible?'Finger connected · hold on target':'Finger connected · move outside target first';
+   const version=[badge,label,panel?.slice(1).join('|'),phase,round,lives,score].join('||');
+   if(version!==lastUi){
+      lastUi=version;
+      el.hud.textContent='BOARD '+round+'/2 · '+lives+' BALLS · '+score+' PTS';
+      el.controlBadge.textContent=badge;
+      el.overlay.setAttribute('visibility',panel?'visible':'hidden');
+      if(panel){
+         el.panelHead.textContent=label;el.panelBody.textContent=panel[1];el.targetLabel.textContent=panel[2];el.panelFoot.textContent=panel[3];
+      }
+   }
+   el.progress.setAttribute('width',176*gateProgress);
+   el.targetRect.setAttribute('opacity',gate.eligible?'1':'.65');
+   el.paddle.setAttribute('x',px-PADDLE/2);
+   el.ball.setAttribute('cx',ball.x);el.ball.setAttribute('cy',ball.y);
+   if(contact){el.cursor.setAttribute('visibility','visible');el.cursor.setAttribute('transform','translate('+contact.x+' '+contact.y+')');}
+   else el.cursor.setAttribute('visibility','hidden');
+   for(const [i,b] of bricks.entries())el.brickLayer.children[i].setAttribute('visibility',b.alive?'visible':'hidden');
+}
+function coords(e){
+   const m=el.stage.getScreenCTM();
+   if(!m)return null;
+   return new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());
+}
+el.stage.addEventListener('pointerdown',e=>{
+   if(e.pointerType==='mouse'&&e.button!==0)return;
+   const p=coords(e);
+   if(!p||p.x<0||p.x>W||p.y<0||p.y>H)return;
+   if(acquire(e.pointerId,p,performance.now())){
+      if(e.cancelable)e.preventDefault();
+      try{el.stage.setPointerCapture(e.pointerId);}catch(_){clearContact(e.pointerId);}
+   }
+},{passive:false});
+el.stage.addEventListener('pointermove',e=>{
+   if(e.pointerId!==owner)return;
+   if(e.cancelable)e.preventDefault();
+   const p=coords(e);
+   if(p)move(e.pointerId,p,performance.now());
+   else clearContact(e.pointerId);
+},{passive:false});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])el.stage.addEventListener(type,e=>clearContact(e.pointerId));
+window.addEventListener('blur',()=>clearContact(null));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearContact(null);});
+resetGate(true);makeBricks();render();
+requestAnimationFrame(function frame(now){tick(now);render();requestAnimationFrame(frame);});
+})();
+</script></body></html>
