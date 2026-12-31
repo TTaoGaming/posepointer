@@ -8,7 +8,7 @@
 // The next release is fetched beside this one, and used once every page of this one is closed.
 // site/build.py puts the same worker at sw.js and at whiteboard/sw.js. The second one takes over from the older worker there, which
 // people have from a visit before 2027. Both use one cache.
-const LIST = 'e94cc117db0ee18acec773e303c04b61e5d62a1fa6ca2e71a328c0d878584c3e';
+const LIST = '01bd0573259db2a1c3e2020c76453a938ea7281875df8f2ecbaa0f930f46578b';
 const ROOT = new URL(self.location.pathname.endsWith('/whiteboard/sw.js') ? '../' : './', self.location.href);
 const at = name => new URL(name, ROOT).href;
 const KEPT = 'posepointer-site::', BEFORE = 'posepointer-static-v1::', CACHE = KEPT + LIST, LISTING = at('offline.json'), RELEASE = at('offline.txt'), LIVE = 'posepointer-live';

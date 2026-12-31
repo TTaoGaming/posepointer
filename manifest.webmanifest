@@ -2,7 +2,7 @@
  "name": "PosePointer",
  "short_name": "PosePointer",
  "id": "/",
- "start_url": "./",
+ "start_url": "./demos/",
  "scope": "./",
  "display": "standalone",
  "background_color": "#ffffff",
