@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026-12-24T1741Z ed58d11">
+<html lang="en" data-version="2027-01-02 front page">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A touchless AR mirror photo booth for your own Windows PC, webcam and screen. Testing is not finished. Become a design partner.">
-<title>PosePointer Booth: become a design partner</title>
+<meta name="description" content="A free photo booth that opens in your browser. Guests hold up a hand or tap. Booth owners: your first event is free, with personal support.">
+<title>PosePointer Booth: a free touchless photo booth</title>
 <style>
 :root{--bg:#faf8ff;--card:#fff;--ink:#17131f;--mute:#5a5367;--line:#e7e1f2;--night:#0f0b18;--hot:#ff2e63;--hot2:#ff6b4a;--acc:#5b33b5;--warn:#ffe2a8;--wink:#3d2a00}
 @font-face{font-family:Outfit;src:url(booth/outfit-800.woff2) format("woff2");font-weight:700 800;font-display:swap}
@@ -39,7 +39,7 @@ header .small{color:#b7aecb;font-size:15px}
 .stage figcaption{font-size:13px;color:#a79fbb;margin-top:14px}
 .band{background:var(--warn);color:var(--wink)}.band .wrap{padding-top:18px;padding-bottom:18px}.band h2{font-size:20px;margin:0 0 4px}.band p{margin:0;font-size:16px}
 main>section.wrap{padding-top:56px}
-.cards{list-style:none;margin:0 0 28px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;counter-reset:c}
+.cards{list-style:none;margin:0 0 28px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:c}
 .cards li{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;counter-increment:c}
 .cards li:before{content:counter(c);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--night);color:#fff;font-weight:700;margin-bottom:12px}
 figure{margin:0}
@@ -60,89 +60,82 @@ h1.pitch{font-size:clamp(34px,4.2vw,52px);margin-bottom:16px}
 </head>
 <body>
 <header>
-<nav class="wrap nav"><b>PosePointer Booth</b><a href="#build">The booth</a><a href="#plan">Prices</a><a href="#need">What you need</a><a class="pill" href="#partner">Design partners</a></nav>
+<nav class="wrap nav"><b>PosePointer Booth</b><a href="#build">The booth</a><a href="#plan">Prices</a><a href="#partner">First event free</a><a class="pill" href="booth-test/">Try it free</a></nav>
 <div class="wrap hero">
 <div>
-<h1 class="pitch">Turn the booth you already own into a glam booth with live AR props</h1>
-<p class="lead"><b>Needs today: a Windows PC with a graphics card, a camera and a display. It does not run on iPad.</b></p>
-<p class="lead offer">Introductory offer: your first event is free, with personal support from the maker.</p>
-<div class="btns"><a class="buy" href="mailto:hello@posepointer.com?subject=First%20event%20free&amp;body=My%20US%20state%3A%0AMy%20PC%2C%20graphics%20card%20and%20Windows%20version%3A%0AMy%20camera%20and%20screen%3A%0ADo%20you%20run%20a%20booth%20business%3F%0AMy%20next%20event%3A%0A">Contact me for your first event free</a></div>
-<p class="small">Writing costs nothing. There is no checkout or download on this page.</p>
-<div class="facts"><div><strong>Windows 10 or 11</strong>PC you already own</div><div><strong>Free with a mark</strong>the plan, not out yet</div><div><strong>In testing</strong>not finished</div></div>
+<h1 class="pitch">A photo booth your guests work without touching</h1>
+<p class="lead">Hold up a hand to start. Hold it over a button to press. Or just tap.</p>
+<div class="btns"><a class="buy" href="booth-test/">Try the free booth</a><a class="ghost" href="#partner">Your first event free</a></div>
+<p class="small">It opens in your browser and asks for your camera. No sign-up, nothing to download. Our mark is on the photos.</p>
+<div class="facts"><div><strong>Free</strong>with our mark</div><div><strong>In your browser</strong>nothing to install</div><div><strong>Early version</strong>not run at an event yet</div></div>
 </div>
 <figure class="stage">
 <div class="scene">
-<div class="tv"><img src="booth/pictures/booth-hand-cursor.jpg" width="1280" height="720" alt="The booth mirror: a person wearing a gold crown raises both hands, with a round cursor on each, above the buttons Glam, Crown, Take photo, Viking, Top hat and More"></div>
-<div class="lap"><div class="lid"><img src="booth/pictures/booth-crown.jpg" width="1280" height="720" alt="The booth mirror on a laptop: a person wearing a gold crown, above the look buttons"></div><div class="base"></div></div>
+<div class="tv"><img src="booth/pictures/online-hand-cursor.jpg" width="1280" height="720" alt="The booth's Choose screen: a smiling person raises a hand with a round cursor on it, above the buttons Start over, Photo, Strip and Take photo"></div>
+<div class="lap"><div class="lid"><img src="booth/pictures/online-keep-strip.jpg" width="1280" height="720" alt="The booth's Keep or retake screen on a laptop: a strip of four photos between the buttons Retake and Keep"></div><div class="base"></div></div>
 </div>
-<figcaption>The screen and laptop frames are drawn. What is on them is the booth itself, with stock video standing in for the camera.</figcaption>
+<figcaption>The screen and laptop frames are drawn. What is on them is the free booth itself, with stock video standing in for the camera.</figcaption>
 </figure>
 </div>
 </header>
 <div class="band"><div class="wrap">
-<h2>In final testing</h2>
-<p>The booth is not finished. It has not yet passed its full tests with 20 guests in a row. It has not printed on a real printer, taken a real payment or run at a real event.</p>
+<h2>Early version</h2>
+<p>So far it has been tested with filmed guests. It has not run at a real event or been tested with a photo printer, and it has not been checked on an iPhone or iPad.</p>
 </div></div>
 <main>
 <section class="wrap" id="build">
-<h2>In the test build</h2>
-<p>A touchless AR mirror photo booth for your own Windows PC, webcam and screen. It is built so guests pick a live AR look by holding a hand over a button, take photos, then keep, retake or change the look. Testing is not finished.</p>
+<h2>What it does today</h2>
 <ul class="cards">
-<li>AR mirror hats (party cone, top hat, crown, viking).</li><li>Countdown, then keep the photo or go again.</li><li>Payment by your own link, confirmed with a staff PIN before one print (commercial licence; pretend money and printer only so far).</li><li>A code to fetch the photo on a phone over your Wi-Fi (not yet scanned by a real phone).</li>
-<li>A black-and-white glamour look over the whole live picture.</li></ul>
+<li>Guests start it by holding up a hand, or by tapping.</li><li>One photo, or a strip of four, after a countdown.</li><li>Keep it, or take it again.</li><li>Save it, or print it from your own device.</li></ul>
+<p><strong>Coming next, not in the booth yet:</strong> your own text, logo and colors, free for everyone. Live makeup, hats and backdrops.</p>
 </section>
 <section class="wrap two" id="plan">
 <div class="price">
-<h2>Planned prices</h2>
-<p><strong>Free:</strong> a mark on the photos, and no guest payments.</p>
-<p><strong>Commercial licence:</strong> no mark, and guest payments. Running without staff is coming later.</p>
-<p><strong>Introductory offer:</strong> first event free, with personal support, in return for your feedback.</p>
+<h2>Prices</h2>
+<p><strong>Free now:</strong> the booth in your browser, with our mark on the photos.</p>
+<p><strong>Planned, not on sale yet:</strong> the booth without our mark, with my support.</p>
 <table>
-<thead><tr><th scope="col">Without the mark</th><th scope="col">Introductory</th><th scope="col">Standard</th></tr></thead>
+<thead><tr><th scope="col">Without our mark</th><th scope="col">Introductory</th><th scope="col">Standard</th></tr></thead>
 <tbody>
 <tr><th scope="row">One booth, a year</th><td>$249</td><td>$499</td></tr>
-<tr><th scope="row">One booth, a month (ask me)</th><td>$49</td><td>$69</td></tr>
+<tr><th scope="row">One booth, a month</th><td>$49</td><td>$69</td></tr>
 <tr><th scope="row">Each extra booth, a year</th><td>$125</td><td>$249</td></tr>
-<tr><th scope="row">Your own branding, a month (coming later)</th><td>$39</td><td>$79</td></tr>
-<tr><th scope="row">Custom AR prop, from</th><td>$500</td><td>$1,200</td></tr>
 </tbody>
 </table>
 <p>Introductory prices end after 20 paying owners or on March 31, 2027, whichever comes first. An introductory price holds for 12 months, then becomes the standard price.</p>
 <ul>
-<li>Custom photo design $45. Animated start screen $49.</li>
-<li>Your own logo on the photos is included.</li>
+<li>Your own text, logo and colors will be free, also on the free booth.</li>
 <li>No cut of what guests pay you. No per-event plan.</li>
 </ul>
-<p><strong>90-day satisfaction guarantee</strong> at introductory prices. Run it at your real events. If you're not happy within 90 days of your first payment, tell me and get everything you paid for the booth plan back. Standard prices: the same, within 30 days. No proof of earnings is asked. Finished custom design work is not covered.</p>
-<p class="small">This is the plan and can change before launch. Nothing can be bought or downloaded yet.</p>
+<p><strong>90-day satisfaction guarantee</strong> at introductory prices. Run it at your real events. If you're not happy within 90 days of your first payment, tell me and get everything you paid for the booth plan back. Standard prices: the same, within 30 days. No proof of earnings is asked.</p>
+<p class="small">The paid plan can change before launch. Nothing can be bought yet.</p>
 </div>
-<div id="need">
-<h2>What you need</h2>
-<p>A Windows 10 or 11 PC (64-bit) with a graphics card, Edge or Chrome, a webcam, and a TV or monitor. Without a graphics card the booth follows hands much less well. Microsoft's Visual C++ runtime is needed; the booth links to the download if it is missing. For phone codes, use Wi-Fi that guests can join and allow the booth in the Windows firewall question.</p>
-<h2 id="partner" style="margin-top:32px">Design partners</h2>
-<p>A design partner tries the booth early, on their own equipment, and says what needs fixing. I help each one directly. For now: booth owners and event hosts in the United States, except Illinois and Texas.</p>
-<a class="buy" href="mailto:hello@posepointer.com?subject=First%20event%20free&amp;body=My%20US%20state%3A%0AMy%20PC%2C%20graphics%20card%20and%20Windows%20version%3A%0AMy%20camera%20and%20screen%3A%0ADo%20you%20run%20a%20booth%20business%3F%0AMy%20next%20event%3A%0A">Contact me for your first event free</a>
-<p class="small">Writing costs nothing. There is no checkout or download on this page.</p>
+<div id="partner">
+<h2>Own a photo booth? Your first event is free</h2>
+<p>I help you set it up and support you personally. In return, you tell me honestly what needs fixing.</p>
+<p>For now this is for booth owners and event hosts in the United States, except Illinois and Texas.</p>
+<a class="buy" href="mailto:hello@posepointer.com?subject=First%20event%20free&amp;body=My%20US%20state%3A%0AThe%20computer%20or%20tablet%20I%20would%20use%3A%0AMy%20camera%2C%20screen%20and%20printer%3A%0ADo%20you%20run%20a%20booth%20business%3F%0AMy%20next%20event%3A%0A">Write to me about your first event</a>
+<p class="small" style="margin-top:10px">Writing costs nothing.</p>
+<h2 id="need" style="margin-top:32px">What you need</h2>
+<p>A device with a camera and the Chrome browser. It has not been checked in other browsers. For guests at a distance, use a big screen with the camera next to it.</p>
 </div>
 </section>
 <section class="wrap">
 <h2>Know before you ask</h2>
 <ul class="know">
-<li>It finds faces and hands in the camera picture so it can work. It does not identify anyone.</li>
-<li>Photos, including the unedited originals, stay on your PC until you delete them.</li>
+<li>It finds people and their hands in the camera picture so it can work. It does not identify anyone.</li>
+<li>Photos stay on your device. They are not sent to me.</li>
+<li>Save or print a photo before you press Done.</li>
 <li>It photographs whoever is in front when the countdown ends, even if someone else pressed the button.</li>
-<li>The last photo can be seen and scanned until the screen clears.</li>
-<li>Anyone on the same Wi-Fi who has a photo's long address can open it for 60 minutes.</li>
 <li>Keep posters and screens playing video out of the camera's view.</li>
 <li>Start with one or two guests in view. Large groups are not shown to work.</li>
-<li>Windows may warn about the download, or block it if Smart App Control is on.</li>
 </ul>
 </section>
 </main>
 <footer><div class="wrap">
-<h2>Help shape the booth before it is finished</h2>
-<a class="buy" href="mailto:hello@posepointer.com?subject=First%20event%20free&amp;body=My%20US%20state%3A%0AMy%20PC%2C%20graphics%20card%20and%20Windows%20version%3A%0AMy%20camera%20and%20screen%3A%0ADo%20you%20run%20a%20booth%20business%3F%0AMy%20next%20event%3A%0A">Contact me for your first event free</a>
-<p class="small">Or write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>. What you send is used only to answer you. It is not sold or shared.</p>
+<h2>Try it, then tell me what to fix</h2>
+<a class="buy" href="booth-test/">Try the free booth</a>
+<p class="small">Write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>. What you send is used only to answer you. It is not sold or shared.</p>
 <p class="small"><a href="demos/">Tech demos (work in progress)</a></p>
 </div></footer>
 </body>
