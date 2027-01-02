@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "about": "What a guest can pick, in this order. A look's makeup is in ../../glam, and a prop's shape in the part that draws it, each under the same id. shelved: it works, and is not offered to guests (Tao, 2027-01-02: 3D stays inside, guests get 2D). An event pack (forms/pack.form.json) picks from these and may bring backdrops of its own.",
+  "looks": [
+    {"id": "classic", "name": "Classic", "tone": "classic"},
+    {"id": "color", "name": "Color", "tone": "color"},
+    {"id": "gold", "name": "Gold", "tone": "gold"}
+  ],
+  "props": [
+    {"id": "crown", "name": "Crown", "tile": "./mirror/library/pictures/tile-crown.webp", "shelved": true},
+    {"id": "tophat", "name": "Top hat", "tile": "./mirror/library/pictures/tile-tophat.webp", "shelved": true},
+    {"id": "viking", "name": "Viking", "tile": "./mirror/library/pictures/tile-viking.webp", "shelved": true},
+    {"id": "party", "name": "Party", "tile": "./mirror/library/pictures/tile-party.webp", "shelved": true}
+  ],
+  "backdrops": [
+    {"id": "white", "name": "White", "tile": "./mirror/library/pictures/backdrop-white.webp", "colours": ["#f7f7f5"]},
+    {"id": "gold", "name": "Gold", "tile": "./mirror/library/pictures/backdrop-gold.webp", "picture": "./guest/props/scenes/gold.jpg"},
+    {"id": "greenery", "name": "Greenery", "tile": "./mirror/library/pictures/backdrop-greenery.webp", "picture": "./guest/props/scenes/greenery.jpg"},
+    {"id": "sunset", "name": "Sunset", "tile": "./mirror/library/pictures/backdrop-sunset.webp", "colours": ["#2b1055", "#d53369", "#ffb347"]}
+  ]
+}

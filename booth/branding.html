@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- The owner's branding page: text, a picture, a font, colors. Beside them the booth's own first screen and its own print (page.js). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="content-security-policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="booth-mark" content="PosePointer Photo Booth">
+<title>Booth branding</title>
+<link rel="icon" href="./picker/icons/camera.svg">
+<link rel="stylesheet" href="branding.css">
+</head>
+<body>
+<header>
+  <h1>Branding</h1>
+  <button type="button" id="fresh">Start fresh</button>
+  <a id="open" href="index.html">Open the booth</a>
+</header>
+<main>
+  <form id="controls" autocomplete="off">
+    <fieldset data-control="text"><legend>Text</legend>
+      <input id="line1" type="text" maxlength="40" placeholder="Ana &amp; José" aria-label="First line">
+      <input id="line2" type="text" maxlength="40" placeholder="Second line, if you like" aria-label="Second line">
+    </fieldset>
+    <fieldset data-control="picture"><legend>Logo or picture</legend>
+      <div class="row">
+        <label class="pick"><img id="thumb" alt="Your picture" hidden><span id="pick-says">Choose a picture</span><input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*"></label>
+        <button type="button" id="no-image" hidden>Remove</button>
+      </div>
+      <p role="alert" id="trouble"></p>
+    </fieldset>
+    <fieldset data-control="font"><legend>Font</legend><div id="fonts"></div></fieldset>
+    <fieldset data-control="colors"><legend>Colors</legend>
+      <div id="pairs"></div>
+      <div class="row own">
+        <label><input id="button-color" type="color" value="#ff2f6e">Buttons</label>
+        <label><input id="paper-color" type="color" value="#ffffff">Print</label>
+      </div>
+    </fieldset>
+    <p id="note" role="status"></p>
+  </form>
+  <div id="seen">
+    <figure id="first"><div class="stage"><iframe id="start" title="Your booth's first screen" src="index.html?preview"></iframe></div>
+      <figcaption>Your booth. Try the buttons.</figcaption></figure>
+    <figure id="second"><div><img id="print" alt="Your print"><img id="strip" alt="Your photo strip"></div>
+      <figcaption>Your prints</figcaption></figure>
+  </div>
+</main>
+<script type="module" src="branding.js"></script>
+</body>
+</html>
