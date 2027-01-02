@@ -73,28 +73,28 @@ button.buy{border:0;cursor:pointer}#partner .buy{margin:6px 0 12px}#next{backgro
 <p class="lead"><b>Free in your browser, with our mark on the photos.</b></p>
 <p class="lead offer">Your first event is free too, with live support from the engineer who built it and a custom theme.</p>
 <div class="btns"><a class="buy" href="booth/">Try the free booth</a><a class="ghost" href="#partner">Contact me about your event</a></div>
-<p class="small">It asks for your camera. No sign-up, nothing to download. The mark says PosePointer Photo Booth.</p>
+<p class="small">It asks for your camera. No sign-up, nothing to download. The mark says PosePointer Photo Booth. Booth version 2 Jan 2027 13:31 UTC · 52096967.</p>
 <div class="facts"><div><strong>Free</strong>with our mark</div><div><strong>In your browser</strong>nothing to install</div><div><strong>Early version</strong>not run at an event yet</div></div>
 </div>
 <figure class="stage">
 <div class="scene">
-<div class="tv"><img src="booth/pictures/online-hand-cursor.jpg" width="1280" height="720" alt="The booth: a person holds up a hand with a round cursor on it, beside the buttons Extras, Take photo and the looks Classic, Color and Gold"></div>
-<div class="lap"><div class="lid"><img src="booth/pictures/online-keep-strip.jpg" width="1280" height="720" alt="The booth on a laptop: the finished photo of a smiling person with a raised hand, between the buttons Retake and Keep"></div><div class="base"></div></div>
+<div class="tv"><img src="booth/pictures/online-hand-cursor.jpg" width="1280" height="720" alt="The booth: two smiling people wearing cartoon glasses, with the choices Makeup, Props and Backdrop at the side, the props along the bottom and the button Take photo"></div>
+<div class="lap"><div class="lid"><img src="booth/pictures/online-keep-strip.jpg" width="1280" height="720" alt="The finished strip of four photos with cartoon glasses and a glitter backdrop, beside the buttons Retake all and Keep"></div><div class="base"></div></div>
 </div>
-<figcaption>The screen and laptop frames are drawn. What is on them is the free booth itself, with stock video standing in for the camera.</figcaption>
+<figcaption>The screen and laptop frames are drawn. What is on them is the free booth itself, with a stock photo standing in for the camera.</figcaption>
 </figure>
 </div>
 </header>
 <div class="band"><div class="wrap">
 <h2>Early version</h2>
-<p>So far it has been tested with filmed guests. It has not run at a real event or been tested with a photo printer, and it has not been checked on a real phone or tablet.</p>
+<p>So far it has been tested with filmed and stock guests, in a cloud browser. The version before this one showed no hand cursor on the first real phone it was tried on. This one fixes the causes found since, but has not been tried on that phone yet. If you see no cursor, tap the buttons. It has not run at a real event or been tested with a photo printer.</p>
 </div></div>
 <main>
 <section class="wrap" id="build">
 <h2>What it does today</h2>
 <ul class="cards">
-<li>Guests start it by holding up a hand, or by tapping.</li><li>Three looks (black and white, color, gold) and four backdrops to pick from, or none.</li><li>One to four photos after a countdown. Keep them, change the look or go again.</li><li>Save it, or print it from your own device.</li><li>Owners set their own text, logo, font and colors on the <a href="booth/branding.html">branding page</a>. It is kept in that browser only, so set it on the device that runs the booth.</li></ul>
-<p><strong>Coming next, not in the booth yet:</strong> Live makeup and 2D props.</p>
+<li>Guests start it by holding up a hand, or by tapping.</li><li>Makeup (red lips, smoky, cat eye, glow), cartoon props (bubbles, glasses, mustache, hearts) and backdrops (white, glitter, petals, smoke). Pick one of each, or none.</li><li>One photo or a strip of four, after a countdown. Keep it, change the look or take it again.</li><li>Save it, or print it from your own device.</li><li>Owners set their own text, logo, font and colors on the <a href="booth/branding.html">branding page</a>. It is kept in that browser only, so set it on the device that runs the booth.</li></ul>
+<p><strong>Coming next, not in the booth yet:</strong> Photos sent to the guest's own phone by scanning a code, and pay to print.</p>
 </section>
 <section class="wrap two" id="plan">
 <div class="price">
@@ -106,7 +106,7 @@ button.buy{border:0;cursor:pointer}#partner .buy{margin:6px 0 12px}#next{backgro
 <tbody>
 <tr><th scope="row">One booth, a year</th><td>$249</td><td>$499</td></tr>
 <tr><th scope="row">One booth, a month</th><td>$49</td><td>$69</td></tr>
-<tr><th scope="row">Each extra booth, a year</th><td>$125</td><td>$249</td></tr>
+<tr><th scope="row">Each extra booth, a year</th><td>$249</td><td>$499</td></tr>
 </tbody>
 </table>
 <p>Introductory prices end after 20 paying owners or on March 31, 2027, whichever comes first. An introductory price holds for 12 months, then becomes the standard price.</p>
@@ -147,10 +147,14 @@ button.buy{border:0;cursor:pointer}#partner .buy{margin:6px 0 12px}#next{backgro
 <li>Photos stay on your device. They are not sent to me.</li>
 <li>Save or print a photo before you press Done.</li>
 <li>Print opens your browser's own print window.</li>
-<li>Backdrops can show a rough edge around hair and hands. Guests who stand far off or turn sideways get no backdrop and are asked to come closer.</li>
-<li>The first visit can load about 85 MB, so use Wi-Fi.</li>
+<li>On a slower device, makeup or a backdrop may show on the finished photo only. The booth says so.</li>
+<li>Makeup can sit slightly off on some faces.</li>
+<li>A hand held still over a button presses it, even when the guest is only pointing.</li>
+<li>Backdrops can show a rough edge around hair and hands, and can hide an arm in a crowd. Guests who stand far off or turn sideways get no backdrop and are asked to come closer.</li>
+<li>The first visit can load about 95 MB, so use Wi-Fi.</li>
 <li>It photographs whoever is in front when the countdown ends, even if someone else pressed the button.</li>
 <li>Keep posters and screens playing video out of the camera's view.</li>
+<li>Stand close enough that your hands are easy to see. A guest who stands far off with both hands up may get no cursor.</li>
 <li>Start with one or two guests in view. Large groups are not shown to work.</li>
 </ul>
 </section>
@@ -167,6 +171,7 @@ const form = document.getElementById('ask'), next = document.getElementById('nex
 const TO = 'hello@posepointer.com', SUBJECT = 'First event free';
 form.addEventListener('submit', event => {
   event.preventDefault();
+ const who = form.querySelector('input'); who.setCustomValidity(who.value.trim() ? '' : 'Please write your name.'); if (!who.reportValidity()) return;
   const body = [...new FormData(form)].map(([name, value]) => name + ': ' + (value.trim() || '-')).join('\n');
   letter.value = 'To: ' + TO + '\nSubject: ' + SUBJECT + '\n\n' + body;
   copy.textContent = 'Copy the address and letter';
@@ -174,6 +179,7 @@ form.addEventListener('submit', event => {
   next.scrollIntoView({block: 'nearest'});
   location.href = 'mailto:' + TO + '?subject=' + encodeURIComponent(SUBJECT) + '&body=' + encodeURIComponent(body.replaceAll('\n', '\r\n'));
 });
+form.querySelector('input').addEventListener('input', event => event.target.setCustomValidity(''));
 copy.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(letter.value); copy.textContent = 'Copied'; }
   catch { letter.focus(); letter.select(); copy.textContent = 'Selected: now copy it'; }
