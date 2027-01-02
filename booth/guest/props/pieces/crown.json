@@ -1,0 +1,112 @@
+{
+ "id": "crown",
+ "group": "hats",
+ "name": "King's crown",
+ "order": 7,
+ "parts": [
+  {
+   "file": "stl/crown-gold.stl",
+   "role": "gold"
+  },
+  {
+   "file": "stl/crown-trim.stl",
+   "role": "trim"
+  },
+  {
+   "file": "stl/crown-jewels.stl",
+   "role": "jewels"
+  },
+  {
+   "file": "stl/crown-pearls.stl",
+   "role": "pearls"
+  },
+  {
+   "file": "stl/crown-velvet.stl",
+   "role": "velvet"
+  }
+ ],
+ "styles": {
+  "Royal": [
+   "gold",
+   "trim",
+   "jewels",
+   "pearls",
+   "velvet"
+  ],
+  "Open": [
+   "gold",
+   "trim",
+   "jewels",
+   "pearls"
+  ],
+  "Simple": [
+   "gold",
+   "trim"
+  ]
+ },
+ "colours": {
+  "Gold": {
+   "gold": "#e0aa22",
+   "trim": "#f7d36a",
+   "jewels": "#c2143c",
+   "pearls": "#f6f1e6",
+   "velvet": "#7a1030"
+  },
+  "Silver": {
+   "gold": "#cfd4dc",
+   "trim": "#eef1f5",
+   "jewels": "#1d5fd0",
+   "pearls": "#ffffff",
+   "velvet": "#1b2a6b"
+  },
+  "Rose": {
+   "gold": "#d9917f",
+   "trim": "#f3c2b4",
+   "jewels": "#0f9d76",
+   "pearls": "#fff3f0",
+   "velvet": "#4b1d5e"
+  }
+ },
+ "finish": {
+  "gold": {
+   "metal": 0.85,
+   "rough": 0.3
+  },
+  "trim": {
+   "metal": 0.85,
+   "rough": 0.3
+  },
+  "jewels": {
+   "metal": 0.3,
+   "rough": 0.1
+  },
+  "pearls": {
+   "metal": 0.2,
+   "rough": 0.25
+  },
+  "velvet": {
+   "metal": 0,
+   "rough": 0.95
+  }
+ },
+ "anchor": {
+  "ray": [
+   152,
+   10
+  ],
+  "out": 0.0
+ },
+ "presets": {
+  "Snug": 1.0,
+  "Big": 1.3,
+  "Huge": 1.7
+ },
+ "wobble": 0.5,
+ "lean": 4,
+ "top": true,
+ "offset": [
+  0,
+  1.3,
+  0
+ ]
+}

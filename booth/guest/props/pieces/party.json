@@ -1,0 +1,110 @@
+{
+ "id": "party",
+ "group": "hats",
+ "name": "Party cone",
+ "order": 6,
+ "parts": [
+  {
+   "file": "stl/party-cone.stl",
+   "role": "cone"
+  },
+  {
+   "file": "stl/party-stripes.stl",
+   "role": "stripes"
+  },
+  {
+   "file": "stl/party-dots.stl",
+   "role": "dots"
+  },
+  {
+   "file": "stl/party-pompom.stl",
+   "role": "pompom"
+  },
+  {
+   "file": "stl/party-trim.stl",
+   "role": "trim"
+  }
+ ],
+ "styles": {
+  "Stripes": [
+   "cone",
+   "stripes",
+   "pompom",
+   "trim"
+  ],
+  "Dots": [
+   "cone",
+   "dots",
+   "pompom",
+   "trim"
+  ],
+  "Plain": [
+   "cone",
+   "pompom"
+  ]
+ },
+ "colours": {
+  "Candy": {
+   "cone": "#ff3d8b",
+   "stripes": "#ffd43b",
+   "dots": "#ffffff",
+   "pompom": "#22c3e6",
+   "trim": "#ffd43b"
+  },
+  "Ocean": {
+   "cone": "#1769e0",
+   "stripes": "#ffffff",
+   "dots": "#7ff0d4",
+   "pompom": "#ff8a1f",
+   "trim": "#7ff0d4"
+  },
+  "Gold": {
+   "cone": "#e0aa22",
+   "stripes": "#141414",
+   "dots": "#141414",
+   "pompom": "#ffffff",
+   "trim": "#141414"
+  }
+ },
+ "finish": {
+  "cone": {
+   "metal": 0.35,
+   "rough": 0.35
+  },
+  "stripes": {
+   "metal": 0.35,
+   "rough": 0.35
+  },
+  "dots": {
+   "metal": 0.2,
+   "rough": 0.4
+  },
+  "pompom": {
+   "metal": 0,
+   "rough": 0.95
+  },
+  "trim": {
+   "metal": 0,
+   "rough": 0.95
+  }
+ },
+ "anchor": {
+  "ray": [
+   152,
+   10
+  ],
+  "out": -0.06
+ },
+ "presets": {
+  "Snug": 1.0,
+  "Big": 1.3,
+  "Huge": 1.7
+ },
+ "wobble": 0.9,
+ "top": true,
+ "offset": [
+  0,
+  1.3,
+  0
+ ]
+}

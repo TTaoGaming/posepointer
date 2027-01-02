@@ -1,0 +1,112 @@
+{
+ "id": "tophat",
+ "group": "hats",
+ "name": "Top hat",
+ "order": 4,
+ "parts": [
+  {
+   "file": "stl/tophat-crown.stl",
+   "role": "crown"
+  },
+  {
+   "file": "stl/tophat-brim.stl",
+   "role": "brim"
+  },
+  {
+   "file": "stl/tophat-band.stl",
+   "role": "band"
+  },
+  {
+   "file": "stl/tophat-buckle.stl",
+   "role": "buckle"
+  },
+  {
+   "file": "stl/tophat-feather.stl",
+   "role": "feather"
+  }
+ ],
+ "styles": {
+  "Classic": [
+   "crown",
+   "brim",
+   "band"
+  ],
+  "Showman": [
+   "crown",
+   "brim",
+   "band",
+   "buckle",
+   "feather"
+  ],
+  "Buckled": [
+   "crown",
+   "brim",
+   "band",
+   "buckle"
+  ]
+ },
+ "colours": {
+  "Black": {
+   "crown": "#17171c",
+   "brim": "#17171c",
+   "band": "#c41f30",
+   "buckle": "#e0aa22",
+   "feather": "#f2f2f2"
+  },
+  "Purple": {
+   "crown": "#4a1d73",
+   "brim": "#4a1d73",
+   "band": "#f2b824",
+   "buckle": "#e8ecf2",
+   "feather": "#19c3b2"
+  },
+  "Emerald": {
+   "crown": "#0d5c3f",
+   "brim": "#0d5c3f",
+   "band": "#101010",
+   "buckle": "#e0aa22",
+   "feather": "#ff7a1a"
+  }
+ },
+ "finish": {
+  "crown": {
+   "metal": 0,
+   "rough": 0.45
+  },
+  "brim": {
+   "metal": 0,
+   "rough": 0.45
+  },
+  "band": {
+   "metal": 0.1,
+   "rough": 0.35
+  },
+  "buckle": {
+   "metal": 0.85,
+   "rough": 0.3
+  },
+  "feather": {
+   "metal": 0,
+   "rough": 0.95
+  }
+ },
+ "anchor": {
+  "ray": [
+   152,
+   10
+  ],
+  "out": -0.06
+ },
+ "presets": {
+  "Snug": 1.0,
+  "Big": 1.3,
+  "Huge": 1.7
+ },
+ "wobble": 0.8,
+ "top": true,
+ "offset": [
+  0,
+  2.8,
+  0
+ ]
+}

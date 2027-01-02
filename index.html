@@ -56,23 +56,27 @@ mark{background:var(--warn);color:var(--wink)}
 @media (max-width:440px){.cards{grid-template-columns:1fr}}
 .lead.offer{color:#fff;font-weight:700;margin-top:14px}
 h1.pitch{font-size:clamp(34px,4.2vw,52px);margin-bottom:16px}
+form label{display:block;font-weight:600;margin:0 0 14px}form small{display:block;font-weight:400;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:5px;padding:12px;border:1.5px solid #8d85a0;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-weight:400}
+button.buy{border:0;cursor:pointer}#partner .buy{margin:6px 0 12px}#next{background:var(--warn);color:var(--wink);border-radius:20px;padding:18px;margin-top:8px}#next a{color:var(--wink)}#next textarea{margin-bottom:12px}[hidden]{display:none}
+:is(a,button,input,select,textarea):focus-visible{outline:3px solid #8f6bff;outline-offset:2px}
 </style>
 </head>
 <body>
 <header>
-<nav class="wrap nav"><b>PosePointer Booth</b><a href="#build">The booth</a><a href="#plan">Prices</a><a href="#partner">First event free</a><a class="pill" href="booth-test/">Try it free</a></nav>
+<nav class="wrap nav"><b>PosePointer Booth</b><a href="#build">The booth</a><a href="#plan">Prices</a><a href="#partner">First event free</a><a class="pill" href="booth/">Try it free</a></nav>
 <div class="wrap hero">
 <div>
 <h1 class="pitch">A photo booth your guests work without touching</h1>
 <p class="lead">Hold up a hand to start. Hold it over a button to press. Or just tap.</p>
-<div class="btns"><a class="buy" href="booth-test/">Try the free booth</a><a class="ghost" href="#partner">Your first event free</a></div>
-<p class="small">It opens in your browser and asks for your camera. No sign-up, nothing to download. Our mark is on the photos.</p>
+<div class="btns"><a class="buy" href="booth/">Try the free booth</a><a class="ghost" href="#partner">Your first event free</a></div>
+<p class="small">It opens in your browser and asks for your camera. No sign-up, nothing to download. The PosePointer Photo Booth mark is on the photos.</p>
 <div class="facts"><div><strong>Free</strong>with our mark</div><div><strong>In your browser</strong>nothing to install</div><div><strong>Early version</strong>not run at an event yet</div></div>
 </div>
 <figure class="stage">
 <div class="scene">
-<div class="tv"><img src="booth/pictures/online-hand-cursor.jpg" width="1280" height="720" alt="The booth's Choose screen: a smiling person raises a hand with a round cursor on it, above the buttons Start over, Photo, Strip and Take photo"></div>
-<div class="lap"><div class="lid"><img src="booth/pictures/online-keep-strip.jpg" width="1280" height="720" alt="The booth's Keep or retake screen on a laptop: a strip of four photos between the buttons Retake and Keep"></div><div class="base"></div></div>
+<div class="tv"><img src="booth/pictures/online-hand-cursor.jpg" width="1280" height="720" alt="The booth: a person in a gold crown raises a hand with a round cursor on it, beside the buttons Extras, Take photo and the looks Classic, Color and Gold"></div>
+<div class="lap"><div class="lid"><img src="booth/pictures/online-keep-strip.jpg" width="1280" height="720" alt="The booth on a laptop: the finished photo of a person wearing a crown, between the buttons Retake and Keep"></div><div class="base"></div></div>
 </div>
 <figcaption>The screen and laptop frames are drawn. What is on them is the free booth itself, with stock video standing in for the camera.</figcaption>
 </figure>
@@ -80,14 +84,14 @@ h1.pitch{font-size:clamp(34px,4.2vw,52px);margin-bottom:16px}
 </header>
 <div class="band"><div class="wrap">
 <h2>Early version</h2>
-<p>So far it has been tested with filmed guests. It has not run at a real event or been tested with a photo printer, and it has not been checked on an iPhone or iPad.</p>
+<p>So far it has been tested with filmed guests. It has not run at a real event or been tested with a photo printer, and it has not been checked on a real phone or tablet.</p>
 </div></div>
 <main>
 <section class="wrap" id="build">
 <h2>What it does today</h2>
 <ul class="cards">
-<li>Guests start it by holding up a hand, or by tapping.</li><li>One photo, or a strip of four, after a countdown.</li><li>Keep it, or take it again.</li><li>Save it, or print it from your own device.</li></ul>
-<p><strong>Coming next, not in the booth yet:</strong> your own text, logo and colors, free for everyone. Live makeup, hats and backdrops.</p>
+<li>Guests start it by holding up a hand, or by tapping.</li><li>Three looks (black and white, color, gold), four hats and four backdrops to pick from, or none.</li><li>One to four photos after a countdown. Keep them, change the look or go again.</li><li>Save it, or print it from your own device.</li></ul>
+<p><strong>Coming next, not in the booth yet:</strong> a page where you set your own text, logo and colors yourself, free for everyone. Live makeup.</p>
 </section>
 <section class="wrap two" id="plan">
 <div class="price">
@@ -104,18 +108,31 @@ h1.pitch{font-size:clamp(34px,4.2vw,52px);margin-bottom:16px}
 </table>
 <p>Introductory prices end after 20 paying owners or on March 31, 2027, whichever comes first. An introductory price holds for 12 months, then becomes the standard price.</p>
 <ul>
-<li>Your own text, logo and colors will be free, also on the free booth.</li>
+<li>Your own text, logo and colors are free. For your first event I set them up for you.</li>
 <li>No cut of what guests pay you. No per-event plan.</li>
 </ul>
 <p><strong>90-day satisfaction guarantee</strong> at introductory prices. Run it at your real events. If you're not happy within 90 days of your first payment, tell me and get everything you paid for the booth plan back. Standard prices: the same, within 30 days. No proof of earnings is asked.</p>
 <p class="small">The paid plan can change before launch. Nothing can be bought yet.</p>
 </div>
 <div id="partner">
-<h2>Own a photo booth? Your first event is free</h2>
-<p>I help you set it up and support you personally. In return, you tell me honestly what needs fixing.</p>
+<h2>Your first event free</h2>
+<p>With free custom branding (your text, logo and colors, set up by me) and my personal support. In return, you tell me honestly what needs fixing.</p>
 <p>For now this is for booth owners and event hosts in the United States, except Illinois and Texas.</p>
-<a class="buy" href="mailto:hello@posepointer.com?subject=First%20event%20free&amp;body=My%20US%20state%3A%0AThe%20computer%20or%20tablet%20I%20would%20use%3A%0AMy%20camera%2C%20screen%20and%20printer%3A%0ADo%20you%20run%20a%20booth%20business%3F%0AMy%20next%20event%3A%0A">Write to me about your first event</a>
-<p class="small" style="margin-top:10px">Writing costs nothing.</p>
+<form id="ask" action="mailto:hello@posepointer.com?subject=First%20event%20free" method="post" enctype="text/plain">
+<label>Your name<input name="Name" autocomplete="name" maxlength="80" required></label>
+<label>Your email<input name="Email" type="email" autocomplete="email" maxlength="120" required></label>
+<label>Event date<input name="Event date" type="date"><small>Leave it empty if you don't know yet.</small></label>
+<label>State<select name="State" required><option value="">Choose</option><option>Alabama</option><option>Alaska</option><option>Arizona</option><option>Arkansas</option><option>California</option><option>Colorado</option><option>Connecticut</option><option>Delaware</option><option>District of Columbia</option><option>Florida</option><option>Georgia</option><option>Hawaii</option><option>Idaho</option><option>Indiana</option><option>Iowa</option><option>Kansas</option><option>Kentucky</option><option>Louisiana</option><option>Maine</option><option>Maryland</option><option>Massachusetts</option><option>Michigan</option><option>Minnesota</option><option>Mississippi</option><option>Missouri</option><option>Montana</option><option>Nebraska</option><option>Nevada</option><option>New Hampshire</option><option>New Jersey</option><option>New Mexico</option><option>New York</option><option>North Carolina</option><option>North Dakota</option><option>Ohio</option><option>Oklahoma</option><option>Oregon</option><option>Pennsylvania</option><option>Rhode Island</option><option>South Carolina</option><option>South Dakota</option><option>Tennessee</option><option>Utah</option><option>Vermont</option><option>Virginia</option><option>Washington</option><option>West Virginia</option><option>Wisconsin</option><option>Wyoming</option></select></label>
+<label>Your camera, screen and printer<input name="Camera, screen and printer" maxlength="200" placeholder="Camera, screen size, printer"></label>
+<label>Message<textarea name="Message" rows="4" maxlength="800"></textarea></label>
+<button class="buy" type="submit">Open my email to send it</button>
+<p class="small">This opens your own email app with the letter filled in. Nothing is sent until you press Send there. This page does not send or keep what you type.</p>
+</form>
+<div id="next" role="status" hidden>
+<p><strong>Not sent yet.</strong> Press Send in your email app. If no email app opened, copy this and send it to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>:</p>
+<textarea id="letter" rows="9" readonly aria-label="Your letter"></textarea>
+<button class="buy" type="button" id="copy">Copy the address and letter</button>
+</div>
 <h2 id="need" style="margin-top:32px">What you need</h2>
 <p>A device with a camera and the Chrome browser. It has not been checked in other browsers. For guests at a distance, use a big screen with the camera next to it.</p>
 </div>
@@ -126,6 +143,9 @@ h1.pitch{font-size:clamp(34px,4.2vw,52px);margin-bottom:16px}
 <li>It finds people and their hands in the camera picture so it can work. It does not identify anyone.</li>
 <li>Photos stay on your device. They are not sent to me.</li>
 <li>Save or print a photo before you press Done.</li>
+<li>Print opens your browser's own print window.</li>
+<li>Hats can trail a fast-moving head, and backdrops can show a rough edge around hair and hands.</li>
+<li>The first visit can load about 90 MB, so use Wi-Fi.</li>
 <li>It photographs whoever is in front when the countdown ends, even if someone else pressed the button.</li>
 <li>Keep posters and screens playing video out of the camera's view.</li>
 <li>Start with one or two guests in view. Large groups are not shown to work.</li>
@@ -134,9 +154,28 @@ h1.pitch{font-size:clamp(34px,4.2vw,52px);margin-bottom:16px}
 </main>
 <footer><div class="wrap">
 <h2>Try it, then tell me what to fix</h2>
-<a class="buy" href="booth-test/">Try the free booth</a>
+<a class="buy" href="booth/">Try the free booth</a>
 <p class="small">Write to <a href="mailto:hello@posepointer.com">hello@posepointer.com</a>. What you send is used only to answer you. It is not sold or shared.</p>
 <p class="small"><a href="demos/">Tech demos (work in progress)</a></p>
 </div></footer>
+<script>
+{
+const form = document.getElementById('ask'), next = document.getElementById('next'), letter = document.getElementById('letter'), copy = document.getElementById('copy');
+const TO = 'hello@posepointer.com', SUBJECT = 'First event free';
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const body = [...new FormData(form)].map(([name, value]) => name + ': ' + (value.trim() || '-')).join('\n');
+  letter.value = 'To: ' + TO + '\nSubject: ' + SUBJECT + '\n\n' + body;
+  copy.textContent = 'Copy the address and letter';
+  next.hidden = false;
+  next.scrollIntoView({block: 'nearest'});
+  location.href = 'mailto:' + TO + '?subject=' + encodeURIComponent(SUBJECT) + '&body=' + encodeURIComponent(body.replaceAll('\n', '\r\n'));
+});
+copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(letter.value); copy.textContent = 'Copied'; }
+  catch { letter.focus(); letter.select(); copy.textContent = 'Selected: now copy it'; }
+});
+}
+</script>
 </body>
 </html>

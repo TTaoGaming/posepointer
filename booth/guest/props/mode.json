@@ -1,0 +1,449 @@
+{
+  "id": "ar-mirror",
+  "name": "AR mirror",
+  "icon": "icon.svg",
+  "settings": {
+    "wear": "",
+    "size": 1.35,
+    "effect": ""
+  },
+  "files": {
+    "mode.json": {
+      "licence": "ours"
+    },
+    "mode.js": {
+      "licence": "ours"
+    },
+    "icon.svg": {
+      "licence": "ours"
+    },
+    "effects/sparks.js": {
+      "licence": "ours"
+    },
+    "effects/dancer.js": {
+      "licence": "ours"
+    },
+    "effects/dancer-art.mjs": {
+      "licence": "ours"
+    },
+    "art/dancer.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mrdoob/three.js r180 examples/models/gltf/RobotExpressive: RobotExpressive.glb by Tomás Laulhé, changes by Don McCurdy, drawn by effects/dancer-art.mjs"
+    },
+    "art/flowers.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: pink-peony-flower, white-daisy-flower, pink-camellia-flower, white-rose-flower, yellow-rose-flower (AI-made), arranged as a crown by render.mjs"
+    },
+    "art/party.webp": {
+      "licence": "ours"
+    },
+    "art/crown.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: jeweled-gold-crown (AI-made)"
+    },
+    "art/shades.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: aviator-sunglasses (AI-made)"
+    },
+    "art/hearts.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: red-heart-shape (AI-made), twice, as frames and lenses with plain bars"
+    },
+    "items.json": {
+      "licence": "ours"
+    },
+    "face-model.json": {
+      "licence": "Apache-2.0",
+      "from": "github.com/google-ai-edge/mediapipe: canonical_face_model.obj, its 468 points only"
+    },
+    "art/boa.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: white-bird-feather (AI-made), dyed and repeated along a curve"
+    },
+    "art/ring.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: diamond-engagement-ring (AI-made)"
+    },
+    "art/sparkle.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: christmas-tree-star-topper (AI-made)"
+    },
+    "points.js": {
+      "licence": "ours"
+    },
+    "art/cowboy.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: brown-cowboy-hat (AI-made)"
+    },
+    "art/tophat.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: black-silk-top-hat (AI-made)"
+    },
+    "art/chef.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: white-chef-hat (AI-made)"
+    },
+    "art/viking.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: viking-horned-helmet (AI-made)"
+    },
+    "art/wizard.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: purple-wizard-hat (AI-made)"
+    },
+    "art/bigcrown.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: golden-royal-crown (AI-made)"
+    },
+    "art/antlers.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: reindeer-antlers-headband (AI-made)"
+    },
+    "art/bighearts.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: red-heart-shape, frames and lenses with plain bars (AI-made)"
+    },
+    "art/cowboy-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: brown-cowboy-hat (AI-made)"
+    },
+    "art/tophat-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: black-silk-top-hat (AI-made)"
+    },
+    "art/chef-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: white-chef-hat (AI-made)"
+    },
+    "art/viking-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: viking-horned-helmet (AI-made)"
+    },
+    "art/wizard-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: purple-wizard-hat (AI-made)"
+    },
+    "art/bigcrown-back.webp": {
+      "licence": "CC0-1.0",
+      "from": "github.com/mintdotgg/free-3d-models: golden-royal-crown (AI-made)"
+    },
+    "floor.js": {
+      "licence": "ours"
+    },
+    "pieces.js": {
+      "licence": "ours"
+    },
+    "pieces/FORMAT.md": {
+      "licence": "ours"
+    },
+    "pieces/bigcrown-photo.json": {
+      "licence": "ours"
+    },
+    "pieces/bowtie.json": {
+      "licence": "ours"
+    },
+    "pieces/brush.json": {
+      "licence": "ours"
+    },
+    "pieces/cowboy.json": {
+      "licence": "ours"
+    },
+    "pieces/crown.json": {
+      "licence": "ours"
+    },
+    "pieces/glasses-heart.json": {
+      "licence": "ours"
+    },
+    "pieces/glasses-round.json": {
+      "licence": "ours"
+    },
+    "pieces/glasses-star.json": {
+      "licence": "ours"
+    },
+    "pieces/index.json": {
+      "licence": "ours"
+    },
+    "pieces/lips.json": {
+      "licence": "ours"
+    },
+    "pieces/mic.json": {
+      "licence": "ours"
+    },
+    "pieces/moustache.json": {
+      "licence": "ours"
+    },
+    "pieces/party.json": {
+      "licence": "ours"
+    },
+    "pieces/pirate.json": {
+      "licence": "ours"
+    },
+    "pieces/santa.json": {
+      "licence": "ours"
+    },
+    "pieces/sign.json": {
+      "licence": "ours"
+    },
+    "pieces/tophat.json": {
+      "licence": "ours"
+    },
+    "pieces/viking-photo.json": {
+      "licence": "ours"
+    },
+    "pieces/viking.json": {
+      "licence": "ours"
+    },
+    "pieces/wand.json": {
+      "licence": "ours"
+    },
+    "pieces/wizard.json": {
+      "licence": "ours"
+    },
+    "pieces/stl/bowtie-dots.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bowtie-knot.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bowtie-wings.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/brush-bristles.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/brush-ferrule.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/brush-handle.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/brush-paint.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cowboy-badge.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cowboy-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cowboy-brim.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cowboy-crown.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/crown-gold.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/crown-jewels.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/crown-pearls.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/crown-trim.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/crown-velvet.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/glasses-heart-frame.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/glasses-heart-lens.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/glasses-round-frame.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/glasses-round-lens.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/glasses-star-frame.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/glasses-star-lens.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/lips-lips.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/lips-mouth.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/lips-stick.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/lips-teeth.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/mic-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/mic-flag.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/mic-handle.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/mic-head.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/moustache-body.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/moustache-curls.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/party-cone.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/party-dots.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/party-pompom.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/party-stripes.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/party-trim.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/pirate-braid.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/pirate-dome.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/pirate-emblem.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/pirate-feather.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/pirate-panels.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/santa-berries.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/santa-cap.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/santa-fur.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/santa-leaves.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/santa-pompom.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/sign-bubble.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/sign-cloud.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/sign-rim.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/sign-stick.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/tophat-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/tophat-brim.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/tophat-buckle.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/tophat-crown.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/tophat-feather.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/viking-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/viking-horns.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/viking-rivets.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/viking-shell.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wand-sparkles.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wand-star.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wand-stick.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wizard-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wizard-brim.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wizard-cone.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/wizard-stars.stl": {
+      "licence": "ours"
+    },
+    "picker.js": {
+      "licence": "ours"
+    },
+    "pieces/RESEARCH.md": {
+      "licence": "ours"
+    },
+    "pieces/bunny.json": {
+      "licence": "ours"
+    },
+    "pieces/cat.json": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-ear.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-flop.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-flopin.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-inner.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-up.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/bunny-upin.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cat-band.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cat-bow.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cat-ears.stl": {
+      "licence": "ours"
+    },
+    "pieces/stl/cat-inner.stl": {
+      "licence": "ours"
+    }
+  }
+}

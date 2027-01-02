@@ -1,0 +1,9 @@
+The muscle hand is a model built from these published works, all under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes were made: parts were selected, values measured or converted, shapes simplified.
+
+BodyParts3D, (c) The Database Center for Life Science (hand bones).
+Mirakhorlo et al. 2016, International Biomechanics, https://doi.org/10.1080/23335432.2016.1191373 (muscles).
+Synek et al. 2019, PeerJ 7:e7470, https://doi.org/10.7717/peerj.7470 (finger tendon leverage).
+Joint limits (not clinical ranges): MOVMUS-UJI, Roda-Sales, Jarque-Bou, Bayarri-Porcar, Gracia-Ibáñez, Sancho-Bru and Vergara,
+https://zenodo.org/records/14227751; sEMG-MANUS, Graf and Barthet, https://zenodo.org/records/19261324; IPN Hand, Benitez-Garcia et al.,
+ICPR 2020, https://gibranbenitez.github.io/IPN_Hand/ (hand points computed from its videos).

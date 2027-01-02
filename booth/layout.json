@@ -1,5 +1,5 @@
 {
-  "about": "The one file the touch booth reads its look from: where everything stands, colours, words, logo, frame and timers. A box is [left, top, wide, high] in hundredths of the screen; words and pictures fit themselves to their box. A template has one set of boxes for a sideways screen and one for an upright one; a thing with no box is not shown. Save, Share and Code share one place (a booth has the code, the web has Save). print.look: \"white\" is a white print, \"theme\" the event theme's own card; print.title is written on a white print when the owner has named no event. background: a moving picture (.webm, .mp4) or a photo behind Start, such as \"./userdata/background.webm\"; null is warm paper. script: the last words of Start's title, written in script. samplePhoto and sampleStrip are the sample prints on Start. null elsewhere: as the event theme has it (themes/themes.json and the owner's brand.json).",
+  "about": "The one file the touch booth reads its look from: where everything stands, colours, words, logo, frame and timers. A box is [left, top, wide, high] in hundredths of the screen; words and pictures fit themselves to their box. templates: the places, which are locked (Tao, 2027-01-01 MT): one set for a sideways screen, one for an upright one and one for a phone held upright. An owner's own file (userdata/touch-layout.json) may hold any of the other settings; places in it are not read. Where there is no phone code (the web), Save and Share stand in the code's place; on a phone Save has its own. wear: the prop everybody wears at first (\"none\", \"crown\", \"tophat\", \"viking\", \"party\"); scene: the backdrop at first (\"none\", \"white\", \"gold\", \"greenery\", \"sunset\"). glam: the look a photo gets before the guest picks one: \"classic\" (black and white), \"color\", \"gold\" or \"none\". print.look: \"white\" is a white print, \"theme\" the event theme's own card; print.title is written on a white print when the owner has named no event. attract: true plays a film on Start while nobody is there, and gives way to the live camera when somebody is; false shows the live camera all the time. background: that film (.webm, .mp4) or a photo, such as \"./userdata/background.webm\"; null is the booth's own film, \"\" is none. script: the last words of Start's title, written in script. null elsewhere: as the event theme has it (themes/themes.json and the owner's brand.json).",
   "template": "classic",
   "timers": {
     "CHOOSE": 60,
@@ -22,338 +22,349 @@
   "corner": null,
   "logo": null,
   "frame": null,
+  "glam": "classic",
+  "wear": "crown",
+  "scene": "none",
   "print": {
     "look": "white",
     "title": "Photo Booth"
   },
+  "attract": true,
   "background": null,
-  "script": "booth",
+  "script": "Photo Booth",
   "text": {
-    "START": "Photo booth",
-    "CHOOSE": "Choose",
-    "REVIEW": "Keep or retake",
+    "START": "PosePointer Photo Booth",
+    "REVIEW": "Keep this one?",
     "GET": "Get your photo",
     "THANKS": "Thank you",
     "WARN": "Still there?",
     "start": "Start",
-    "photo": "Photo",
-    "strip": "Strip",
+    "camera": "Turn on camera",
+    "see": "Allow the camera to see yourself",
     "take": "Take photo",
+    "wear-none": "None",
+    "wear-crown": "Crown",
+    "wear-tophat": "Top hat",
+    "wear-viking": "Viking",
+    "wear-party": "Party",
     "over": "Start over",
     "keep": "Keep",
     "retake": "Retake",
+    "look-classic": "Classic",
+    "look-color": "Color",
+    "look-gold": "Gold",
+    "look-none": "No look",
+    "glam-more": "More",
+    "force-light": "Light",
+    "force-medium": "Medium",
+    "force-strong": "Strong",
     "save": "Save photo",
     "share": "Share",
     "print": "Print",
     "retry": "Try again",
     "done": "Done",
     "again": "New photo",
-    "more": "More time"
+    "more": "More time",
+    "how": "Hold your hand here, or tap",
+    "film": [
+      "Hold up a hand",
+      "Pick a look",
+      "3, 2, 1",
+      "Scan, save or print"
+    ],
+    "tap": "Tap to start",
+    "holding": "Keep holding",
+    "hint": "Hold or tap",
+    "PRINT": "How many prints?",
+    "extras": "Extras",
+    "back": "Back",
+    "look": "Change look",
+    "tab-glam": "Glam",
+    "tab-props": "Props",
+    "tab-backdrop": "Backdrop",
+    "tab-layout": "Layout",
+    "scene-none": "None",
+    "scene-white": "White",
+    "scene-gold": "Gold",
+    "scene-greenery": "Greenery",
+    "scene-sunset": "Sunset",
+    "kind-photo": "1 photo",
+    "kind-two": "2 photos",
+    "kind-three": "3 photos",
+    "kind-strip": "4 photos",
+    "copies-1": "1 print",
+    "copies-2": "2 prints",
+    "copies-3": "3 prints",
+    "copies-4": "4 prints"
   },
   "templates": {
     "classic": {
       "name": "Classic",
-      "about": "A bar along the bottom",
+      "about": "The places that Tao locked on 2027-01-01 MT (screens-lock.json, lock 1). Only Tao changes them.",
       "sideways": {
         "START": {
-          "logo": [39, 2, 22, 10],
-          "title": [30, 13, 40, 37],
-          "samplePhoto": [2, 8, 27, 46],
-          "sampleStrip": [74, 5, 23, 90],
-          "start": [29, 54, 42, 32]
+          "title": [25, 3, 50, 12],
+          "start": [35, 29, 30, 48],
+          "how": [20, 82, 60, 9],
+          "film": [69, 29, 28, 48],
+          "logo": [2, 3, 18, 13]
         },
         "CHOOSE": {
-          "title": [20, 3, 60, 10],
-          "over": [2, 79, 18, 17],
-          "photo": [24, 79, 21, 17],
-          "strip": [46, 79, 21, 17],
-          "take": [70, 74, 28, 22]
+          "hint": [37, 3, 26, 8],
+          "extras": [2, 24, 15, 46],
+          "take": [83, 24, 15, 46],
+          "over": [2, 79, 13, 17],
+          "slot-1": [20.25, 79, 13, 17],
+          "slot-2": [35.75, 79, 13, 17],
+          "slot-3": [51.25, 79, 13, 17],
+          "slot-4": [66.75, 79, 13, 17]
+        },
+        "EXTRAS": {
+          "mode-props": [2, 4, 15, 20],
+          "mode-backdrop": [2, 28, 15, 20],
+          "mode-layout": [2, 52, 15, 20],
+          "slot-1": [19, 79, 10.8, 17],
+          "slot-2": [31.8, 79, 10.8, 17],
+          "slot-3": [44.6, 79, 10.8, 17],
+          "slot-4": [57.4, 79, 10.8, 17],
+          "slot-5": [70.2, 79, 10.8, 17],
+          "take": [83, 24, 15, 46],
+          "back": [2, 79, 13, 17]
         },
         "COUNTDOWN": {
-          "shots": [2, 4, 15, 92],
-          "count": [34, 46, 32, 48],
-          "said": [30, 3, 40, 9]
+          "said": [25, 4, 50, 9],
+          "count": [36, 22, 28, 56],
+          "shots": [2, 14, 13, 72]
         },
         "REVIEW": {
-          "title": [20, 2, 60, 9],
-          "picture": [14, 12, 72, 64],
-          "over": [2, 79, 18, 17],
-          "retake": [45, 79, 22, 17],
-          "keep": [70, 79, 28, 17]
+          "title": [25, 3, 50, 9],
+          "picture": [24, 14, 52, 62],
+          "retake": [2, 20, 19, 50],
+          "keep": [79, 20, 19, 50],
+          "look": [35, 80, 30, 16],
+          "over": [2, 79, 13, 17]
+        },
+        "LOOK": {
+          "picture": [18, 4, 62, 71],
+          "mode-glam": [2, 4, 13, 15],
+          "mode-props": [2, 22, 13, 15],
+          "mode-backdrop": [2, 40, 13, 15],
+          "back": [2, 79, 13, 17],
+          "slot-1": [19, 79, 10.8, 17],
+          "slot-2": [31.8, 79, 10.8, 17],
+          "slot-3": [44.6, 79, 10.8, 17],
+          "slot-4": [57.4, 79, 10.8, 17],
+          "slot-5": [70.2, 79, 10.8, 17],
+          "done": [83, 24, 15, 46],
+          "before": [2, 58, 13, 15]
         },
         "GET": {
-          "title": [20, 2, 60, 9],
-          "picture": [3, 12, 52, 63],
-          "code": [58, 12, 39, 53],
-          "save": [58, 12, 39, 34],
-          "share": [58, 49, 39, 17],
-          "said": [58, 67, 39, 9],
-          "over": [2, 79, 18, 17],
-          "print": [45, 79, 22, 17],
-          "done": [70, 79, 28, 17]
+          "title": [25, 3, 50, 9],
+          "picture": [2, 14, 38, 60],
+          "code": [43, 14, 26, 60],
+          "print": [72, 14, 26, 60],
+          "over": [2, 79, 13, 17],
+          "said": [19, 79, 54, 17],
+          "done": [76, 79, 22, 17]
+        },
+        "PRINT": {
+          "title": [25, 3, 50, 9],
+          "picture": [2, 14, 38, 60],
+          "copies-1": [43, 14, 12, 28.5],
+          "copies-2": [57, 14, 12, 28.5],
+          "copies-3": [43, 45.5, 12, 28.5],
+          "copies-4": [57, 45.5, 12, 28.5],
+          "print": [72, 14, 26, 60],
+          "said": [19, 79, 54, 17],
+          "back": [2, 79, 13, 17]
         },
         "THANKS": {
-          "title": [5, 22, 90, 24],
-          "again": [33, 58, 34, 24]
+          "title": [10, 14, 80, 24],
+          "again": [34, 44, 32, 30],
+          "said": [20, 81, 60, 9]
         },
         "WARN": {
-          "title": [10, 8, 80, 16],
-          "count": [38, 26, 24, 32],
-          "over": [14, 64, 34, 24],
-          "more": [52, 64, 34, 24]
+          "title": [15, 5, 70, 14],
+          "count": [38, 22, 24, 43],
+          "over": [14, 72, 34, 22],
+          "more": [52, 72, 34, 22]
         }
       },
       "upright": {
         "START": {
-          "logo": [30, 2, 40, 6],
-          "title": [6, 43, 88, 17],
-          "samplePhoto": [7, 8, 50, 34],
-          "sampleStrip": [57, 8, 35, 34],
-          "start": [10, 62, 80, 20]
+          "title": [8, 3, 84, 8],
+          "start": [18, 37, 64, 30],
+          "how": [6, 69, 88, 5],
+          "film": [22, 76, 56, 22]
         },
         "CHOOSE": {
-          "title": [10, 3, 80, 7],
-          "photo": [6, 66, 43, 9],
-          "strip": [51, 66, 43, 9],
-          "take": [6, 77, 88, 12],
-          "over": [27, 91, 46, 7]
+          "hint": [25, 3, 50, 5],
+          "extras": [3, 50, 21, 20],
+          "take": [68, 50, 29, 20],
+          "over": [68, 73.5, 29, 9.5],
+          "slot-1": [3, 85, 22, 12.5],
+          "slot-2": [27, 85, 22, 12.5],
+          "slot-3": [51, 85, 22, 12.5],
+          "slot-4": [75, 85, 22, 12.5]
+        },
+        "EXTRAS": {
+          "mode-props": [3, 34.0, 21, 13.5],
+          "mode-backdrop": [3, 49.5, 21, 13.5],
+          "mode-layout": [3, 65.0, 21, 13.5],
+          "take": [68, 50, 29, 20],
+          "slot-1": [3, 85, 17, 12.5],
+          "slot-2": [22.25, 85, 17, 12.5],
+          "slot-3": [41.5, 85, 17, 12.5],
+          "slot-4": [60.75, 85, 17, 12.5],
+          "slot-5": [80, 85, 17, 12.5],
+          "back": [68, 73.5, 29, 9.5]
         },
         "COUNTDOWN": {
-          "shots": [5, 3, 90, 12],
-          "count": [22, 56, 56, 30],
-          "said": [10, 88, 80, 7]
+          "said": [10, 5, 80, 6],
+          "count": [22, 34, 56, 32],
+          "shots": [10, 86, 80, 9]
         },
         "REVIEW": {
-          "title": [5, 2, 90, 7],
-          "picture": [5, 10, 90, 60],
-          "keep": [6, 73, 88, 12],
-          "retake": [6, 88, 43, 9],
-          "over": [51, 88, 43, 9]
+          "title": [5, 3, 90, 6],
+          "picture": [6, 10.5, 88, 46],
+          "retake": [6, 60, 42, 15],
+          "keep": [52, 60, 42, 15],
+          "look": [6, 78.5, 88, 8],
+          "over": [30, 90, 40, 7]
+        },
+        "LOOK": {
+          "picture": [5, 4, 90, 27],
+          "back": [68, 73.5, 29, 9.5],
+          "mode-glam": [3, 34.0, 21, 10.3],
+          "mode-props": [3, 45.9, 21, 10.3],
+          "mode-backdrop": [3, 57.8, 21, 10.3],
+          "done": [68, 50, 29, 20],
+          "slot-1": [3, 85, 17, 12.5],
+          "slot-2": [22.25, 85, 17, 12.5],
+          "slot-3": [41.5, 85, 17, 12.5],
+          "slot-4": [60.75, 85, 17, 12.5],
+          "slot-5": [80, 85, 17, 12.5],
+          "before": [3, 69.7, 21, 10.3]
         },
         "GET": {
-          "title": [5, 2, 90, 6],
-          "picture": [5, 9, 90, 36],
-          "code": [6, 46, 88, 23],
-          "save": [6, 47, 88, 11],
-          "share": [6, 60, 88, 9],
-          "said": [5, 70, 90, 6],
-          "print": [6, 77, 43, 10],
-          "done": [51, 77, 43, 10],
-          "over": [27, 89, 46, 8]
+          "title": [5, 3, 90, 6],
+          "picture": [6, 10.5, 88, 38],
+          "code": [6, 52, 42, 26],
+          "print": [52, 52, 42, 26],
+          "said": [6, 80, 88, 5],
+          "over": [6, 88, 38, 9],
+          "done": [48, 88, 46, 9]
+        },
+        "PRINT": {
+          "title": [5, 3, 90, 6],
+          "picture": [6, 10.5, 88, 38],
+          "copies-1": [6, 52, 19.75, 11],
+          "copies-2": [28.75, 52, 19.75, 11],
+          "copies-3": [51.5, 52, 19.75, 11],
+          "copies-4": [74.25, 52, 19.75, 11],
+          "print": [6, 66, 88, 12],
+          "said": [6, 80, 88, 5],
+          "back": [30, 88, 40, 9]
         },
         "THANKS": {
-          "title": [5, 28, 90, 16],
-          "again": [15, 58, 70, 15]
+          "title": [5, 24, 90, 12],
+          "again": [18, 42, 64, 18],
+          "said": [6, 65, 88, 6]
         },
         "WARN": {
-          "title": [5, 20, 90, 10],
-          "count": [30, 33, 40, 20],
-          "more": [10, 58, 80, 14],
-          "over": [22, 76, 56, 9]
-        }
-      }
-    },
-    "side": {
-      "name": "Side",
-      "about": "Buttons down one side",
-      "sideways": {
-        "START": {
-          "logo": [29, 8, 24, 14],
-          "title": [28, 27, 27, 46],
-          "samplePhoto": [2, 20, 25, 60],
-          "sampleStrip": [55, 5, 18, 90],
-          "start": [74, 18, 23, 64]
-        },
-        "CHOOSE": {
-          "title": [3, 3, 60, 10],
-          "photo": [75, 4, 23, 15],
-          "strip": [75, 21, 23, 15],
-          "take": [75, 39, 23, 38],
-          "over": [75, 81, 23, 15]
-        },
-        "COUNTDOWN": {
-          "shots": [83, 4, 15, 92],
-          "count": [34, 46, 32, 48],
-          "said": [30, 3, 40, 9]
-        },
-        "REVIEW": {
-          "title": [3, 2, 69, 9],
-          "picture": [3, 12, 69, 84],
-          "keep": [75, 12, 23, 40],
-          "retake": [75, 57, 23, 19],
-          "over": [75, 81, 23, 15]
-        },
-        "GET": {
-          "title": [3, 2, 69, 9],
-          "picture": [3, 12, 38, 84],
-          "code": [43, 12, 29, 62],
-          "save": [43, 12, 29, 38],
-          "share": [43, 54, 29, 20],
-          "said": [43, 76, 29, 20],
-          "print": [75, 12, 23, 19],
-          "done": [75, 36, 23, 40],
-          "over": [75, 81, 23, 15]
-        },
-        "THANKS": {
-          "title": [4, 34, 66, 28],
-          "again": [75, 30, 23, 40]
-        },
-        "WARN": {
-          "title": [4, 10, 68, 18],
-          "count": [22, 34, 32, 48],
-          "more": [75, 12, 23, 46],
-          "over": [75, 64, 23, 24]
+          "title": [5, 16, 90, 10],
+          "count": [28, 29, 44, 25],
+          "more": [8, 60, 84, 13],
+          "over": [20, 77, 60, 9]
         }
       },
-      "upright": {
+      "phone": {
         "START": {
-          "logo": [30, 87, 40, 10],
-          "title": [6, 29, 88, 14],
-          "samplePhoto": [20, 2, 60, 26],
-          "sampleStrip": [5, 45, 40, 38],
-          "start": [48, 44, 46, 40]
+          "title": [6, 3, 88, 8],
+          "start": [16, 36, 68, 32],
+          "how": [6, 70, 88, 5],
+          "film": [22, 77, 56, 21]
         },
         "CHOOSE": {
-          "title": [5, 3, 90, 7],
-          "photo": [66, 32, 30, 11],
-          "strip": [66, 45, 30, 11],
-          "take": [66, 58, 30, 24],
-          "over": [66, 86, 30, 11]
+          "over": [3, 2, 36, 8],
+          "hint": [47, 3, 50, 6],
+          "slot-1": [3, 60, 21.5, 14],
+          "slot-2": [27.2, 60, 21.5, 14],
+          "slot-3": [51.3, 60, 21.5, 14],
+          "slot-4": [75.5, 60, 21.5, 14],
+          "extras": [3, 77, 34, 20],
+          "take": [41, 77, 56, 20]
+        },
+        "EXTRAS": {
+          "slot-1": [3, 60, 17, 12],
+          "slot-2": [22.25, 60, 17, 12],
+          "slot-3": [41.5, 60, 17, 12],
+          "slot-4": [60.75, 60, 17, 12],
+          "slot-5": [80, 60, 17, 12],
+          "take": [14, 74, 72, 11],
+          "mode-props": [3, 87, 29.5, 11],
+          "mode-backdrop": [35.2, 87, 29.5, 11],
+          "mode-layout": [67.5, 87, 29.5, 11],
+          "back": [3, 2, 36, 8]
         },
         "COUNTDOWN": {
-          "shots": [77, 4, 20, 48],
-          "count": [10, 56, 56, 30],
-          "said": [5, 88, 90, 7]
+          "said": [10, 5, 80, 6],
+          "count": [22, 37, 56, 26],
+          "shots": [6, 86, 88, 9]
         },
         "REVIEW": {
-          "title": [5, 3, 90, 7],
-          "picture": [4, 12, 59, 84],
-          "keep": [66, 42, 30, 26],
-          "retake": [66, 71, 30, 12],
-          "over": [66, 86, 30, 11]
+          "title": [5, 2.5, 90, 7],
+          "picture": [5, 11, 90, 46],
+          "retake": [5, 60, 43, 15],
+          "keep": [52, 60, 43, 15],
+          "look": [5, 78, 90, 8.5],
+          "over": [27, 89.5, 46, 8]
+        },
+        "LOOK": {
+          "back": [3, 2, 36, 8],
+          "picture": [5, 11.5, 90, 34],
+          "slot-1": [3, 60, 17, 12],
+          "slot-2": [22.25, 60, 17, 12],
+          "slot-3": [41.5, 60, 17, 12],
+          "slot-4": [60.75, 60, 17, 12],
+          "slot-5": [80, 60, 17, 12],
+          "done": [14, 74, 72, 11],
+          "mode-glam": [3, 87, 29.5, 11],
+          "mode-props": [35.2, 87, 29.5, 11],
+          "mode-backdrop": [67.5, 87, 29.5, 11],
+          "before": [33, 46.5, 34, 12]
         },
         "GET": {
-          "title": [5, 3, 90, 7],
-          "picture": [4, 12, 59, 42],
-          "code": [4, 56, 59, 30],
-          "save": [4, 56, 59, 17],
-          "share": [4, 76, 59, 11],
-          "said": [4, 89, 59, 8],
-          "print": [66, 42, 30, 14],
-          "done": [66, 59, 30, 24],
-          "over": [66, 86, 30, 11]
+          "title": [5, 2.5, 90, 6],
+          "picture": [8, 9.5, 84, 36],
+          "save": [5, 48, 90, 10.5],
+          "code": [5, 61, 43, 20],
+          "print": [52, 61, 43, 20],
+          "said": [5, 82.5, 90, 4.5],
+          "over": [5, 89, 38, 8.5],
+          "done": [47, 89, 48, 8.5]
+        },
+        "PRINT": {
+          "title": [5, 2.5, 90, 6],
+          "picture": [8, 9.5, 84, 38],
+          "copies-1": [5, 50, 20.5, 12],
+          "copies-2": [28.17, 50, 20.5, 12],
+          "copies-3": [51.33, 50, 20.5, 12],
+          "copies-4": [74.5, 50, 20.5, 12],
+          "print": [5, 65, 90, 12],
+          "said": [5, 79, 90, 6],
+          "back": [27, 88.5, 46, 8.5]
         },
         "THANKS": {
-          "title": [5, 26, 90, 14],
-          "again": [52, 56, 42, 22]
+          "title": [5, 24, 90, 12],
+          "again": [14, 42, 72, 16],
+          "said": [6, 63, 88, 6]
         },
         "WARN": {
-          "title": [5, 14, 90, 10],
-          "count": [8, 40, 40, 24],
-          "more": [53, 36, 43, 30],
-          "over": [53, 71, 43, 14]
-        }
-      }
-    },
-    "big": {
-      "name": "Big",
-      "about": "One large button at a time",
-      "sideways": {
-        "START": {
-          "logo": [2, 3, 18, 14],
-          "title": [22, 3, 56, 20],
-          "samplePhoto": [1, 34, 18, 46],
-          "sampleStrip": [81, 8, 18, 84],
-          "start": [20, 27, 60, 66]
-        },
-        "CHOOSE": {
-          "title": [25, 3, 50, 10],
-          "photo": [3, 57, 23, 18],
-          "strip": [3, 78, 23, 18],
-          "take": [30, 48, 40, 48],
-          "over": [75, 78, 22, 18]
-        },
-        "COUNTDOWN": {
-          "shots": [2, 4, 15, 92],
-          "count": [30, 36, 40, 60],
-          "said": [30, 3, 40, 9]
-        },
-        "REVIEW": {
-          "title": [3, 2, 56, 9],
-          "picture": [3, 12, 56, 84],
-          "keep": [62, 12, 35, 52],
-          "retake": [62, 68, 35, 13],
-          "over": [62, 83, 35, 13]
-        },
-        "GET": {
-          "title": [3, 2, 90, 9],
-          "picture": [3, 12, 34, 84],
-          "code": [40, 12, 57, 47],
-          "save": [40, 12, 57, 31],
-          "share": [40, 46, 57, 14],
-          "said": [40, 61, 57, 8],
-          "print": [40, 70, 27, 12],
-          "done": [70, 70, 27, 12],
-          "over": [40, 84, 57, 12]
-        },
-        "THANKS": {
-          "title": [8, 5, 84, 20],
-          "again": [22, 32, 56, 54]
-        },
-        "WARN": {
-          "title": [8, 4, 58, 16],
-          "count": [70, 2, 16, 20],
-          "more": [20, 25, 60, 48],
-          "over": [34, 79, 32, 17]
-        }
-      },
-      "upright": {
-        "START": {
-          "logo": [30, 84, 40, 11],
-          "title": [5, 20, 90, 10],
-          "samplePhoto": [14, 2, 38, 17],
-          "sampleStrip": [54, 2, 30, 17],
-          "start": [8, 31, 84, 48]
-        },
-        "CHOOSE": {
-          "title": [5, 3, 90, 7],
-          "photo": [8, 50, 41, 9],
-          "strip": [51, 50, 41, 9],
-          "take": [8, 61, 84, 23],
-          "over": [20, 87, 60, 9]
-        },
-        "COUNTDOWN": {
-          "shots": [5, 3, 90, 12],
-          "count": [12, 50, 76, 36],
-          "said": [10, 88, 80, 7]
-        },
-        "REVIEW": {
-          "title": [5, 2, 90, 7],
-          "picture": [5, 10, 90, 47],
-          "keep": [6, 60, 88, 23],
-          "retake": [6, 86, 43, 11],
-          "over": [51, 86, 43, 11]
-        },
-        "GET": {
-          "title": [5, 2, 90, 6],
-          "picture": [5, 9, 90, 30],
-          "code": [6, 41, 88, 28],
-          "save": [6, 41, 88, 17],
-          "share": [6, 60, 88, 9],
-          "said": [5, 70, 90, 6],
-          "print": [6, 77, 43, 9],
-          "done": [51, 77, 43, 9],
-          "over": [20, 88, 60, 9]
-        },
-        "THANKS": {
-          "title": [5, 12, 90, 13],
-          "again": [8, 32, 84, 38]
-        },
-        "WARN": {
-          "title": [5, 6, 90, 10],
-          "count": [30, 18, 40, 16],
-          "more": [8, 38, 84, 36],
-          "over": [20, 79, 60, 12]
+          "title": [5, 15, 90, 9],
+          "count": [28, 27, 44, 21],
+          "more": [8, 56, 84, 13],
+          "over": [18, 73, 64, 9]
         }
       }
     }

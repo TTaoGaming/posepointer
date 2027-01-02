@@ -1,0 +1,97 @@
+{
+ "id": "viking",
+ "group": "hats",
+ "name": "Viking",
+ "order": 14,
+ "parts": [
+  {
+   "file": "stl/viking-shell.stl",
+   "role": "shell"
+  },
+  {
+   "file": "stl/viking-band.stl",
+   "role": "band"
+  },
+  {
+   "file": "stl/viking-horns.stl",
+   "role": "horns"
+  },
+  {
+   "file": "stl/viking-rivets.stl",
+   "role": "rivets"
+  }
+ ],
+ "styles": {
+  "Classic": [
+   "shell",
+   "band",
+   "horns",
+   "rivets"
+  ],
+  "Plain helm": [
+   "shell",
+   "band",
+   "rivets"
+  ],
+  "Horn headband": [
+   "band",
+   "horns"
+  ]
+ },
+ "colours": {
+  "Iron": {
+   "shell": "#8a9099",
+   "band": "#8a5a2b",
+   "horns": "#efe3c2",
+   "rivets": "#d8dde3"
+  },
+  "Gold": {
+   "shell": "#d9a520",
+   "band": "#7a1f1f",
+   "horns": "#fff6e0",
+   "rivets": "#ffe08a"
+  },
+  "Night": {
+   "shell": "#2b2f38",
+   "band": "#b3202a",
+   "horns": "#e8e0cc",
+   "rivets": "#c9ccd2"
+  }
+ },
+ "finish": {
+  "shell": {
+   "metal": 0.85,
+   "rough": 0.3
+  },
+  "band": {
+   "metal": 0.4,
+   "rough": 0.5
+  },
+  "horns": {
+   "metal": 0,
+   "rough": 0.6
+  },
+  "rivets": {
+   "metal": 0.85,
+   "rough": 0.3
+  }
+ },
+ "anchor": {
+  "ray": [
+   152,
+   10
+  ],
+  "out": -0.06
+ },
+ "presets": {
+  "Snug": 1.0,
+  "Big": 1.3,
+  "Huge": 1.7
+ },
+ "wobble": 0.6,
+ "offset": [
+  0,
+  1.3,
+  0
+ ]
+}

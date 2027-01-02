@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- The touch booth: a photo booth by tap, or by any pointer that rests on a button. It runs alone: no mirror, no hand tracking, no hand cursor.
+<!-- The touch booth: a photo booth by tap, by an open hand held over a button (hands.js), or by any pointer that rests on one. Without
+     its hands it is whole by touch. Its props (props.js) and looks are helpers too.
      This page is the one set of screens. data-app says which app it is:
        "windows": this file as it stands, in the booth on Windows (windows.js: save on the booth, phone code, printer);
        "web": what web.mjs builds from it, for any browser (web.js: save, share and print on the person's own device; nothing is sent).
@@ -7,7 +8,7 @@
 <html lang="en" data-app="web">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="content-security-policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="content-security-policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="booth-mark" content="PosePointer Photo Booth">
 <title>PosePointer Photo Booth</title>
@@ -17,36 +18,48 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./picker/fonts/roboto-flex.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./mirror/brand/art/pacifico-latin-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./mirror/brand/art/roboto-latin-600-normal.woff2">
-<link rel="preload" as="image" crossorigin href="./picker/icons/play-circle.svg">
+<link rel="preload" as="image" crossorigin href="./picker/icons/hand-palm.svg">
 <link rel="preload" as="fetch" crossorigin href="./mirror/brand/packs.json">
 <link rel="preload" as="fetch" crossorigin href="./mirror/themes/themes.json">
 <link rel="preload" as="fetch" crossorigin href="./userdata/brand.json">
-<link rel="preload" as="fetch" crossorigin media="(orientation: landscape)" href="./mirror/guest/touch/samples/photo.webp">
-<link rel="preload" as="fetch" crossorigin media="(orientation: portrait)" href="./mirror/guest/touch/samples/photo-upright.webp">
-<link rel="preload" as="fetch" crossorigin href="./mirror/guest/touch/samples/strip-1.webp">
-<link rel="preload" as="fetch" crossorigin href="./mirror/guest/touch/samples/strip-2.webp">
-<link rel="preload" as="fetch" crossorigin href="./mirror/guest/touch/samples/strip-3.webp">
-<link rel="preload" as="fetch" crossorigin href="./mirror/guest/touch/samples/strip-4.webp">
 </head>
 <body>
-<div id="back"></div>
 <video id="view" muted playsinline hidden></video>
+<canvas id="worn" hidden></canvas>
+<div id="back"></div>
 <div id="guide" hidden></div>
 
 <section id="START" class="picker" hidden>
-  <div data-box="samplePhoto" class="sample" aria-hidden="true"><canvas hidden></canvas></div>
-  <div data-box="sampleStrip" class="sample" aria-hidden="true"><canvas hidden></canvas></div>
   <div data-box="logo"><canvas id="logo" hidden></canvas></div>
   <h1 data-box="title"></h1>
-  <button data-box="start" data-icon="start" data-dwell-first class="prime"></button>
+  <button data-box="start" data-icon="palm" data-dwell-first data-dwell-wander="30" class="prime zone"></button>
+  <p data-box="how" id="how"></p>
+  <figure data-box="film" id="film" aria-hidden="true"><figcaption hidden><span></span><i></i><i></i><i></i><i></i></figcaption></figure>
 </section>
 
+<!-- The places slot-1 to slot-5 hold what the screen and its tab say (steps.js, ROWS). -->
 <section id="CHOOSE" class="picker" hidden>
-  <h1 data-box="title"></h1>
-  <button data-box="photo" data-icon="photo" data-dwell-row="kind"></button>
-  <button data-box="strip" data-icon="mode-strip" data-dwell-row="kind"></button>
+  <p data-box="hint" id="hint" data-icon="hold" hidden></p>
+  <button data-box="extras" data-icon="extras" class="tab"></button>
+  <button data-box="slot-1" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-2" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-3" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-4" data-dwell-row="slots" class="slot"></button>
   <button data-box="take" data-icon="photo" class="prime"></button>
   <button data-box="over" data-icon="home"></button>
+</section>
+
+<section id="EXTRAS" class="picker" hidden>
+  <button data-box="mode-props" data-press="tab-props" data-icon="props" data-dwell-row="tabs" class="tab"></button>
+  <button data-box="mode-backdrop" data-press="tab-backdrop" data-icon="backdrop" data-dwell-row="tabs" class="tab"></button>
+  <button data-box="mode-layout" data-press="tab-layout" data-icon="layout" data-dwell-row="tabs" class="tab"></button>
+  <button data-box="slot-1" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-2" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-3" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-4" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-5" data-dwell-row="slots" class="slot"></button>
+  <button data-box="take" data-icon="photo" class="prime"></button>
+  <button data-box="back" data-icon="back"></button>
 </section>
 
 <section id="COUNTDOWN" class="picker" hidden>
@@ -58,27 +71,56 @@
 <section id="REVIEW" class="picker" hidden>
   <h1 data-box="title"></h1>
   <img data-box="picture" class="picture" alt="Your picture">
-  <button data-box="keep" data-icon="done" class="prime"></button>
-  <button data-box="retake" data-icon="again"></button>
+  <button data-box="keep" data-icon="done" class="prime choice"></button>
+  <button data-box="retake" data-icon="again" class="choice"></button>
+  <button data-box="look" data-icon="effect"></button>
   <button data-box="over" data-icon="home"></button>
+</section>
+
+<section id="LOOK" class="picker" hidden>
+  <img data-box="picture" class="picture" alt="Your picture">
+  <img data-box="before" id="before" alt="Your picture without the look" hidden>
+  <button data-box="mode-glam" data-press="tab-glam" data-icon="effect" data-dwell-row="tabs" class="tab"></button>
+  <button data-box="mode-props" data-press="tab-props" data-icon="props" data-dwell-row="tabs" class="tab"></button>
+  <button data-box="mode-backdrop" data-press="tab-backdrop" data-icon="backdrop" data-dwell-row="tabs" class="tab"></button>
+  <button data-box="slot-1" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-2" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-3" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-4" data-dwell-row="slots" class="slot"></button>
+  <button data-box="slot-5" data-dwell-row="slots" class="slot"></button>
+  <button data-box="done" data-icon="done" class="prime"></button>
+  <button data-box="back" data-icon="back"></button>
 </section>
 
 <section id="GET" class="picker" hidden>
   <h1 data-box="title"></h1>
   <img data-box="picture" class="picture" alt="Your picture">
   <div data-box="code" id="code"></div>
-  <button data-box="save" data-icon="save" class="prime"></button>
+  <button data-box="save" data-icon="download" class="prime"></button>
   <button data-box="share" data-icon="share"></button>
   <p data-box="said" role="status"></p>
-  <button data-box="print" data-icon="print"></button>
-  <button data-box="retry" data-icon="again" hidden></button>
+  <button data-box="print" data-icon="print" class="tab"></button>
+  <button data-box="retry" data-icon="again" class="tab" hidden></button>
   <button data-box="done" data-icon="done"></button>
   <button data-box="over" data-icon="home"></button>
+</section>
+
+<section id="PRINT" class="picker" hidden>
+  <h1 data-box="title"></h1>
+  <img data-box="picture" class="picture" alt="Your picture">
+  <button data-box="copies-1" data-icon="one" data-dwell-row="copies"></button>
+  <button data-box="copies-2" data-icon="two" data-dwell-row="copies"></button>
+  <button data-box="copies-3" data-icon="three" data-dwell-row="copies"></button>
+  <button data-box="copies-4" data-icon="four" data-dwell-row="copies"></button>
+  <button data-box="print" data-icon="print" class="prime"></button>
+  <p data-box="said" role="status"></p>
+  <button data-box="back" data-icon="back"></button>
 </section>
 
 <section id="THANKS" class="picker" hidden>
   <h1 data-box="title"></h1>
   <button data-box="again" data-icon="photo" class="prime"></button>
+  <p data-box="said" role="status"></p>
 </section>
 
 <section id="WARN" class="picker" role="alertdialog" aria-label="Still there?" hidden>
