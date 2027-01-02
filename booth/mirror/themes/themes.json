@@ -1,0 +1,69 @@
+{
+  "note": "One event theme dresses every guest screen and the print. A theme only reads; it never changes the core. The owner picks it on Set up (userdata/brand.json: theme, event, date).",
+  "default": "glass",
+  "themes": [
+    {
+      "id": "glass",
+      "name": "Clear glass",
+      "accent": "#ff2f6e",
+      "second": "#ff5548",
+      "third": "#ffb02e",
+      "card": "#f5265f",
+      "ink": "#ffffff",
+      "art": [],
+      "confetti": false,
+      "bare": true,
+      "cardTo": "#ff5548",
+      "lit": "#ffb02e",
+      "keepsake": true
+    },
+    {
+      "id": "party",
+      "name": "Party",
+      "accent": "#ffb02e",
+      "second": "#ff4d8d",
+      "third": "#35d0c5",
+      "card": "#2a1250",
+      "ink": "#ffffff",
+      "art": [
+        "popper",
+        "balloon",
+        "sparkles",
+        "star"
+      ],
+      "confetti": true,
+      "live": "bokeh",
+      "prime": "#e0357a"
+    },
+    {
+      "id": "wedding",
+      "name": "Wedding",
+      "accent": "#d9b45b",
+      "second": "#f6efe2",
+      "third": "#c9a24a",
+      "card": "#fbf7ee",
+      "ink": "#4a3a17",
+      "art": [
+        "blossom",
+        "blossom",
+        "sparkles",
+        "blossom"
+      ],
+      "confetti": false,
+      "live": "bokeh",
+      "prime": "#9a7420"
+    },
+    {
+      "id": "plain",
+      "name": "Plain",
+      "accent": "#ffffff",
+      "second": "#9aa3ad",
+      "third": "#9aa3ad",
+      "card": "#14171c",
+      "ink": "#ffffff",
+      "art": [],
+      "confetti": false,
+      "prime": "#3b4556"
+    }
+  ]
+}

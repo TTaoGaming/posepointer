@@ -1,0 +1,7 @@
+{
+  "everyday": { "sign": "Cheers", "color": "#1f6f78", "background": "room", "looks": ["flowers", "party", "crown", "shades", "hearts"], "ar": ["viking", "royal", "hearts", "bunny"] },
+  "wedding": { "sign": "Best Day Ever", "color": "#f4efe6", "background": "greenery", "looks": ["flowers", "hearts"], "ar": ["royal", "gent", "hearts", "kitty"] },
+  "birthday": { "sign": "Happy Birthday", "color": "#c2185b", "background": "gold", "looks": ["party", "crown", "hearts"], "ar": ["party", "royal", "bunny", "hearts"] },
+  "company": { "sign": "Cheers", "color": "#0f1c33", "background": "room", "looks": ["shades"], "ar": ["gent", "hearts", "sheriff", "singer"] },
+  "holiday": { "sign": "Happy Holidays", "color": "#8e1b1b", "background": "gold", "looks": ["crown", "party"], "ar": ["santa", "royal", "wizard", "party"] }
+}
