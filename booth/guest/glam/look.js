@@ -45,11 +45,11 @@ export function glamLooks({ files, limit = LIMIT }) {
   return {
     see(shot) { send('see', [shot]).catch(() => {}); },
     open: () => ask('open').then(() => true, () => { stop('not loaded'); return false; }),
-    async make(shots, { style = null, strength = 'medium', backdrop = null } = {}) {
+    async make(shots, { style = null, tone = 'color', strength = 'medium', backdrop = null } = {}) {
       if (!style || style === 'none') return { shots, why: null };
       let late;
       try {
-        const made = await Promise.race([send('make', shots, { how: { style, strength, backdrop }, end: Date.now() + 0.85 * limit }), new Promise((_, no) => { late = setTimeout(() => no(new Error(`not there after ${limit} ms`)), limit); })]);
+        const made = await Promise.race([send('make', shots, { how: { style, tone, strength, backdrop }, end: Date.now() + 0.85 * limit }), new Promise((_, no) => { late = setTimeout(() => no(new Error(`not there after ${limit} ms`)), limit); })]);
         return { why: null, shots: made.map((picture) => { const canvas = new OffscreenCanvas(picture.width, picture.height); canvas.getContext('2d').drawImage(picture, 0, 0); picture.close(); return canvas; }) };
       } catch (error) {
         stop('stopped'); // what hangs or has failed is not asked again; the next picture starts a new one

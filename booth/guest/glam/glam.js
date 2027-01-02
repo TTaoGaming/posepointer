@@ -1,19 +1,22 @@
 // Glam looks for a saved photo: takes the shot and the faces found in it, gives back a new picture of the same size. The shot itself is
 // never changed, so "without glam" needs no retake. Nothing is moved or reshaped, and nobody is made paler or darker than the rest: each
 // face gets the same light, in stops, and its skin is known from its own cheeks and forehead, not from a table of skin colours.
-//   glam(shot, { style: 'classic' | 'color' | 'gold', strength: 'light' | 'medium' | 'strong', backdrop: null | 'white', faces, person, skin, hair })   from faces on: what ./finder.js finds
+//   glam(shot, { style: a look's or a tone's name in ./looks.js, tone: over a look, strength: 'light' | 'medium' | 'strong', backdrop: null | 'white', faces, person, skin, hair, hand })   from faces on: what ./finder.js finds
 // Plain arithmetic on pixels: no canvas filter, which Safari lacks. Skin smoothing is the guided filter (He, Sun and Tang, 2010).
 /* global OffscreenCanvas */
+import { LOOKS, styled } from './looks.js';
+import { paintFace } from './makeup.js';
 
-/** skin: how much of the fine grain is evened out. light: stops of light on each face. tone: how much of the style's own grading. */
+/** The one setting. light: the studio finish alone, with no makeup to be seen. medium and strong: the whole look.
+ *  skin: how much of the fine grain is evened out. light: stops of light on each face. tone: how much of the style's own grading. makeup: how much
+ *  of what the look wears. */
 export const STRENGTHS = {
-  light: { skin: 0.3, light: 0.24, tone: 0.65 },
-  medium: { skin: 0.62, light: 0.34, tone: 1 },
-  strong: { skin: 0.78, light: 0.42, tone: 1.25 },
+  light: { skin: 0.62, light: 0.34, tone: 1, makeup: 0 },
+  medium: { skin: 0.62, light: 0.34, tone: 1, makeup: 0.85 },
+  strong: { skin: 0.75, light: 0.4, tone: 1.15, makeup: 1 },
 };
 /** Behind the guests: null leaves the room, 'white' puts a clean studio wall there. Only with a people mask. */
 export const BACKDROPS = [null, 'white'];
-export const STYLES = ['classic', 'color', 'gold'];
 
 // Face mesh point numbers, each list going round its outline.
 const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -88,7 +91,7 @@ function retouch(rgb, out, done, light, w, h, face, faces, skin, amount, seen) {
   const oval = OVAL.map((i) => face[i]), xs = oval.map(([x]) => x), ys = oval.map(([, y]) => y), room = 0.4 * wide;
   const left = Math.max(0, Math.floor(Math.min(...xs) - room)), top = Math.max(0, Math.floor(Math.min(...ys) - room));
   const bw = Math.min(w, Math.ceil(Math.max(...xs) + room)) - left, bh = Math.min(h, Math.ceil(Math.max(...ys) + room)) - top;
-  if (bw < 8 || bh < 8 || wide < 16) return;
+  if (bw < 8 || bh < 8 || wide < 16) return 0;
   const n = bw * bh, shade = new Float32Array(n);
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) shade[y * bw + x] = Math.log(luma(rgb, ((top + y) * w + left + x) * 3) + FLOOR);
 
@@ -115,6 +118,11 @@ function retouch(rgb, out, done, light, w, h, face, faces, skin, amount, seen) {
     where[i] *= (1 - off[i]) * (1 - hair) * Math.max(ramp(dark, -1.2, -0.6), near * ramp(dark, -2.6, -1.6), known) * (1 - 0.85 * beard * zone[i]) * (1 - (eyes[i] ? ramp(rough[i], 0.25, 0.4) : ramp(rough[i], 0.48, 0.85)));
   }
   const mask = mean(where, bw, bh, Math.max(1, Math.round(0.012 * wide)));
+  // Blotches, a size up from the grain, in shade and in colour: toward what the skin round them is. And a soft light from the front: the
+  // broad shades of the face a little nearer to each other, so that no side is lost. Both only as far as it is skin, and neither across an edge.
+  const wider = Math.max(3, Math.round(0.045 * wide)), total = soft(mask, bw, bh, wider), around = (of) => { const v = soft(of.map((one, i) => one * mask[i]), bw, bh, wider); for (let i = 0; i < n; i++) v[i] /= total[i] + 1e-4; return v; };
+  const reds = red.map((v, i) => ratio(v, green[i])), blues = blue.map((v, i) => ratio(v, green[i])), [flat, flatRed, flatBlue] = [broad, reds, blues].map(around);
+  const even = (v, to, wide_) => { const off = to - v; return off * Math.exp(-((off / wide_) ** 2)); };
   // The guided filter: new = a x old + b. `SAME` is how different two shades may be and still count as grain, as a share of the shade,
   // so that dark and light skin are treated alike; an edge stronger than that stays.
   const SAME = 0.4 ** 2, a = new Float32Array(n), b = new Float32Array(n);
@@ -124,9 +132,13 @@ function retouch(rgb, out, done, light, w, h, face, faces, skin, amount, seen) {
     const i = y * bw + x, at = (top + y) * w + left + x, much = mask[i] * amount;
     if (much <= done[at]) continue;
     done[at] = much;
-    const gain = Math.exp(much * (A[i] * shade[i] + B[i] - shade[i])); // one gain for all three colours: the skin keeps its colour
-    for (let c = 0; c < 3; c++) out[at * 3 + c] = rgb[at * 3 + c] * gain;
+    const fill = Math.max(-0.1, Math.min(0, 0.14 * (skin[0] - flat[i]))) * (eyes[i] ? 0 : ramp(total[i], 0.2, 0.8));
+    const gain = Math.exp(much * (A[i] * shade[i] + B[i] - shade[i] + (eyes[i] ? 0 : 0.6) * even(broad[i], flat[i], 0.3) + fill));
+    out[at * 3] = rgb[at * 3] * gain * Math.exp(much * 0.6 * even(reds[i], flatRed[i], 0.25));
+    out[at * 3 + 1] = rgb[at * 3 + 1] * gain;
+    out[at * 3 + 2] = rgb[at * 3 + 2] * gain * Math.exp(much * 0.45 * even(blues[i], flatBlue[i], 0.25));
   }
+  return beard;
 }
 
 /** The people mask with its soft edge drawn to the picture's own edges, by the same guided filter. */
@@ -169,30 +181,34 @@ function bloom(shot, w, h) {
 }
 
 /** The shot in the look, as a new canvas. Without a face it still gets the style's grading, and no smoothing anywhere. */
-export function glam(shot, { style = 'classic', strength = 'medium', backdrop = null, faces = [], person = null, skin: skinSeen = null, hair = null } = {}) {
+export function glam(shot, { style = 'classic', tone: over = 'color', strength = 'medium', backdrop = null, faces = [], person = null, skin: skinSeen = null, hair = null, hand = null } = {}) {
   const how = STRENGTHS[strength], { width: w, height: h } = shot;
-  if (!STYLES.includes(style) || !how || !BACKDROPS.includes(backdrop)) throw new Error(`no such glam: ${style}, ${strength}, ${backdrop}`);
+  const dressed = styled(style, over);
+  if (!dressed || !how || !BACKDROPS.includes(backdrop)) throw new Error(`no such glam: ${style}, ${strength}, ${backdrop}`);
   if (backdrop && !person) throw new Error('a backdrop needs the people mask');
   const canvas = new OffscreenCanvas(w, h), paint = canvas.getContext('2d', { willReadFrequently: true });
   paint.drawImage(shot, 0, 0);
   const picture = paint.getImageData(0, 0, w, h), d = picture.data, n = w * h, rgb = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = LINEAR[d[i * 4 + c]];
-  const out = rgb.slice(), done = new Float32Array(n), light = new Float32Array(n), skins = [];
+  const out = rgb.slice(), done = new Float32Array(n), light = new Float32Array(n), skins = [], worn = [];
   for (const face of faces) {
     const skin = skinOf(rgb, w, h, face, Math.hypot(face[234][0] - face[454][0], face[234][1] - face[454][1]));
     if (!skin) continue;
     skins.push(skin);
-    retouch(rgb, out, done, light, w, h, face, faces, skin, how.skin, { skin: skinSeen, hair });
+    const beard = retouch(rgb, out, done, light, w, h, face, faces, skin, how.skin, { skin: skinSeen, hair });
+    worn.push({ face, skin, beard });
   }
+  const { tone: graded, wears } = dressed;
+  for (const { face, skin, beard } of worn) paintFace(out, w, h, face, { skin, seen: { skin: skinSeen, hand }, wears: wears ?? LOOKS.natural.wears, much: wears ? how.makeup : 0, finish: 1, beard });
   // Without a people mask nobody can be told from the room: then the light fades out round each head, and may be seen on a plain wall.
   const who = person ? trimmed(person, rgb, w, h) : new Float32Array(n).fill(1);
   for (let i = 0; i < n; i++) light[i] *= who[i];
   if (backdrop) unmixed(out, who, w, h);
-  const { tone } = how, stops = how.light * (style === 'classic' ? 0.78 : 1), // (black and white's own curve adds the rest)
+  const { tone } = how, stops = how.light * (graded === 'classic' ? 0.78 : 1), // (black and white's own curve adds the rest)
     mist = bloom(shot, w, h);
   const put = (i, x, y, ...colour) => {
     const much = backdrop ? 1 - who[i] : 0, lit = much && wall(x, y, w, h);
-    for (let c = 0; c < 3; c++) d[i * 4 + c] = 255 * (colour[c] * (1 - much) + (much && WALL[style][c] * lit * much)) + 0.5;
+    for (let c = 0; c < 3; c++) d[i * 4 + c] = 255 * (colour[c] * (1 - much) + (much && WALL[graded][c] * lit * much)) + 0.5;
   };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, j = i * 3;
@@ -202,7 +218,7 @@ export function glam(shot, { style = 'classic', strength = 'medium', backdrop = 
     if (most * gain > 0.6) gain = Math.max(1, (0.6 + 0.4 * (1 - Math.exp(-(most * gain - 0.6) / 0.4))) / most);
     let r = out[j] * gain, g = out[j + 1] * gain, b = out[j + 2] * gain;
     const haze = mist(x, y), sheen = hair ? hair[i] : 0; // (black hair keeps its sheen: no deeper blacks there)
-    if (style === 'classic') {
+    if (graded === 'classic') {
       // (weighed as the screen shows them: weighed as light, red lips come out as pale as the skin)
       const glow = 0.05 * tone * haze, s = 0.2126 * coded(r + glow) + 0.7152 * coded(g + glow) + 0.0722 * coded(b + glow);
       // Brighter lights and deep blacks, as in a studio; but not the blacks on a face, where they would swallow brows and frames and darken dark skin.
@@ -211,7 +227,7 @@ export function glam(shot, { style = 'classic', strength = 'medium', backdrop = 
       continue;
     }
     // Skin colour anywhere in the picture (faces, necks, arms) keeps its colour: only the rest is tinted.
-    let own = ramp(light[i], 0.1, 0.45);
+    let own = Math.max(ramp(light[i], 0.1, 0.45), skinSeen ? skinSeen[i] : 0, hand ? hand[i] : 0);
     for (const [, red, blue] of skins) {
       const p = (ratio(r, g) - red) / 0.22, q = (ratio(b, g) - blue) / 0.3;
       own = Math.max(own, Math.exp(-0.5 * (p * p + q * q)));
@@ -221,7 +237,7 @@ export function glam(shot, { style = 'classic', strength = 'medium', backdrop = 
     const up = s > 0.002 ? wanted / s : 1, air = 0.05 * tone * haze * (1 - 0.4 * light[i]) * (1 - ramp(s, 0.6 + 0.15 * own, 0.85 + 0.1 * own)); // (no bloom on what is nearly white already: it would wash it out)
     let red = coded(r + air) * up, green = coded(g + air) * up, blue = coded(b + air) * up;
     const grey = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    if (style === 'color') {
+    if (graded === 'color') {
       const more = 1 + 0.14 * tone * rest;
       red = grey + (red - grey) * more; green = grey + (green - grey) * more; blue = grey + (blue - grey) * more;
     } else {

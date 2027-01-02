@@ -2,11 +2,20 @@
   "version": 1,
   "about": "What a guest can pick, in this order. A look's makeup is in ../../glam, and a prop's shape in the part that draws it, each under the same id. shelved: it works, and is not offered to guests (Tao, 2027-01-02: 3D stays inside, guests get 2D). An event pack (forms/pack.form.json) picks from these and may bring backdrops of its own.",
   "looks": [
-    {"id": "classic", "name": "Classic", "tone": "classic"},
-    {"id": "color", "name": "Color", "tone": "color"},
-    {"id": "gold", "name": "Gold", "tone": "gold"}
+    {"id": "redlips", "name": "Red lips", "tone": "color", "makeup": "redlips", "tile": "./mirror/glam/buttons/redlips.jpg"},
+    {"id": "smoky", "name": "Smoky", "tone": "color", "makeup": "smoky", "tile": "./mirror/glam/buttons/smoky.jpg"},
+    {"id": "cateye", "name": "Cat eye", "tone": "color", "makeup": "cateye", "tile": "./mirror/glam/buttons/cateye.jpg"},
+    {"id": "glow", "name": "Glow", "tone": "color", "makeup": "glow", "tile": "./mirror/glam/buttons/glow.jpg"},
+    {"id": "color", "name": "Color", "tone": "color", "shelved": true},
+    {"id": "classic", "name": "B&W", "tone": "classic", "shelved": true},
+    {"id": "gold", "name": "Gold", "tone": "gold", "shelved": true}
   ],
   "props": [
+    {"id": "bubble", "name": "Bubbles", "tile": "./mirror/toon/tiles/bubble.webp"},
+    {"id": "round", "name": "Glasses", "tile": "./mirror/toon/tiles/round.webp"},
+    {"id": "mustache", "name": "Mustache", "tile": "./mirror/toon/tiles/mustache.webp"},
+    {"id": "hearts", "name": "Hearts", "tile": "./mirror/toon/tiles/hearts.webp"},
+    {"id": "cone", "name": "Party hat", "tile": "./mirror/toon/tiles/cone.webp"},
     {"id": "crown", "name": "Crown", "tile": "./mirror/library/pictures/tile-crown.webp", "shelved": true},
     {"id": "tophat", "name": "Top hat", "tile": "./mirror/library/pictures/tile-tophat.webp", "shelved": true},
     {"id": "viking", "name": "Viking", "tile": "./mirror/library/pictures/tile-viking.webp", "shelved": true},
@@ -14,6 +23,10 @@
   ],
   "backdrops": [
     {"id": "white", "name": "White", "tile": "./mirror/library/pictures/backdrop-white.webp", "colours": ["#f7f7f5"]},
+    {"id": "glitter", "name": "Glitter", "tile": "./mirror/backdrops/tiles/glitter.webp", "picture": "./guest/props/scenes/glitter.jpg", "moving": "glitter"},
+    {"id": "petals", "name": "Petals", "tile": "./mirror/backdrops/tiles/petals.webp", "picture": "./guest/props/scenes/petals.jpg", "moving": "petals"},
+    {"id": "smoke", "name": "Smoke", "tile": "./mirror/backdrops/tiles/smoke.webp", "picture": "./guest/props/scenes/smoke.jpg", "moving": "smoke"},
+    {"id": "sky", "name": "Evening sky", "tile": "./mirror/backdrops/tiles/sky.webp", "picture": "./guest/props/scenes/sky.jpg", "moving": "sky"},
     {"id": "gold", "name": "Gold", "tile": "./mirror/library/pictures/backdrop-gold.webp", "picture": "./guest/props/scenes/gold.jpg"},
     {"id": "greenery", "name": "Greenery", "tile": "./mirror/library/pictures/backdrop-greenery.webp", "picture": "./guest/props/scenes/greenery.jpg"},
     {"id": "sunset", "name": "Sunset", "tile": "./mirror/library/pictures/backdrop-sunset.webp", "colours": ["#2b1055", "#d53369", "#ffb347"]}

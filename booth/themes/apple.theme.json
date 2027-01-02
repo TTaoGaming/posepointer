@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "id": "apple",
+  "name": "Apple look",
+  "about": "How the touch booth looks: colours, lettering, corners, and where everything stands. Another theme is another file beside this one; layout.json says which is worn. A place is [left, top, wide, high] in hundredths of the screen: sideways, upright, and for a phone held upright where it differs. A name with a dash is the same screen in another state: REVIEW-open with things to pick, GET-code with a phone code, GET-got once the guest has the photo, and -strip for a strip. LINE: what is said over any screen. START's hold is no button: a hand held anywhere in it fills Start, which stands in its lower part (Tao, 2027-01-02: \"We want to keep the hold hand to center zone to start\").",
+  "color": {
+    "main": "#0071e3",
+    "mainInk": "#ffffff",
+    "held": "#17a34a",
+    "good": "#137a3e",
+    "ink": "#141518"
+  },
+  "type": {
+    "family": "Inter",
+    "weightWord": 600,
+    "weightTitle": 700,
+    "least": 2.7,
+    "button": 3.8,
+    "main": 6.4,
+    "title": 5.5
+  },
+  "shape": {
+    "card": 34,
+    "panel": 62,
+    "picture": 4
+  },
+  "places": {
+    "sideways": {
+      "REVIEW": {
+        "keep": [81.24, 30.14, 16.72, 29.72],
+        "retake": [2, 79, 15.6, 17],
+        "modes": [2, 4, 14, 61],
+        "picture": [18.5, 8, 59, 82]
+      },
+      "REVIEW-open": {
+        "keep": [81.24, 30.14, 16.72, 29.72],
+        "retake": [2, 79, 15.6, 17],
+        "modes": [2, 4, 14, 61],
+        "slots": [18.5, 78, 61, 18.5],
+        "picture": [22.5, 4, 51, 70.9]
+      },
+      "REVIEW-strip": {
+        "keep": [81.24, 30.14, 16.72, 29.72],
+        "retake": [2, 79, 15.6, 17],
+        "modes": [2, 4, 14, 61],
+        "picture": [18.5, 3, 59, 94]
+      },
+      "REVIEW-strip-open": {
+        "keep": [81.24, 30.14, 16.72, 29.72],
+        "retake": [2, 79, 15.6, 17],
+        "modes": [2, 4, 14, 61],
+        "slots": [18.5, 78, 61, 18.5],
+        "all": [56.5, 66, 24, 8],
+        "picture": [18.5, 3, 59, 71]
+      },
+      "GET": {
+        "save": [52, 20, 45.5, 30],
+        "print": [52, 58, 45.5, 13],
+        "done": [52, 74, 28, 14],
+        "back": [81.5, 74, 16, 14],
+        "picture": [2.5, 17.5, 47, 65.3],
+        "title": [52, 7, 45.5, 10],
+        "said": [52, 51, 45.5, 5]
+      },
+      "GET-code": {
+        "code": [52, 19, 45.5, 50],
+        "print": [52, 77, 14, 14],
+        "done": [67, 77, 17, 14],
+        "back": [85, 77, 12.5, 14],
+        "picture": [2.5, 17.5, 47, 65.3],
+        "title": [52, 7, 45.5, 10],
+        "said": [52, 69.5, 45.5, 5]
+      },
+      "GET-strip": {
+        "save": [52, 20, 45.5, 30],
+        "print": [52, 58, 45.5, 13],
+        "done": [52, 74, 28, 14],
+        "back": [81.5, 74, 16, 14],
+        "picture": [2.5, 5, 47, 90],
+        "title": [52, 7, 45.5, 10],
+        "said": [52, 51, 45.5, 5]
+      },
+      "GET-got": {
+        "print": [52, 40, 28, 13],
+        "done": [81.5, 40, 16, 13],
+        "again": [52, 58, 45.5, 30],
+        "picture": [2.5, 17.5, 47, 65.3],
+        "title": [52, 14, 45.5, 12],
+        "rest": [52, 27, 45.5, 6],
+        "said": [52, 89.5, 45.5, 5]
+      },
+      "START": {
+        "start": [41.72, 59.28, 16.56, 29.44],
+        "hold": [35, 29, 30, 59.72],
+        "how": [34, 90.8, 32, 6.6],
+        "title": [20, 2.5, 60, 13.5],
+        "film": [70, 52, 27, 36],
+        "logo": [2, 3, 15, 13]
+      },
+      "CHOOSE": {
+        "notice": [26, 68.5, 46, 7.5],
+        "over": [2, 79, 13, 17],
+        "take": [81.14, 30.14, 16.72, 29.72],
+        "modes": [2, 4, 14, 61],
+        "slots": [18.5, 78, 61, 18.5],
+        "kind": [82.5, 79, 15.5, 17],
+        "hint": [35, 3, 30, 8]
+      },
+      "COUNTDOWN": {
+        "said": [1.5, 67, 15, 11],
+        "count": [1, 20, 18, 44],
+        "shots": [1.5, 80, 15, 4.5]
+      },
+      "PRINT": {
+        "picture": [2.5, 8, 47, 84],
+        "title": [52, 7, 45.5, 10],
+        "copies": [52, 21, 45.5, 18],
+        "print": [52, 45, 45.5, 27],
+        "back": [66, 77, 17, 12],
+        "said": [52, 90, 45.5, 5.5]
+      },
+      "STAY": {
+        "card": [29, 24, 42, 54],
+        "title": [29, 29, 42, 10],
+        "line": [29, 39, 42, 7],
+        "stay": [34, 50, 32, 21]
+      },
+      "LINE": {
+        "notice": [22, 3, 56, 12]
+      }
+    },
+    "upright": {
+      "REVIEW": {
+        "keep": [6, 81.5, 49, 15],
+        "retake": [67, 81.5, 27, 15],
+        "modes": [6, 67.3, 88, 12],
+        "picture": [11, 2.5, 78, 62]
+      },
+      "REVIEW-open": {
+        "keep": [6, 81.5, 49, 15],
+        "retake": [67, 81.5, 27, 15],
+        "modes": [6, 67.3, 88, 12],
+        "slots": [6, 53, 88, 13],
+        "picture": [20, 2.5, 60, 47.7]
+      },
+      "REVIEW-strip": {
+        "keep": [6, 81.5, 49, 15],
+        "retake": [67, 81.5, 27, 15],
+        "modes": [6, 67.3, 88, 12],
+        "picture": [31, 2.5, 38, 61.5]
+      },
+      "REVIEW-strip-open": {
+        "keep": [6, 81.5, 49, 15],
+        "retake": [67, 81.5, 27, 15],
+        "modes": [6, 67.3, 88, 12],
+        "slots": [6, 53, 88, 13],
+        "all": [6, 49.2, 88, 3.4],
+        "picture": [36.2, 2, 27.6, 46.2]
+      },
+      "GET": {
+        "back": [3, 2.5, 15, 6],
+        "done": [77, 2.5, 20, 6],
+        "save": [6, 57.5, 88, 13],
+        "print": [6, 77, 88, 9],
+        "picture": [21.5, 10, 57, 45.3],
+        "title": [21, 2.5, 55, 6],
+        "said": [5, 71.3, 90, 4]
+      },
+      "GET-code": {
+        "back": [3, 2.5, 15, 6],
+        "done": [77, 2.5, 20, 6],
+        "code": [6, 47.5, 88, 28],
+        "print": [6, 81.5, 88, 8],
+        "picture": [27.4, 10, 45.2, 36],
+        "title": [21, 2.5, 55, 6],
+        "said": [5, 76, 90, 4]
+      },
+      "GET-strip": {
+        "back": [3, 2.5, 15, 6],
+        "done": [77, 2.5, 20, 6],
+        "save": [6, 57.5, 88, 13],
+        "print": [6, 77, 88, 9],
+        "picture": [36, 10, 28, 45.3],
+        "title": [21, 2.5, 55, 6],
+        "said": [5, 71.3, 90, 4]
+      },
+      "GET-got": {
+        "print": [6, 70.5, 56, 9],
+        "done": [64.5, 70.5, 29.5, 9],
+        "again": [6, 81, 88, 12.5],
+        "picture": [21.5, 10, 57, 45.3],
+        "title": [5, 57, 90, 7],
+        "rest": [5, 64, 90, 4],
+        "said": [5, 94.2, 90, 2.9]
+      },
+      "START": {
+        "start": [28.47, 55.39, 43.06, 24.22],
+        "hold": [18, 37, 64, 42.61],
+        "how": [12, 84, 76, 6],
+        "title": [6, 4, 88, 12],
+        "film": [28, 20, 44, 27]
+      },
+      "CHOOSE": {
+        "notice": [28, 57.5, 69, 6],
+        "take": [33.19, 65.95, 28.61, 16.09],
+        "over": [3, 2.2, 28, 5.4],
+        "modes": [3, 53.5, 20, 28.5],
+        "slots": [3, 85, 94, 12.5],
+        "kind": [68.5, 69, 28.5, 10],
+        "hint": [15, 11, 70, 5]
+      },
+      "COUNTDOWN": {
+        "said": [20, 88.5, 60, 6.6],
+        "count": [25, 66.5, 50, 21],
+        "shots": [26, 96, 48, 2.6]
+      },
+      "PRINT": {
+        "picture": [9, 10, 82, 45.5],
+        "back": [3, 2.5, 15, 6.4],
+        "title": [20, 2.5, 60, 6.4],
+        "copies": [6, 58, 88, 11],
+        "print": [6, 72, 88, 13],
+        "said": [6, 88, 88, 4]
+      },
+      "STAY": {
+        "card": [9, 33, 82, 33],
+        "title": [9, 36, 82, 6],
+        "line": [9, 42, 82, 5],
+        "stay": [17, 49, 66, 13]
+      },
+      "LINE": {
+        "notice": [6, 11, 88, 8]
+      }
+    },
+    "phone": {
+      "GET": {
+        "back": [3, 2.5, 17, 6],
+        "done": [74, 2.5, 23, 6],
+        "save": [6, 57.5, 88, 13],
+        "print": [6, 77, 88, 9],
+        "picture": [21.5, 10, 57, 45.3],
+        "title": [21, 2.5, 52, 6],
+        "said": [5, 71.3, 90, 4]
+      },
+      "GET-code": {
+        "back": [3, 2.5, 17, 6],
+        "done": [74, 2.5, 23, 6],
+        "code": [6, 47.5, 88, 27.5],
+        "print": [6, 81.5, 88, 8],
+        "picture": [27.4, 10, 45.2, 36],
+        "title": [21, 2.5, 52, 6],
+        "said": [5, 76, 90, 4]
+      },
+      "GET-strip": {
+        "back": [3, 2.5, 17, 6],
+        "done": [74, 2.5, 23, 6],
+        "save": [6, 57.5, 88, 13],
+        "print": [6, 77, 88, 9],
+        "picture": [36, 10, 28, 45.3],
+        "title": [21, 2.5, 52, 6],
+        "said": [5, 71.3, 90, 4]
+      },
+      "START": {
+        "start": [29.17, 58.12, 41.67, 18.76],
+        "hold": [16, 36, 68, 40.88],
+        "how": [14, 83, 72, 5],
+        "title": [6, 4, 88, 12],
+        "film": [28, 20, 44, 27]
+      },
+      "CHOOSE": {
+        "notice": [28, 58.5, 69, 6],
+        "take": [32.78, 67.37, 29.44, 13.26],
+        "over": [3, 2.2, 31, 5.4],
+        "modes": [3, 55, 20, 27.5],
+        "slots": [3, 85, 94, 12],
+        "kind": [68.5, 69, 28.5, 10],
+        "hint": [15, 11, 70, 5]
+      }
+    }
+  }
+}

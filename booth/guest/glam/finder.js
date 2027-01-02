@@ -23,23 +23,23 @@ function stretched(small, w, h) {
 }
 
 /** `vision`: the tasks-vision module. `wasm`: the folder of its wasm files. `face`, `people`: the addresses of face_landmarker.task and
- *  selfie_multiclass_256x256.tflite. find(shot) gives { faces, person, skin, hair }, just as glam() takes them: the last three are how sure it
- *  is of each pixel, 0 to 1 (skin: of the face). find(shot, until) leaves out what there is no time for before performance.now() is `until`,
+ *  selfie_multiclass_256x256.tflite. find(shot) gives { faces, person, skin, hair, hand }, just as glam() takes them: the last three are how sure it
+ *  is of each pixel, 0 to 1 (skin: of the face; hand: of the body, which before a face is a hand). find(shot, until) leaves out what there is no time for before performance.now() is `until`,
  *  the look itself counted in: first the smaller squares and the close looks, last the people altogether. A plainer look is better than none. */
 export async function photoFinder({ vision, wasm, face: model, people }) {
   const files = await vision.FilesetResolver.forVisionTasks(wasm);
   const finder = await vision.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model }, numFaces: MOST, runningMode: 'IMAGE', minFacePresenceConfidence: SURE });
   const cutter = await vision.ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: people }, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true });
-  /** [people, skin of the face, hair], each as many numbers, 0 to 1, as the square has pixels. */
+  /** [people, skin of the face, hair, other skin], each as many numbers, 0 to 1, as the square has pixels. */
   let cost = 0; // ms the last reading of people took: by far the slowest step, so all the rest is reckoned in it
   const seen = (square) => {
     const began = performance.now();
-    const answer = cutter.segment(square), masks = answer.confidenceMasks, [mask] = masks, [room, hair, , skin] = masks.slice(0, 4).map((one) => one.getAsFloat32Array().slice()), { width, height } = mask;
+    const answer = cutter.segment(square), masks = answer.confidenceMasks, [mask] = masks, [room, hair, hand, skin] = masks.slice(0, 4).map((one) => one.getAsFloat32Array().slice()), { width, height } = mask;
     answer.close();
     cost = performance.now() - began;
     if (width !== square.width || height !== square.height) throw new Error(`the people mask is ${width}x${height}, the picture ${square.width}x${square.height}`);
     // The first of its six masks is the room (then hair, body skin, face, clothes, things worn): a guest is all that is not room.
-    return [room.map((v) => 1 - v), skin, hair];
+    return [room.map((v) => 1 - v), skin, hair, hand];
   };
   const cutOut = (shot, left, top, side) => { const cut = new OffscreenCanvas(side, side); cut.getContext('2d', { willReadFrequently: true }).drawImage(shot, left, top, side, side, 0, 0, side, side); return cut; };
   /** Where the people are. The model squeezes what it gets into a small square, so a wide photo is read as squares side by side; then each
@@ -50,19 +50,19 @@ export async function photoFinder({ vision, wasm, face: model, people }) {
     if (calls < 1) return {};
     if (calls < squares) { // the whole picture, squeezed, in one
       const small = new OffscreenCanvas(256, 256); small.getContext('2d', { willReadFrequently: true }).drawImage(shot, 0, 0, 256, 256);
-      const [person, skin, hair] = seen(small).map((one) => stretched(one, w, h));
-      return { person, skin, hair };
+      const [person, skin, hair, hand] = seen(small).map((one) => stretched(one, w, h));
+      return { person, skin, hair, hand };
     }
-    const close = faces.slice().sort((a, b) => wide(b) - wide(a)).slice(0, calls - squares), [person, skin, hair] = [0, 1, 2].map(() => new Float32Array(w * h)), total = new Float32Array(w * h);
+    const close = faces.slice().sort((a, b) => wide(b) - wide(a)).slice(0, calls - squares), [person, skin, hair, hand] = [0, 1, 2, 3].map(() => new Float32Array(w * h)), total = new Float32Array(w * h);
     for (const top of starts(h, short, short * 0.85)) for (const left of starts(w, short, short * 0.85)) {
       const near = seen(cutOut(shot, left, top, short));
       for (let y = 0; y < short; y++) for (let x = 0; x < short; x++) {
         const at = (top + y) * w + left + x, trust = 0.02 + Math.min(left ? x : short, top ? y : short, left + short < w ? short - x : short, top + short < h ? short - y : short) / short; // least at the cuts
-        person[at] += trust * near[0][y * short + x]; skin[at] += trust * near[1][y * short + x]; hair[at] += trust * near[2][y * short + x]; total[at] += trust;
+        person[at] += trust * near[0][y * short + x]; skin[at] += trust * near[1][y * short + x]; hair[at] += trust * near[2][y * short + x]; hand[at] += trust * near[3][y * short + x]; total[at] += trust;
       }
     }
-    for (const one of [person, skin, hair]) for (let i = 0; i < one.length; i++) one[i] /= total[i];
-    if (short < SMALL) return { person, skin, hair };
+    for (const one of [person, skin, hair, hand]) for (let i = 0; i < one.length; i++) one[i] /= total[i];
+    if (short < SMALL) return { person, skin, hair, hand };
     for (const face of close) {
       const size = wide(face), side = Math.round(Math.min(short, 3.2 * size)), left = Math.round(Math.min(w - side, Math.max(0, face[1][0] - side / 2))), top = Math.round(Math.min(h - side, Math.max(0, face[1][1] - side * 0.45)));
       if (side < 32) continue;
@@ -74,10 +74,10 @@ export async function photoFinder({ vision, wasm, face: model, people }) {
         const much = v > was ? 1 : Math.hypot(left + x - face[1][0], top + y - face[1][1]) < 1.25 * size ? Math.min(1, Math.max(0, (0.9 - was) / 0.3)) : 0;
         const here = Math.min(1, inside / fade) * (Math.hypot(left + x - face[1][0], top + y - face[1][1]) < 1.25 * size ? 1 : 0);
         person[at] += much * Math.min(1, inside / fade) * (v - was);
-        skin[at] += here * (near[1][y * side + x] - skin[at]); hair[at] += here * (near[2][y * side + x] - hair[at]);
+        skin[at] += here * (near[1][y * side + x] - skin[at]); hair[at] += here * (near[2][y * side + x] - hair[at]); hand[at] += here * (near[3][y * side + x] - hand[at]);
       }
     }
-    return { person, skin, hair };
+    return { person, skin, hair, hand };
   };
   const read = (picture, left = 0, top = 0) => finder.detect(picture).faceLandmarks.map((points) => points.map((p) => [left + p.x * picture.width, top + p.y * picture.height]));
   return {
@@ -97,7 +97,16 @@ export async function photoFinder({ vision, wasm, face: model, people }) {
           }
         }
       }
-      return { faces: found, ...peopleIn(shot, found, until) };
+      // A small face in a wide picture is read roughly (eye lines landed above the eye): each face is read once more, close up.
+      const close = found.map((face) => {
+        if (performance.now() > began + 0.5 * (until - began)) return face;
+        const X = face.map((p) => p[0]), Y = face.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+        const side = 1.8 * Math.max(x1 - x0, y1 - y0), left = (x0 + x1 - side) / 2, top = (y0 + y1 - side) / 2, cut = new OffscreenCanvas(512, 512);
+        if (side >= Math.min(w, h)) return face; // it fills the picture: that was close already
+        cut.getContext('2d', { willReadFrequently: true }).drawImage(shot, left, top, side, side, 0, 0, 512, 512);
+        return read(cut).map((one) => one.map(([x, y]) => [left + x * side / 512, top + y * side / 512])).find((one) => same(one, face)) ?? face;
+      });
+      return { faces: close, ...peopleIn(shot, close, until) };
     },
     close() { finder.close(); cutter.close(); },
   };
