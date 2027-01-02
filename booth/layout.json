@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "What the touch booth says and does: words, logo, frame, timers, and what is on at first. theme: how it looks and where everything stands (themes/<theme>.theme.json). An owner's own file (userdata/touch-layout.json) may hold any of these settings (forms/settings.form.json); one with any field that is not known, is refused, and the booth runs as it is here. wear, scene and glam: the prop, the backdrop and the look that are on before the guest picks: an id from things.json, or \"none\". photos: how many photos a guest may choose between, in the mirror: 1 is the photo, 4 the strip. strength: how strong a look is. print.look: \"white\" is a white print, \"theme\" the event theme's own card; print.title is written on a white print when the owner has named no event. attract: true plays a film on Start while nobody is there, and gives way to the live camera when somebody is; false shows the live camera all the time. background: that film (.webm, .mp4) or a photo, such as \"./userdata/background.webm\"; null is the booth's own film, \"\" is none. script: the last words of Start's title, written in script. hold: how a button is held (forms/settings.form.json says what each number is). null elsewhere: as the event theme has it (themes/themes.json and the owner's brand.json).",
+  "about": "What the touch booth says and does: words, logo, frame, timers, and what is on at first. theme: how it looks and where everything stands (themes/<theme>.theme.json). An owner's own file (userdata/touch-layout.json) may hold any of these settings (forms/settings.form.json); one with any field that is not known, is refused, and the booth runs as it is here. wear, scene and glam: the prop, the backdrop and the look that are on before the guest picks: an id from things.json, or \"none\". photos: how many photos a guest may choose between, in the mirror: 1 is the photo, 4 the strip. strength: how strong a look is. print.look: \"white\" is a white print, \"theme\" the event theme's own card; print.title is written on a white print when the owner has named no event, in the booth that is sold; in the free one our name stands there. print.mark: where our one mark is: \"paper\" under the picture, \"picture\" in the corner of it. attract: true plays a film on Start while nobody is there, and gives way to the live camera when somebody is; false shows the live camera all the time. background: that film (.webm, .mp4) or a photo, such as \"./userdata/background.webm\"; null is the booth's own film, \"\" is none. script: the last words of Start's title, written in script. hold: how a button is held (forms/settings.form.json says what each number is). null elsewhere: as the event theme has it (themes/themes.json and the owner's brand.json).",
   "theme": "apple",
   "timers": {
     "CHOOSE": 60,
@@ -37,13 +37,14 @@
   "photos": [1, 4],
   "print": {
     "look": "white",
+    "mark": "paper",
     "title": "Photo Booth"
   },
   "attract": true,
   "background": null,
   "script": "",
   "text": {
-    "START": "PosePointer Photo Booth",
+    "START": "Posepointer_Photobooth",
     "GET": "Photo ready",
     "start": "Start",
     "camera": "Turn on camera",
@@ -51,6 +52,7 @@
     "take": "Take photo",
     "wear-none": "None",
     "over": "Start over",
+    "staff": "Staff",
     "keep": "Keep",
     "retake": "Retake",
     "look-none": "None",
